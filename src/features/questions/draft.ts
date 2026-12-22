@@ -1,3 +1,4 @@
+import { parseKeyPoints } from "@/lib/domain/key-points";
 import type { Difficulty, QuestionType, ScoringMode } from "@/lib/questions/constants";
 
 /**
@@ -21,6 +22,8 @@ export type QuestionDraft = {
   caseSensitive: boolean;
   numericAnswer: string;
   tolerance: string;
+  /** Written answers: one key point per line ("photosynthesis | photo synthesis (2)"). */
+  keyPointsText: string;
   /** Uploaded picture ("" = none) and its description. */
   imageId: string;
   imageAlt: string;
@@ -47,6 +50,7 @@ export function emptyDraft(bankId = ""): QuestionDraft {
     caseSensitive: false,
     numericAnswer: "",
     tolerance: "0",
+    keyPointsText: "",
     imageId: "",
     imageAlt: "",
   };
@@ -88,7 +92,7 @@ export function draftToInput(d: QuestionDraft): Record<string, unknown> {
         tolerance: d.tolerance === "" ? "0" : d.tolerance,
       };
     case "ESSAY":
-      return common;
+      return { ...common, keyPoints: parseKeyPoints(d.keyPointsText) };
   }
 }
 
@@ -97,6 +101,7 @@ export function inputPathToDraftPath(path: ReadonlyArray<PropertyKey>): string {
   const [head, ...rest] = path.map(String);
   if (head === "correctAnswer") return "trueFalseAnswer";
   if (head === "acceptedAnswers") return "acceptedAnswersText";
+  if (head === "keyPoints") return "keyPointsText";
   if (head === "options" && rest.length === 0) return "options.root";
   return [head, ...rest].join(".");
 }

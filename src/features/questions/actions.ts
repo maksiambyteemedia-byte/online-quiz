@@ -357,6 +357,7 @@ export async function duplicateQuestionAction(
       caseSensitive: source.caseSensitive,
       numericAnswer: source.numericAnswer,
       tolerance: source.tolerance,
+      keyPoints: source.keyPoints ?? [],
       imageId: source.imageId,
       imageAlt: source.imageAlt,
       options: {

@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { KEY_POINT_LIMITS, phraseWords } from "@/lib/domain/key-points";
 import { normalizeAnswerText } from "@/lib/domain/text";
 import { DIFFICULTIES, QUESTION_LIMITS as L, SCORING_MODES } from "@/lib/questions/constants";
 
 /**
  * Validation for questions — the single schema used by the editor (client), the Server
  * Actions and the CSV/XLSX importer, so all three accept exactly the same questions.
+ * Written answers may carry key points for automatic marking (`src/lib/domain/key-points.ts`).
  */
 
 /** Marks: positive, at most 2 decimals, bounded. Accepts numbers or numeric strings. */
@@ -162,7 +164,44 @@ const numeric = z.object({
   tolerance: finiteNumber("Tolerance").refine((v) => v >= 0, "Tolerance cannot be negative"),
 });
 
-const essay = z.object({ ...baseFields, type: z.literal("ESSAY") });
+const K = KEY_POINT_LIMITS;
+
+/** Key points for automatic marking (empty = the teacher marks the answer). */
+export const keyPointsSchema = z
+  .array(z.object({ phrases: z.array(z.string()), weight: z.number() }))
+  .max(K.pointsMax, `Use at most ${K.pointsMax} key points`)
+  .superRefine((points, ctx) => {
+    points.forEach((point, index) => {
+      const problem = (message: string) =>
+        ctx.addIssue({
+          code: "custom",
+          path: [index],
+          message: `Key point ${index + 1}: ${message}`,
+        });
+      const phrases = point.phrases.map((p) => p.trim()).filter(Boolean);
+      if (phrases.length === 0) problem("write at least one word");
+      else if (phrases.length > K.phrasesMax) problem(`use at most ${K.phrasesMax} alternatives`);
+      else if (phrases.some((p) => p.length > K.phraseMax))
+        problem(`alternatives are at most ${K.phraseMax} characters`);
+      else if (phrases.some((p) => phraseWords(p).length === 0))
+        problem("each alternative needs a letter or a digit");
+      if (!Number.isInteger(point.weight) || point.weight < 1 || point.weight > K.weightMax) {
+        problem(`the weight in brackets must be a whole number from 1 to ${K.weightMax}`);
+      }
+    });
+  })
+  .transform((points) =>
+    points.map((point) => ({
+      phrases: point.phrases.map((p) => p.trim()).filter(Boolean),
+      weight: point.weight,
+    })),
+  );
+
+const essay = z.object({
+  ...baseFields,
+  type: z.literal("ESSAY"),
+  keyPoints: keyPointsSchema.default([]),
+});
 
 export const questionInputSchema = z
   .discriminatedUnion("type", [

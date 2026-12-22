@@ -7,6 +7,7 @@ import { AUTH_FILE, E2E, EXAM_QUESTION_PREFIX, readFixture } from "./fixture";
  * The simple flow: sign-up asks students for their batch; a teacher sees their class and
  * writes a question inside an exam; a student answers a written question with a photo of
  * their paper; the teacher sees that photo when marking. Nobody signed out can load it.
+ * A typed written answer with key points is marked at once (Phase 12).
  */
 test.describe.configure({ mode: "serial" });
 
@@ -55,6 +56,13 @@ test.describe("teacher", () => {
     await page.getByRole("radio", { name: /Written answer/ }).check();
     const stem = `${EXAM_QUESTION_PREFIX} ${Date.now()}: explain normalisation.`;
     await page.getByLabel("Question text").fill(stem);
+    // Key points: the preview shows each point's share of the marks (1 mark; weights 2 and 1).
+    await page
+      .getByLabel("Key points for automatic marking (optional)")
+      .fill("normal form (2)\nredundan*");
+    await expect(page.getByText("Automatic marking: 2 key points")).toBeVisible();
+    await expect(page.getByText("0.67 marks")).toBeVisible();
+    await expect(page.getByText("0.33 marks")).toBeVisible();
     await expectNoSeriousA11yViolations(page, "question inside an exam");
     await page.getByRole("button", { name: "Add to exam" }).click();
 
@@ -128,6 +136,35 @@ test.describe("student", () => {
     await expect(page.getByRole("button", { name: /Page 1 of your written answer/ })).toBeVisible();
     await expectNoSeriousA11yViolations(page, "result with photos");
   });
+
+  test("a typed written answer with key points is marked at once", async ({ page }) => {
+    const { keyPoints } = readFixture();
+
+    await page.goto(`/student/exams/${keyPoints.examId}`);
+    await page.getByRole("button", { name: "Start exam" }).click();
+    await page.getByRole("button", { name: "Start now" }).click();
+    await expect(page).toHaveURL(/\/attempt\//);
+    await expect(page.getByText(keyPoints.stem)).toBeVisible();
+    await page.getByLabel("Your answer", { exact: true }).fill(keyPoints.answer);
+    await expect(page.getByText("1 of 1 answered")).toBeVisible();
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await page.getByRole("button", { name: "Submit now" }).click();
+    await expect(page).toHaveURL(/\/student\/exams\/.+\?submitted=/, { timeout: 30_000 });
+
+    await page
+      .getByRole("link", { name: /See your result/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/student\/results\//);
+    // Final at once: the mark is the weight of the key points found, nothing waits.
+    await expect(
+      page.getByText(`${keyPoints.expectedScore} / ${keyPoints.marks}`).first(),
+    ).toBeVisible();
+    await expect(page.getByText("Waiting for marking")).toBeHidden();
+    // The key points belong to the answer key: hidden while the exam window is still open.
+    await expect(page.getByText("Key points your answer was checked for")).toBeHidden();
+    await expectNoSeriousA11yViolations(page, "result marked by key points");
+  });
 });
 
 test.describe("teacher marks it", () => {
@@ -148,6 +185,23 @@ test.describe("teacher marks it", () => {
     await expect(page.getByText("Waiting for marking", { exact: true })).toBeVisible();
     await expect(page.getByText("Not passed")).toBeHidden();
     await expect(page.getByText("Marked students only; 1 waiting for marking")).toBeVisible();
+  });
+
+  test("sees the written answer marked by key points, and can change it", async ({ page }) => {
+    const { keyPoints } = readFixture();
+    await page.goto(`/teacher/exams/${keyPoints.examId}/results`);
+    await expect(page.getByText("Waiting for marking")).toBeHidden();
+    await page
+      .getByRole("link", { name: /Review/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/results\/[^/]+$/);
+    await expect(page.getByText("Marked by key points")).toBeVisible();
+    await expect(page.getByText("Key points (automatic marking)")).toBeVisible();
+    await expect(page.getByText(/^Found · /)).toHaveCount(2);
+    await expect(page.getByText(/^Missing · /)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /Adjust marks/ })).toBeVisible();
+    await expectNoSeriousA11yViolations(page, "attempt marked by key points");
   });
 });
 

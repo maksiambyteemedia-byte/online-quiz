@@ -37,6 +37,7 @@ export async function GET(request: Request): Promise<Response> {
       caseSensitive: true,
       numericAnswer: true,
       tolerance: true,
+      keyPoints: true,
       options: { select: { id: true, text: true, isCorrect: true, position: true } },
       topics: { select: { topic: { select: { name: true } } } },
     },

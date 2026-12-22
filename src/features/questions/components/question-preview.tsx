@@ -7,6 +7,7 @@ import {
   SCORING_MODE_LABEL,
 } from "@/lib/questions/constants";
 import { decimalString } from "@/lib/questions/persist";
+import { formatKeyPoint } from "@/lib/domain/key-points";
 import type { QuestionDetail } from "../queries";
 
 /** Teacher-facing preview: the question as students see it, plus the answer key. */
@@ -100,7 +101,23 @@ export function QuestionPreview({ question }: { question: QuestionDetail }) {
         </p>
       ) : null}
 
-      {question.type === "ESSAY" ? (
+      {question.type === "ESSAY" && question.keyPoints.length > 0 ? (
+        <div className="rounded-lg border p-3">
+          <p className="mb-2 text-sm font-medium">
+            Key points{" "}
+            <span className="font-normal text-muted-foreground">
+              (typed answers are marked automatically)
+            </span>
+          </p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {question.keyPoints.map((point, i) => (
+              <li key={i}>{formatKeyPoint(point)}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {question.type === "ESSAY" && question.keyPoints.length === 0 ? (
         <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
           Graded manually by the teacher.
         </p>

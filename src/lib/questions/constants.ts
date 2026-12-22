@@ -26,10 +26,10 @@ export const QUESTION_TYPE_HINT: Record<QuestionType, string> = {
   TRUE_FALSE: "A statement that is either true or false.",
   SHORT_ANSWER: "A word or phrase matched against accepted answers.",
   NUMERIC: "A number, correct within a tolerance.",
-  ESSAY: "Typed or a photo of handwriting; the teacher marks it.",
+  ESSAY: "Typed or a photo of handwriting; marked by key points or by the teacher.",
 };
 
-/** Types graded automatically by the server (essays go to the manual grading queue). */
+/** Types always graded automatically (essays only when typed and given key points). */
 export const AUTO_GRADED_TYPES: readonly QuestionType[] = QUESTION_TYPES.filter(
   (t) => t !== "ESSAY",
 );

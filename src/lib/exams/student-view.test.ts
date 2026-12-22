@@ -19,6 +19,7 @@ const snapshot: QuestionSnapshot = {
   caseSensitive: false,
   numericAnswer: "424242",
   tolerance: "0.5",
+  keyPoints: [{ phrases: ["SECRET-KEY-POINT"], weight: 1 }],
   topics: ["SECRET-TOPIC"],
   image: { id: "img-1", alt: "Number line from 0 to 6", width: 640, height: 160 },
 };
@@ -63,12 +64,14 @@ describe("toStudentQuestion (answer-key leak protection)", () => {
     expect(toStudentQuestion({ ...snapshot, image: null }, answer, "2").image).toBeNull();
   });
 
-  it("never includes correctness, accepted answers, numeric keys, explanations, topics or real option ids", () => {
+  it("never includes correctness, accepted answers, numeric keys, key points, explanations, topics or real option ids", () => {
     const json = JSON.stringify(toStudentQuestion(snapshot, answer, "2"));
     for (const secret of [
       "isCorrect",
       "SECRET-EXPLANATION",
       "SECRET-ACCEPTED",
+      "SECRET-KEY-POINT",
+      "keyPoints",
       "424242",
       "tolerance",
       "SECRET-TOPIC",

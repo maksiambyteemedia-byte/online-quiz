@@ -59,6 +59,7 @@ export const TEMPLATE_ROWS: SheetRow[] = [
     stem: "Explain the trade-offs of denormalising a schema for read performance.",
     difficulty: "hard",
     marks: "10",
+    key_points: "redundan* (2); update anomal*; faster reads | read performance; join*",
     topics: "Normalization",
     explanation: "Mention redundancy, update anomalies, faster reads, and when it is justified.",
   },

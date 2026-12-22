@@ -158,6 +158,39 @@ export function ReviewQuestion({
           </div>
         ) : null}
 
+        {item.key && item.key.keyPoints.length > 0 ? (
+          <div className="rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-3 py-2 text-sm">
+            <p className="mb-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+              {perspective === "teacher"
+                ? "Key points (automatic marking)"
+                : "Key points your answer was checked for"}
+            </p>
+            <ul className="flex flex-col gap-1">
+              {item.key.keyPoints.map((point, index) => (
+                <li key={index} className="flex items-start gap-2">
+                  <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
+                    {point.found === null ? (
+                      <CircleIcon className="size-3 text-muted-foreground" aria-hidden />
+                    ) : point.found ? (
+                      <CheckIcon
+                        className="size-4 text-emerald-700 dark:text-emerald-400"
+                        aria-hidden
+                      />
+                    ) : (
+                      <XIcon className="size-4 text-red-700 dark:text-red-400" aria-hidden />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1 break-words">{point.text}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {point.found === null ? "" : point.found ? "Found · " : "Missing · "}
+                    {point.marks} {point.marks === "1" ? "mark" : "marks"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         {item.key?.explanation ? (
           <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
             <p className="mb-1 text-xs font-medium text-muted-foreground">

@@ -30,12 +30,21 @@ export type FixtureImage = { id: string; stem: string; alt: string };
 /** An open exam with one written question, for photos of handwritten answers. */
 export type FixtureWrittenExam = { examId: string; examTitle: string; stem: string };
 
+/** An open exam whose written question has key points: a typed answer is marked at once. */
+export type FixtureKeyPointsExam = FixtureWrittenExam & {
+  /** What the student types, and the mark it must get (decimal strings). */
+  answer: string;
+  expectedScore: string;
+  marks: string;
+};
+
 export type E2EFixture = {
   examId: string;
   examTitle: string;
   questions: FixtureQuestion[];
   image: FixtureImage;
   written: FixtureWrittenExam;
+  keyPoints: FixtureKeyPointsExam;
   /** A draft exam without questions, where the teacher writes one. */
   draftExamId: string;
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */

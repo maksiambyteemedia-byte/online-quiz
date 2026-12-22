@@ -288,6 +288,9 @@ model Question {
   numericAnswer   Decimal?       @db.Decimal(18, 6)
   /// NUMERIC only: absolute tolerance, |response − answer| ≤ tolerance.
   tolerance       Decimal?       @db.Decimal(18, 6)
+  /// ESSAY only: key points for automatic marking, [{ phrases: string[], weight: int }].
+  /// Empty = the teacher marks the answer.
+  keyPoints       Json           @default("[]")
   archived        Boolean        @default(false)
   /// Optional picture shown with the question; imageAlt describes it (both or neither, CHECK).
   imageId         String?

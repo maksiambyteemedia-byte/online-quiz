@@ -147,6 +147,34 @@ describe("essay", () => {
     const parsed = questionInputSchema.parse({ ...base, type: "ESSAY", explanation: "   " });
     expect(parsed.explanation).toBeUndefined();
   });
+  it("has no key points unless given, and trims the ones given", () => {
+    const plain = questionInputSchema.parse({ ...base, type: "ESSAY" });
+    expect(plain.type === "ESSAY" && plain.keyPoints).toEqual([]);
+    const parsed = questionInputSchema.parse({
+      ...base,
+      type: "ESSAY",
+      keyPoints: [{ phrases: [" photosynthesis ", "", "photo synthesis"], weight: 2 }],
+    });
+    expect(parsed.type === "ESSAY" && parsed.keyPoints).toEqual([
+      { phrases: ["photosynthesis", "photo synthesis"], weight: 2 },
+    ]);
+  });
+  it("names the key point that is wrong", () => {
+    const essay = (keyPoints: unknown) => issues({ ...base, type: "ESSAY", keyPoints });
+    expect(
+      essay([
+        { phrases: ["ok"], weight: 1 },
+        { phrases: [" "], weight: 1 },
+      ]),
+    ).toEqual([{ path: "keyPoints.1", message: "Key point 2: write at least one word" }]);
+    expect(essay([{ phrases: ["oxygen"], weight: 2.5 }])[0]?.message).toMatch(
+      /^Key point 1: the weight .* whole number from 1 to 10$/,
+    );
+    expect(essay([{ phrases: ["***"], weight: 1 }])[0]?.message).toMatch(/letter or a digit/);
+    expect(essay(Array.from({ length: 21 }, () => ({ phrases: ["x"], weight: 1 })))).toEqual([
+      { path: "keyPoints", message: "Use at most 20 key points" },
+    ]);
+  });
 });
 
 it("rejects an unknown question type", () => {

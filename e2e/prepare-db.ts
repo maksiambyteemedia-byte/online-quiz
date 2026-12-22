@@ -11,6 +11,8 @@ import { PrismaNeon } from "@prisma/adapter-neon";
 import sharp from "sharp";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { publishExam } from "../src/features/exams/publish-service";
+import { findKeyPoints, keyPointCents, type KeyPoint } from "../src/lib/domain/key-points";
+import { centsToMarks, marksToCents } from "../src/lib/domain/marks";
 import { hashPassword } from "../src/lib/auth/password";
 import { processQuestionImage } from "../src/lib/images/question-image";
 import {
@@ -208,6 +210,45 @@ async function prepare() {
       data: { startsAt: new Date(now.getTime() - 60_000) },
     });
 
+    // The same written question with key points: a typed answer is marked automatically.
+    // The points go into the frozen snapshot only, so the seeded question stays unchanged.
+    const keyPoints: KeyPoint[] = [
+      { phrases: ["redundancy", "redundant"], weight: 2 },
+      { phrases: ["anomal*"], weight: 1 },
+      { phrases: ["faster reads", "read performance"], weight: 1 },
+    ];
+    const keyPointAnswer = "Denormalising stores redundant data, but it gives faster reads.";
+    const marked = await db.exam.create({
+      data: {
+        subjectId: subject.id,
+        createdById: teacher.id,
+        title: `E2E key points ${now.toISOString().slice(0, 16)}`,
+        durationMinutes: 30,
+        startsAt: new Date(now.getTime() + 60_000),
+        endsAt: new Date(now.getTime() + 3 * 60 * 60_000),
+        resultsVisibility: "IMMEDIATE",
+        reviewMode: "FULL",
+        questions: {
+          create: { questionId: essay.id, position: 0, marks: essay.defaultMarks },
+        },
+        assignments: { create: { studentId: student.id, assignedById: teacher.id } },
+      },
+    });
+    const markedOutcome = await publishExam(db, marked.id, now);
+    if (!markedOutcome.ok) {
+      throw new Error(`Could not publish the key points exam: ${markedOutcome.problems.join(" ")}`);
+    }
+    const markedRow = await db.examQuestion.findFirstOrThrow({ where: { examId: marked.id } });
+    await db.examQuestion.update({
+      where: { id: markedRow.id },
+      data: { snapshot: { ...(markedRow.snapshot as Record<string, unknown>), keyPoints } },
+    });
+    await db.exam.update({
+      where: { id: marked.id },
+      data: { startsAt: new Date(now.getTime() - 60_000) },
+    });
+    const essayCents = marksToCents(essay.defaultMarks);
+
     // A draft without questions: the teacher writes one inside it.
     const draft = await db.exam.create({
       data: {
@@ -255,6 +296,16 @@ async function prepare() {
       questions,
       image: { id: picture.id, stem: picked[0]!.stem, alt: PICTURE_ALT },
       written: { examId: written.id, examTitle: written.title, stem: essay.stem },
+      keyPoints: {
+        examId: marked.id,
+        examTitle: marked.title,
+        stem: essay.stem,
+        answer: keyPointAnswer,
+        expectedScore: centsToMarks(
+          keyPointCents(essayCents, keyPoints, findKeyPoints(keyPointAnswer, keyPoints)),
+        ),
+        marks: centsToMarks(essayCents),
+      },
       draftExamId: draft.id,
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };

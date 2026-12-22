@@ -1,4 +1,5 @@
 import { isWithinTolerance, parseDecimal, parseNumericAnswer } from "./decimal";
+import { findKeyPoints, keyPointCents, type KeyPoint } from "./key-points";
 import { percentOf, sumCents } from "./marks";
 import { normalizeAnswerText } from "./text";
 
@@ -12,8 +13,11 @@ import { normalizeAnswerText } from "./text";
  *  - a wrong, non-blank answer costs `negativeMarkPercent` of the question's marks;
  *  - multiple choice in PARTIAL mode scores max(0, c/C − w/W) × marks, and a result of 0
  *    counts as wrong (so the penalty applies);
- *  - essays (written answers) wait for a teacher; the result stays provisional until they are
- *    graded. Photos of handwritten pages count as an answer even when nothing was typed;
+ *  - essays (written answers) with key points are marked by them when typed: the share of the
+ *    marks that the key points found weigh, never negative (src/lib/domain/key-points.ts);
+ *  - other essays, and any essay with photos of handwritten pages, wait for a teacher; the
+ *    result stays provisional until they are graded. Photos count as an answer even when
+ *    nothing was typed;
  *  - the attempt total is floored at 0.
  */
 
@@ -25,6 +29,8 @@ export type GradableQuestion = {
   caseSensitive: boolean;
   numericAnswer: string | null;
   tolerance: string | null;
+  /** Written answers only; none = the teacher marks it. */
+  keyPoints?: readonly KeyPoint[];
 };
 
 export type GradableResponse =
@@ -72,7 +78,7 @@ export function isAnsweredResponse(response: GradableResponse): boolean {
   }
 }
 
-/** Grades one answer automatically (essays are left for a teacher). */
+/** Grades one answer automatically (essays without key points are left for a teacher). */
 export function gradeResponse(
   question: GradableQuestion,
   response: GradableResponse,
@@ -80,9 +86,14 @@ export function gradeResponse(
   extras: AnswerExtras = {},
 ): AutoGrade {
   if (question.type === "ESSAY") {
-    return isAnswered(response, extras)
-      ? { status: "PENDING_MANUAL", awardedCents: null }
-      : { status: "AUTO", awardedCents: 0 };
+    if (!isAnswered(response, extras)) return { status: "AUTO", awardedCents: 0 };
+    const points = question.keyPoints ?? [];
+    // Key points can only be looked for in typed text; a teacher reads photos.
+    if (points.length === 0 || (extras.photoCount ?? 0) > 0 || response?.kind !== "text") {
+      return { status: "PENDING_MANUAL", awardedCents: null };
+    }
+    const found = findKeyPoints(response.text, points);
+    return { status: "AUTO", awardedCents: keyPointCents(marks.marksCents, points, found) };
   }
   if (!response || !isAnsweredResponse(response)) return { status: "AUTO", awardedCents: 0 };
 

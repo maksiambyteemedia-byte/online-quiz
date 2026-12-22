@@ -18,10 +18,12 @@ An online examination and quiz system for a university course, with three roles:
   exam's release and review policy.
 
 Grading is automatic for single and multiple choice, true/false, short answer and numeric
-questions (with partial credit and optional negative marking); essays are graded by teachers.
+questions (with partial credit and optional negative marking). Typed essays are graded
+automatically when the teacher gives key points (a keyword rubric); other essays are graded by
+teachers.
 Any question can carry a picture (diagram, graph or photo) with a written description for
 screen readers; students can enlarge it during the exam. Written answers may be typed or
-handwritten on paper and photographed (up to six pages); the teacher marks them.
+handwritten on paper and photographed (up to six pages); the teacher marks photographed ones.
 
 ## 2. Architecture
 
@@ -97,7 +99,8 @@ The engine (`src/lib/domain/grading.ts`) is pure and works in integer hundredths
 | Multiple choice (partial)  | `max(0, c/C − w/W) × marks`                | − penalty        |
 | Short answer               | normalised text matches an accepted answer | − penalty        |
 | Numeric                    | `\|x − answer\| ≤ tolerance` (exact)       | − penalty        |
-| Essay                      | the teacher grades 0..marks                | –                |
+| Essay, typed + key points  | share of marks of key points found         | 0, no penalty    |
+| Essay, otherwise           | the teacher grades 0..marks                | –                |
 
 Penalty = negative-marking % × marks; blanks are never penalised; totals never go below 0.
 Numbers are compared as exact decimals (BigInt), because floating point misjudges boundaries
@@ -162,8 +165,8 @@ append-only audit log. The OWASP Top 10 mapping and the Phase 7 findings are in
 
 | Level                  | Tool                                | Scope                                                                                                                                 | Result             |
 | ---------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Unit                   | Vitest                              | Pure modules: grading, decimals, timing, shuffling, analytics, visibility, access rules, validation, exports, PDF, retries (52 files) | 615 passing        |
-| End-to-end             | Playwright                          | Exam (autosave, resume, submit, result, PDF); results, analytics, CSV; access, CSRF; pictures; simple flow with answer photos         | 60 passing         |
+| Unit                   | Vitest                              | Pure modules: grading, decimals, timing, shuffling, analytics, visibility, access rules, validation, exports, PDF, retries (53 files) | 638 passing        |
+| End-to-end             | Playwright                          | Exam (autosave, resume, submit, result, PDF); results, analytics, CSV; access, CSRF; pictures; simple flow with answer photos         | 62 passing         |
 | Accessibility          | axe-core (WCAG 2.1 AA)              | 24 pages across all roles plus the exam flow pages; phone width                                                                       | 0 serious/critical |
 | Static                 | TypeScript strict, ESLint, Prettier | Whole code base                                                                                                                       | clean              |
 | Dependencies           | npm audit                           | Runtime dependencies                                                                                                                  | 0 findings         |

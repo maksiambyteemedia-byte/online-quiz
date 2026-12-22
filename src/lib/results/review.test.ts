@@ -19,6 +19,7 @@ const snapshot: QuestionSnapshot = {
   caseSensitive: false,
   numericAnswer: "424242",
   tolerance: "0.5",
+  keyPoints: [],
   topics: ["SECRET-TOPIC"],
   image: { id: "img-1", alt: "Number line from 0 to 6", width: 640, height: 160 },
 };
@@ -67,6 +68,7 @@ describe("toReviewItem", () => {
     expect(item.options.map((o) => o.correct)).toEqual([true, false, true]);
     expect(item.key).toEqual({
       acceptedAnswers: ["SECRET-ACCEPTED"],
+      keyPoints: [],
       numericAnswer: "424242",
       tolerance: "0.5",
       explanation: "SECRET-EXPLANATION",
@@ -100,6 +102,42 @@ describe("toReviewItem", () => {
       { answerKey: false },
     );
     expect(item).toMatchObject({ responseText: "My essay", awarded: null, outcome: "PENDING" });
+  });
+
+  it("with the answer key, lists an essay's key points, their marks and which were found", () => {
+    const essay: QuestionSnapshot = {
+      ...snapshot,
+      type: "ESSAY",
+      options: [],
+      keyPoints: [
+        { phrases: ["photosynthesis", "photo synthesis"], weight: 2 },
+        { phrases: ["SECRET-POINT"], weight: 1 },
+        { phrases: ["sunlight"], weight: 1 },
+      ],
+    };
+    const row: ReviewAnswerRow = {
+      ...answer,
+      optionOrder: [],
+      response: { kind: "text", text: "Photosynthesis uses sunlight." },
+      awardedMarks: "7.5",
+    };
+    const item = toReviewItem(essay, row, "10", { answerKey: true });
+    expect(item.outcome).toBe("PARTIAL");
+    expect(item.key?.keyPoints).toEqual([
+      { text: "photosynthesis | photo synthesis", marks: "5", found: true },
+      { text: "SECRET-POINT", marks: "2.5", found: false },
+      { text: "sunlight", marks: "2.5", found: true },
+    ]);
+    const photosOnly = toReviewItem(
+      essay,
+      { ...row, response: null, photos: [{ id: "p1", width: 800, height: 1000 }] },
+      "10",
+      { answerKey: true },
+    );
+    expect(photosOnly.key?.keyPoints.map((p) => p.found)).toEqual([null, null, null]);
+    expect(JSON.stringify(toReviewItem(essay, row, "10", { answerKey: false }))).not.toContain(
+      "SECRET-POINT",
+    );
   });
 
   it("shows photos of a handwritten answer, which count as answered", () => {

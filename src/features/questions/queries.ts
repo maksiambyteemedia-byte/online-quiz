@@ -3,7 +3,8 @@ import { toQuestionImageView } from "@/lib/images/question-image-view";
 import type { CurrentUser } from "@/lib/rbac/access";
 import { canManageBank, visibleBanksWhere } from "@/lib/questions/access";
 import { QUESTION_PAGE_SIZE, questionWhere, type QuestionFilters } from "@/lib/questions/filters";
-import { decimalString, trueFalseAnswerOf } from "@/lib/questions/persist";
+import { formatKeyPoints } from "@/lib/domain/key-points";
+import { decimalString, storedKeyPoints, trueFalseAnswerOf } from "@/lib/questions/persist";
 import { db } from "@/lib/server/db";
 import type { QuestionDraft } from "./draft";
 
@@ -153,6 +154,7 @@ export async function getQuestionDetail(user: CurrentUser, questionId: string) {
       caseSensitive: true,
       numericAnswer: true,
       tolerance: true,
+      keyPoints: true,
       archived: true,
       createdAt: true,
       updatedAt: true,
@@ -181,6 +183,7 @@ export async function getQuestionDetail(user: CurrentUser, questionId: string) {
   return {
     ...question,
     marks: decimalString(question.defaultMarks),
+    keyPoints: storedKeyPoints(question.keyPoints),
     canEdit: canManageBank(user, question.bank),
     topics: question.topics.map((t) => t.topic),
     imageView: toQuestionImageView(
@@ -210,6 +213,7 @@ export async function getQuestionDraft(
       caseSensitive: true,
       numericAnswer: true,
       tolerance: true,
+      keyPoints: true,
       imageId: true,
       imageAlt: true,
       options: {
@@ -242,6 +246,7 @@ export async function getQuestionDraft(
     caseSensitive: q.caseSensitive,
     numericAnswer: decimalString(q.numericAnswer),
     tolerance: q.tolerance === null ? "0" : decimalString(q.tolerance),
+    keyPointsText: formatKeyPoints(storedKeyPoints(q.keyPoints)),
     imageId: q.imageId ?? "",
     imageAlt: q.imageAlt ?? "",
   };

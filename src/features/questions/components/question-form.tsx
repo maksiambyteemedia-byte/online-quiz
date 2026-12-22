@@ -46,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { saveExamQuestionAction } from "@/features/exams/actions";
 import { createQuestionAction, createTopicAction, updateQuestionAction } from "../actions";
 import { draftToInput, emptyDraft, inputPathToDraftPath, type QuestionDraft } from "../draft";
+import { KeyPointsPreview } from "./key-points-preview";
 import { QuestionImageField } from "./question-image-field";
 import type { OwnBank, TaughtSubject } from "../queries";
 
@@ -468,10 +469,30 @@ export function QuestionForm({
               ) : null}
 
               {type === "ESSAY" ? (
-                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-                  Written answers are not auto-graded: students type their answer or upload photos
-                  of their handwritten pages, and you mark them under Grading.
-                </p>
+                <Field data-invalid={errors.keyPointsText ? true : undefined}>
+                  <FieldLabel htmlFor={fid("keyPointsText")}>
+                    Key points for automatic marking (optional)
+                  </FieldLabel>
+                  <Textarea
+                    id={fid("keyPointsText")}
+                    rows={4}
+                    placeholder={
+                      "One key point per line, e.g.\nphotosynthesis | photo synthesis (2)\nchlorophyll\nsunlight | light energy"
+                    }
+                    aria-invalid={errors.keyPointsText ? true : undefined}
+                    {...register("keyPointsText")}
+                  />
+                  <FieldDescription>
+                    A typed answer gets the share of the marks for the key points it contains.
+                    Separate words that mean the same with |, give a point more weight with a number
+                    in brackets, and end a word with * to match its forms (photosynth*). Without key
+                    points, or when the student uploads photos, you mark the answer under Grading.
+                  </FieldDescription>
+                  <KeyPointsPreview control={control} />
+                  {errors.keyPointsText?.message ? (
+                    <FieldError>{errors.keyPointsText.message}</FieldError>
+                  ) : null}
+                </Field>
               ) : null}
 
               <Field data-invalid={errors.explanation ? true : undefined}>

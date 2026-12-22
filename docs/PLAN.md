@@ -20,6 +20,7 @@ the owner's approval and are recorded in the decision log at the bottom.
 | 9     | Branding: logo, display font, area colours, dark mode         | ✅ approved, merged |
 | 10    | Question pictures: upload, exam display, access control       | ✅ approved, merged |
 | 11    | Simple flow: classes, batches, exam questions, answer photos  | ✅ approved, merged |
+| 12    | Essay auto-grading: key points for typed written answers      | ⏳ in review        |
 
 Every phase ends with: format, lint, typecheck, unit tests, production build, a commit on
 branch `phase-N-…`, a summary, and a stop for approval (merge to `main` after approval).
@@ -111,9 +112,13 @@ the hundredth. Blank answers always score 0 and are never penalised.
 | Multiple choice, partial        | `max(0, c/C − w/W) × marks` (rounded half up); if 0 → wrong                               | −penalty        |
 | Short answer                    | normalised (trim, collapse spaces, NFKC, case-fold unless case-sensitive) ∈ accepted list | −penalty        |
 | Numeric                         | `abs(x − answer) ≤ tolerance`, compared exactly (BigInt decimals, never floats)           | −penalty        |
-| Essay                           | teacher grades 0..marks; result PROVISIONAL until graded                                  | –               |
+| Essay, typed, with key points   | `marks × weight of key points found ÷ weight of all key points` (rounded half up)         | 0, no penalty   |
+| Essay, otherwise or photos      | teacher grades 0..marks; result PROVISIONAL until graded                                  | –               |
 
 - Total floored at 0. Arithmetic in integer hundredths. Pass = total ≥ pass mark.
+- Key points (Phase 12, `src/lib/domain/key-points.ts`): each is one or more phrases; it is found
+  when a phrase appears as whole words in order (NFKC, case-folded, punctuation ignored; `word*`
+  matches word beginnings). Stored on `Question.keyPoints`, frozen into the publish snapshot.
 - Typed numbers: spaces ignored; commas grouping digits in threes are thousands separators
   (`1,500`); otherwise a single comma is a decimal point (`3,14`); anything else is wrong.
 - Teachers may override any answer with 0..marks plus feedback (MANUAL); "use automatic grade"
@@ -238,3 +243,7 @@ the hundredth. Blank answers always score 0 and are never penalised.
 | 2026-12-14 | Grading the last answer notifies the student ("Marked"); opening results after close sends "Results available" at once                 | The daily job alone told students up to a day late. Dedupe keys keep repeat visits silent.                   |
 | 2026-12-14 | Form fields get per-form ids (`useFieldId`); the exam runner bar wraps and shortens on phones                                          | Next keeps the previous page hidden in the DOM, so fixed ids clashed. Found in the manual check.             |
 | 2026-12-14 | Admins see Settings in the menu again                                                                                                  | Owner could not find the time zone setting (production still on UTC).                                        |
+| 2026-12-22 | Phase 12: typed written answers are marked by teacher-given key points (keyword rubric); the mark counts at once                       | Owner wants essays auto-graded for the defence; chose a keyword rubric (free, offline, repeatable) over AI.  |
+| 2026-12-22 | Key points match whole words in order, ignoring case, spaces and punctuation; `word*` matches word beginnings                          | Teachers separate alternatives with a vertical bar; a weight (1–10) in brackets. _(Assumption)_              |
+| 2026-12-22 | Essays never get negative marks; answers with photos, and essays without key points, wait for the teacher                              | Photos cannot be read automatically; exams published earlier keep their snapshots (no key points).           |
+| 2026-12-22 | Students see the key points only with the answer key (full review after the window); teachers always                                   | Key points are the answer key; showing them during the window would let students pass them on.               |

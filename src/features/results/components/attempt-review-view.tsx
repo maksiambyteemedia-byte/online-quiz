@@ -30,6 +30,15 @@ const STATUS_LABEL = {
   EXPIRED: "Closed when time ran out",
 } as const;
 
+type ReviewedItem = TeacherAttemptReview["items"][number];
+
+/** A typed written answer with key points: dropping the teacher's mark returns to it. */
+function hasAutomaticMark(item: ReviewedItem): boolean {
+  return (
+    (item.key?.keyPoints.length ?? 0) > 0 && item.photos.length === 0 && Boolean(item.responseText)
+  );
+}
+
 /**
  * One attempt as the exam's teacher (who can grade) or an admin (read-only) sees it: answers
  * with the key, time spent, grading state and the integrity timeline.
@@ -110,6 +119,11 @@ export function AttemptReviewView({
                         {item.gradingStatus === "MANUAL" && item.gradedBy ? (
                           <span>Graded by {item.gradedBy}</span>
                         ) : null}
+                        {item.type === "ESSAY" &&
+                        item.gradingStatus === "AUTO" &&
+                        item.responseText ? (
+                          <span>Marked by key points</span>
+                        ) : null}
                       </span>
                     }
                     footer={
@@ -120,7 +134,7 @@ export function AttemptReviewView({
                           awarded={item.awarded}
                           feedback={item.feedback}
                           gradingStatus={item.gradingStatus}
-                          isEssay={item.type === "ESSAY"}
+                          isEssay={item.type === "ESSAY" && !hasAutomaticMark(item)}
                           collapsible={item.gradingStatus !== "PENDING_MANUAL"}
                         />
                       ) : null

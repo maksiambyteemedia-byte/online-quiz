@@ -1,7 +1,8 @@
 import { isAnswered, outcomeFor, type GradeOutcome } from "@/lib/domain/grading";
 import { toAnswerPhotoView, type AnswerPhotoView } from "@/lib/images/answer-photo-view";
 import { toQuestionImageView, type QuestionImageView } from "@/lib/images/question-image-view";
-import { marksToCents } from "@/lib/domain/marks";
+import { findKeyPoints, formatKeyPoint, keyPointCents } from "@/lib/domain/key-points";
+import { centsToMarks, marksToCents } from "@/lib/domain/marks";
 import { displayOrder } from "@/lib/exams/option-keys";
 import { parseStoredResponse } from "@/lib/exams/responses";
 import type { QuestionSnapshot } from "@/lib/exams/snapshot";
@@ -9,8 +10,8 @@ import type { QuestionType } from "@/lib/questions/constants";
 
 /**
  * One question of a finished attempt, as shown on a result page. Built field by field (an
- * allow-list): correctness flags, accepted answers, the numeric key and the explanation are
- * only copied when `answerKey` is granted (see `reviewAccess`).
+ * allow-list): correctness flags, accepted answers, the numeric key, key points and the
+ * explanation are only copied when `answerKey` is granted (see `reviewAccess`).
  */
 export type ReviewOption = {
   text: string;
@@ -19,8 +20,17 @@ export type ReviewOption = {
   correct?: boolean;
 };
 
+/** A key point of a written answer, its share of the marks and whether the answer has it. */
+export type ReviewKeyPoint = {
+  text: string;
+  marks: string;
+  /** null when nothing was typed (photos only). */
+  found: boolean | null;
+};
+
 export type ReviewAnswerKey = {
   acceptedAnswers: string[];
+  keyPoints: ReviewKeyPoint[];
   numericAnswer: string | null;
   tolerance: string | null;
   explanation: string | null;
@@ -107,8 +117,23 @@ export function toReviewItem(
     feedback: answer.feedback,
   };
   if (access.answerKey) {
+    const points = snapshot.keyPoints;
+    const typed = response?.kind === "text" && response.text.trim() ? response.text : null;
+    const found = typed === null ? null : findKeyPoints(typed, points);
+    const marksCents = marksToCents(marks);
     item.key = {
       acceptedAnswers: [...snapshot.acceptedAnswers],
+      keyPoints: points.map((point, i) => ({
+        text: formatKeyPoint({ ...point, weight: 1 }),
+        marks: centsToMarks(
+          keyPointCents(
+            marksCents,
+            points,
+            points.map((_, j) => j === i),
+          ),
+        ),
+        found: found === null ? null : found[i] === true,
+      })),
       numericAnswer: snapshot.numericAnswer,
       tolerance: snapshot.tolerance,
       explanation: snapshot.explanation,

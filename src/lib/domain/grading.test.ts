@@ -222,6 +222,51 @@ describe("essays and malformed data", () => {
     expect(isAnswered(text(""))).toBe(false);
   });
 
+  describe("essays with key points", () => {
+    const essay: GradableQuestion = {
+      ...base,
+      type: "ESSAY",
+      keyPoints: [
+        { phrases: ["photosynthesis", "photo synthesis"], weight: 2 },
+        { phrases: ["chlorophyll"], weight: 1 },
+        { phrases: ["sunlight"], weight: 1 },
+      ],
+    };
+    const TEN = { marksCents: 1000, penaltyCents: 250 };
+
+    it("marks a typed answer by the weight of the key points it contains", () => {
+      expect(gradeResponse(essay, text("Photosynthesis needs sunlight."), TEN)).toEqual({
+        status: "AUTO",
+        awardedCents: 750,
+      });
+      expect(
+        gradeResponse(essay, text("Photo synthesis: chlorophyll uses sunlight."), TEN),
+      ).toEqual({ status: "AUTO", awardedCents: 1000 });
+    });
+
+    it("gives 0 without a penalty when no key point is found", () => {
+      expect(gradeResponse(essay, text("Plants grow."), TEN)).toEqual({
+        status: "AUTO",
+        awardedCents: 0,
+      });
+    });
+
+    it("leaves photos of handwriting for the teacher", () => {
+      expect(gradeResponse(essay, text("photosynthesis"), TEN, { photoCount: 1 })).toEqual({
+        status: "PENDING_MANUAL",
+        awardedCents: null,
+      });
+      expect(gradeResponse(essay, null, TEN, { photoCount: 1 })).toEqual({
+        status: "PENDING_MANUAL",
+        awardedCents: null,
+      });
+    });
+
+    it("still scores a blank essay 0 automatically", () => {
+      expect(gradeResponse(essay, text("  "), TEN)).toEqual({ status: "AUTO", awardedCents: 0 });
+    });
+  });
+
   it("ignores photos on automatically graded questions", () => {
     const q: GradableQuestion = { ...base, options: [{ id: "a", isCorrect: true }] };
     expect(gradeResponse(q, null, ONE, { photoCount: 3 })).toEqual({

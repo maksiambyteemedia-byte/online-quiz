@@ -151,6 +151,22 @@ describe("parseSheetRow — valid rows", () => {
       difficulty: "hard",
     });
   });
+
+  it("essay key points: ; between points, | between words, weight in brackets", () => {
+    const ok = expectOk({
+      type: "essay",
+      stem: "Explain photosynthesis.",
+      key_points: "photosynthesis | photo synthesis (2); chlorophyll",
+    });
+    expect(ok.question.type === "ESSAY" && ok.question.keyPoints).toEqual([
+      { phrases: ["photosynthesis", "photo synthesis"], weight: 2 },
+      { phrases: ["chlorophyll"], weight: 1 },
+    ]);
+    expect(errorsOf({ type: "essay", stem: "Explain.", key_points: "oxygen (11)" })[0]).toEqual({
+      column: "key_points",
+      message: expect.stringMatching(/^Key point 1: .*1 to 10/),
+    });
+  });
 });
 
 describe("parseSheetRow — errors point at the column to fix", () => {
@@ -313,4 +329,13 @@ describe("export → import round trip", () => {
   it("numeric", () =>
     roundTrip({ type: "NUMERIC", stem: "Value?", numericAnswer: -0.125, tolerance: 0.001 }));
   it("essay", () => roundTrip({ type: "ESSAY", stem: "Discuss." }));
+  it("essay with key points", () =>
+    roundTrip({
+      type: "ESSAY",
+      stem: "Explain photosynthesis.",
+      keyPoints: [
+        { phrases: ["photosynth*", "photo synthesis"], weight: 3 },
+        { phrases: ["sunlight"], weight: 1 },
+      ],
+    }));
 });

@@ -54,6 +54,8 @@ the ERD source is `docs/erd.mmd`.
   `src/lib/domain/decimal.ts`, never floats). `src/features/grading/grading-service.ts` stores
   grades (`gradeLocked` needs the attempt row lock; `ensureResults` grades anything missed).
   Finalising an attempt grades it afterwards, never inside the closing transaction.
+  Typed essays with key points (`Question.keyPoints`, frozen in the snapshot) are marked by
+  `src/lib/domain/key-points.ts` at once; photos and essays without key points wait for a teacher.
 - Results: release and review rules are `src/lib/results/visibility.ts`; students only get
   `toReviewItem` (`src/lib/results/review.ts`), which adds the answer key only when allowed.
   A PROVISIONAL result reads "Waiting for marking", never 0 or a fail (`src/lib/results/outcome.ts`).

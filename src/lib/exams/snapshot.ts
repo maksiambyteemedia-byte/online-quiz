@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DIFFICULTIES, QUESTION_TYPES, SCORING_MODES } from "@/lib/questions/constants";
-import { decimalString, type StoredQuestion } from "@/lib/questions/persist";
+import { decimalString, storedKeyPoints, type StoredQuestion } from "@/lib/questions/persist";
 
 /**
  * A frozen copy of a question, taken when the exam is published and stored on ExamQuestion.
@@ -20,6 +20,10 @@ export const questionSnapshotSchema = z.object({
   caseSensitive: z.boolean(),
   numericAnswer: z.string().nullable(),
   tolerance: z.string().nullable(),
+  /** Written answers: key points for automatic marking (Phase 12). Older snapshots have none. */
+  keyPoints: z
+    .array(z.object({ phrases: z.array(z.string()), weight: z.number().int().positive() }))
+    .default([]),
   topics: z.array(z.string()),
   /** Picture shown with the question (Phase 10). Older snapshots have none. */
   image: z
@@ -58,6 +62,7 @@ export function buildQuestionSnapshot(
     caseSensitive: question.caseSensitive,
     numericAnswer: question.numericAnswer === null ? null : decimalString(question.numericAnswer),
     tolerance: question.tolerance === null ? null : decimalString(question.tolerance),
+    keyPoints: question.type === "ESSAY" ? storedKeyPoints(question.keyPoints) : [],
     topics: [...question.topics].sort(),
     image: question.image
       ? {

@@ -1,4 +1,5 @@
 import type { Difficulty, QuestionType, ScoringMode } from "./constants";
+import type { KeyPoint } from "@/lib/domain/key-points";
 import { TRUE_FALSE_OPTION_TEXT } from "./constants";
 import type { QuestionInput } from "@/lib/validation/question";
 
@@ -14,6 +15,7 @@ export type QuestionRecord = {
   caseSensitive: boolean;
   numericAnswer: string | null;
   tolerance: string | null;
+  keyPoints: KeyPoint[];
   imageId: string | null;
   imageAlt: string | null;
 };
@@ -40,6 +42,7 @@ export function toQuestionRecord(input: QuestionInput): {
     caseSensitive: false,
     numericAnswer: null,
     tolerance: null,
+    keyPoints: [],
     // The description is kept only together with a picture (both or neither, CHECK).
     imageId: input.imageId ?? null,
     imageAlt: input.imageId ? (input.imageAlt ?? null) : null,
@@ -80,7 +83,7 @@ export function toQuestionRecord(input: QuestionInput): {
         options: [],
       };
     case "ESSAY":
-      return { record, options: [] };
+      return { record: { ...record, keyPoints: input.keyPoints }, options: [] };
   }
 }
 
@@ -96,8 +99,22 @@ export type StoredQuestion = {
   caseSensitive: boolean;
   numericAnswer: { toString(): string } | null;
   tolerance: { toString(): string } | null;
+  /** JSON column (written answers); read it with `storedKeyPoints`. */
+  keyPoints?: unknown;
   options: { id: string; text: string; isCorrect: boolean; position: number }[];
 };
+
+/** Key points as stored (JSON). Anything malformed reads as no key point. */
+export function storedKeyPoints(value: unknown): KeyPoint[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((point: unknown) => {
+    if (typeof point !== "object" || point === null) return [];
+    const { phrases, weight } = point as Record<string, unknown>;
+    if (!Array.isArray(phrases) || typeof weight !== "number") return [];
+    const texts = phrases.filter((p): p is string => typeof p === "string");
+    return texts.length > 0 ? [{ phrases: texts, weight }] : [];
+  });
+}
 
 export function trueFalseAnswerOf(options: StoredQuestion["options"]): boolean {
   const trueOption = options.find((o) => o.text === TRUE_FALSE_OPTION_TEXT.true);

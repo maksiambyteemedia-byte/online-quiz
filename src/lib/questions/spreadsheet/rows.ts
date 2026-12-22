@@ -4,7 +4,8 @@ import {
   type QuestionInput,
 } from "@/lib/validation/question";
 import { QUESTION_LIMITS, type QuestionType } from "../constants";
-import { decimalString, trueFalseAnswerOf, type StoredQuestion } from "../persist";
+import { formatKeyPoints, parseKeyPoints } from "@/lib/domain/key-points";
+import { decimalString, storedKeyPoints, trueFalseAnswerOf, type StoredQuestion } from "../persist";
 import { OPTION_COLUMNS, type Column, type SheetRow } from "./columns";
 import { restoreNeutralized } from "./csv-safety";
 
@@ -159,6 +160,8 @@ function columnForPath(path: ReadonlyArray<PropertyKey>, optionColumns: Column[]
       return "difficulty";
     case "scoringMode":
       return "scoring_mode";
+    case "keyPoints":
+      return "key_points";
     default:
       return "row";
   }
@@ -293,6 +296,7 @@ export function parseSheetRow(row: SheetRow): ParsedRow {
       break;
     }
     case "ESSAY":
+      candidate.keyPoints = parseKeyPoints(cell("key_points"));
       break;
   }
 
@@ -352,6 +356,10 @@ export function questionToSheetRow(q: StoredQuestion & { topics: string[] }): Sh
   if (q.type === "NUMERIC") {
     row.numeric_answer = decimalString(q.numericAnswer);
     row.tolerance = decimalString(q.tolerance) || "0";
+  }
+  if (q.type === "ESSAY") {
+    const points = storedKeyPoints(q.keyPoints);
+    if (points.length > 0) row.key_points = formatKeyPoints(points, "; ");
   }
   return row;
 }
