@@ -38,6 +38,8 @@ export type E2EFixture = {
   written: FixtureWrittenExam;
   /** A draft exam without questions, where the teacher writes one. */
   draftExamId: string;
+  /** A one-minute exam used to lose the connection while saving. */
+  offlineExamId: string;
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */
   invite: { examId: string; examTitle: string };
 };
