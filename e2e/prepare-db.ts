@@ -333,6 +333,21 @@ async function prepare() {
       data: { examId: batchExamId, groupId: batch.id, assignedById: teacher.id },
     });
 
+    // A self-registered teacher nobody has approved yet.
+    const teacherRole = await db.role.findUniqueOrThrow({ where: { name: "TEACHER" } });
+    await db.user.upsert({
+      where: { email: E2E.pendingTeacherEmail },
+      update: { approvedAt: null },
+      create: {
+        email: E2E.pendingTeacherEmail,
+        name: "E2E Pending Teacher",
+        passwordHash: await hashPassword(password),
+        roleId: teacherRole.id,
+        emailVerifiedAt: now,
+        approvedAt: null,
+      },
+    });
+
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
       stem: q.stem,

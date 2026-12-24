@@ -16,6 +16,7 @@ const record: SessionUserRecord = {
   status: "ACTIVE",
   sessionVersion: 3,
   emailVerifiedAt: new Date("2026-01-01"),
+  approvedAt: new Date("2026-01-01"),
   role: { name: "TEACHER" },
 };
 
@@ -61,6 +62,12 @@ describe("resolveSessionUser", () => {
     });
   });
 
+  it("blocks an account that is still waiting for approval", () => {
+    expect(resolveSessionUser(claims, { ...record, approvedAt: null })).toEqual({
+      ok: false,
+      reason: "PENDING",
+    });
+  });
   it("blocks unverified accounts", () => {
     expect(resolveSessionUser(claims, { ...record, emailVerifiedAt: null })).toEqual({
       ok: false,

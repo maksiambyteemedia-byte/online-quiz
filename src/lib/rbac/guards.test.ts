@@ -42,6 +42,7 @@ function signIn(
     status: overrides.status ?? "ACTIVE",
     sessionVersion: overrides.sessionVersion ?? 1,
     emailVerifiedAt: overrides.verified === false ? null : new Date(),
+    approvedAt: new Date(),
     role: { name: overrides.dbRole ?? role },
   });
 }

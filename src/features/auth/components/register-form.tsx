@@ -27,7 +27,7 @@ const ROLE_TEXT: Record<SignupRole, { label: string; hint: string }> = {
   STUDENT: { label: "I am a student", hint: "Take the exams your teachers invite you to." },
   TEACHER: {
     label: "I am a teacher",
-    hint: "An administrator gives you your classes; then you create exams.",
+    hint: "An administrator approves your account before you can sign in.",
   },
 };
 

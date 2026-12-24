@@ -20,6 +20,7 @@ export type SessionUserRecord = {
   status: "ACTIVE" | "SUSPENDED";
   sessionVersion: number;
   emailVerifiedAt: Date | null;
+  approvedAt: Date | null;
   role: { name: RoleName };
 };
 
@@ -31,7 +32,8 @@ export type CurrentUser = {
   role: RoleName;
 };
 
-export type SessionProblem = "UNAUTHENTICATED" | "SESSION_REVOKED" | "SUSPENDED" | "UNVERIFIED";
+export type SessionProblem =
+  "UNAUTHENTICATED" | "SESSION_REVOKED" | "SUSPENDED" | "UNVERIFIED" | "PENDING";
 
 export type SessionResolution =
   { ok: true; user: CurrentUser } | { ok: false; reason: SessionProblem };
@@ -53,6 +55,7 @@ export function resolveSessionUser(
   if (record.role.name !== claims.role) return { ok: false, reason: "SESSION_REVOKED" };
   if (record.status !== "ACTIVE") return { ok: false, reason: "SUSPENDED" };
   if (!record.emailVerifiedAt) return { ok: false, reason: "UNVERIFIED" };
+  if (!record.approvedAt) return { ok: false, reason: "PENDING" };
   return {
     ok: true,
     user: { id: record.id, name: record.name, email: record.email, role: record.role.name },

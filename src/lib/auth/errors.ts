@@ -13,6 +13,9 @@ export class EmailNotVerifiedError extends CredentialsSignin {
 export class AccountSuspendedError extends CredentialsSignin {
   override code = "account_suspended";
 }
+export class AccountPendingError extends CredentialsSignin {
+  override code = "account_pending";
+}
 export class LoginRateLimitedError extends CredentialsSignin {
   override code = "rate_limited";
 }
@@ -21,6 +24,8 @@ export const LOGIN_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Incorrect email or password.",
   email_not_verified: "Please confirm your email address first. We can send you a new link.",
   account_suspended: "This account has been suspended. Contact your administrator.",
+  account_pending:
+    "Your teacher account is waiting for an administrator to approve it. You will get an email.",
   rate_limited: "Too many sign-in attempts. Please wait a few minutes and try again.",
 };
 

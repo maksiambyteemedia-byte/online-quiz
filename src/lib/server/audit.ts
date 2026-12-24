@@ -41,6 +41,7 @@ export type AuditAction =
   | "group.delete"
   | "group.members_add"
   | "group.members_approve"
+  | "user.approve"
   | "group.members_remove"
   | "attempt.start"
   | "attempt.submit"

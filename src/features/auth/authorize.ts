@@ -1,6 +1,7 @@
 import "server-only";
 import type { User } from "next-auth";
 import {
+  AccountPendingError,
   AccountSuspendedError,
   EmailNotVerifiedError,
   InvalidCredentialsError,
@@ -58,6 +59,7 @@ export async function authorizeCredentials(
       passwordHash: true,
       status: true,
       emailVerifiedAt: true,
+      approvedAt: true,
       sessionVersion: true,
       role: { select: { name: true } },
     },
@@ -94,6 +96,18 @@ export async function authorizeCredentials(
     throw new AccountSuspendedError();
   }
   if (!user.emailVerifiedAt) throw new EmailNotVerifiedError();
+  if (!user.approvedAt) {
+    await audit({
+      actorId: user.id,
+      action: "auth.login_blocked",
+      entityType: "User",
+      entityId: user.id,
+      metadata: { reason: "pending_approval" },
+      ip,
+      userAgent,
+    });
+    throw new AccountPendingError();
+  }
 
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await audit({

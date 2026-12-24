@@ -11,6 +11,7 @@ import {
   resultMarkedMessage,
   resultsPublishedMessage,
   teacherSignedUpMessage,
+  teacherApprovedMessage,
   batchRequestMessage,
   type NotificationMessage,
 } from "@/lib/notifications/messages";
@@ -199,6 +200,18 @@ export async function notifyBatchRequest(db: Db, studentId: string): Promise<str
       })),
     ),
   );
+}
+
+/** Tells a teacher that they can sign in now. */
+export async function notifyTeacherApproved(db: Db, teacherId: string): Promise<string[]> {
+  return createNotifications(db, [
+    {
+      ...teacherApprovedMessage(),
+      userId: teacherId,
+      type: "SYSTEM",
+      dedupeKey: dedupeKeys.teacherApproved(teacherId),
+    },
+  ]);
 }
 
 /** "Results available" for every student with a finished attempt, once results are visible. */

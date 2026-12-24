@@ -130,6 +130,8 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                   <TableCell className="hidden md:table-cell">
                     {u.status === "SUSPENDED" ? (
                       <Badge variant="destructive">Suspended</Badge>
+                    ) : !u.approvedAt ? (
+                      <Badge>Waiting for approval</Badge>
                     ) : !u.emailVerifiedAt ? (
                       <Badge variant="outline">Email not confirmed</Badge>
                     ) : (
