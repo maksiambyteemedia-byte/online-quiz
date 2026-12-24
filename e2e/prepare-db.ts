@@ -10,6 +10,7 @@ import { writeFileSync } from "node:fs";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import sharp from "sharp";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { startAttempt } from "../src/features/attempts/attempt-service";
 import { publishExam } from "../src/features/exams/publish-service";
 import { hashPassword } from "../src/lib/auth/password";
 import { processQuestionImage } from "../src/lib/images/question-image";
@@ -268,6 +269,54 @@ async function prepare() {
       data: { startsAt: new Date(now.getTime() - 60_000) },
     });
 
+    const sample = picked[0]!;
+    // Whole minutes, as the settings form sends them.
+    const minute = Math.floor(now.getTime() / 60_000) * 60_000;
+    // Running exams: one closes soon (to be extended), one is for two tabs on one attempt,
+    // and one has already closed after a student took it.
+    const extra = async (name: string, closesInMinutes: number) => {
+      const created = await db.exam.create({
+        data: {
+          subjectId: subject.id,
+          createdById: teacher.id,
+          title: `E2E ${name} ${now.toISOString().slice(0, 16)}`,
+          durationMinutes: 30,
+          startsAt: new Date(minute + 120_000),
+          endsAt: new Date(minute + closesInMinutes * 60_000),
+          resultsVisibility: "IMMEDIATE",
+          reviewMode: "FULL",
+          questions: {
+            create: { questionId: sample.id, position: 0, marks: sample.defaultMarks },
+          },
+          assignments: { create: { studentId: student.id, assignedById: teacher.id } },
+        },
+      });
+      const published = await publishExam(db, created.id, now);
+      if (!published.ok) {
+        throw new Error(`Could not publish the ${name} exam: ${published.problems.join(" ")}`);
+      }
+      await db.exam.update({
+        where: { id: created.id },
+        data: { startsAt: new Date(minute - 60_000) },
+      });
+      return created.id;
+    };
+    const extendExamId = await extra("extend", 10);
+    const tabsExamId = await extra("tabs", 180);
+    const closedExamId = await extra("closed", 180);
+    const taken = await startAttempt(db, {
+      examId: closedExamId,
+      studentId: student.id,
+      now,
+      seed: 1,
+      userAgent: null,
+    });
+    if (!taken.ok) throw new Error(`Could not start the closed exam: ${taken.message}`);
+    await db.exam.update({
+      where: { id: closedExamId },
+      data: { endsAt: new Date(now.getTime() - 1_000) },
+    });
+
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
       stem: q.stem,
@@ -282,6 +331,9 @@ async function prepare() {
       written: { examId: written.id, examTitle: written.title, stem: essay.stem },
       draftExamId: draft.id,
       offlineExamId: offline.id,
+      extendExamId,
+      tabsExamId,
+      closedExamId,
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
     writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 2));

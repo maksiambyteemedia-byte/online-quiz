@@ -60,8 +60,11 @@ export function useAutosave(opts: {
   getTimeSpent: (answerId: string) => number;
   onServerTime: (sentAt: number, receivedAt: number, serverNowIso: string) => void;
   onClosed: () => void;
+  onDeadline: (deadlineAtIso: string) => void;
+  onConflict: () => void;
 }) {
   const { attemptId, questions, getTimeSpent, onServerTime, onClosed } = opts;
+  const { onDeadline, onConflict } = opts;
   const storageKey = `examflow.attempt.${attemptId}`;
   const endpoint = `/api/attempts/${attemptId}/answers`;
 
@@ -158,8 +161,25 @@ export function useAutosave(opts: {
         serverNow: string;
         saved: Array<{ answerId: string; revision: number }>;
         rejected: Array<{ answerId: string; error: string }>;
+        conflicts: Array<LocalAnswer & { answerId: string }>;
+        deadlineAt: string;
       };
       onServerTime(sentAt, receivedAt, json.serverNow);
+      onDeadline(json.deadlineAt);
+      let replaced = false;
+      for (const { answerId, ...server } of json.conflicts) {
+        const mine = latest.current[answerId];
+        // A newer change made here still wins: it is sent with the next batch.
+        acked.current[answerId] = server.revision;
+        if (mine && mine.revision <= server.revision) {
+          latest.current = { ...latest.current, [answerId]: server };
+          replaced = true;
+        }
+      }
+      if (replaced) {
+        setAnswers(latest.current);
+        onConflict();
+      }
       for (const s of json.saved)
         acked.current[s.answerId] = Math.max(acked.current[s.answerId] ?? 0, s.revision);
       for (const r of json.rejected) {
@@ -189,7 +209,17 @@ export function useAutosave(opts: {
         schedule(200);
       }
     }
-  }, [buildBatch, dirtyIds, endpoint, onClosed, onServerTime, persist, schedule]);
+  }, [
+    buildBatch,
+    dirtyIds,
+    endpoint,
+    onClosed,
+    onConflict,
+    onDeadline,
+    onServerTime,
+    persist,
+    schedule,
+  ]);
 
   useEffect(() => {
     flushRef.current = flush;

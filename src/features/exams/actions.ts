@@ -1,5 +1,6 @@
 "use server";
 
+import { extendRunningAttempts } from "@/features/attempts/attempt-service";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { examPermissions, limitedLockViolations, type ExamPermissions } from "@/lib/exams/phase";
@@ -175,7 +176,16 @@ export async function updateExamSettingsAction(
     }
   }
 
-  await db.exam.update({ where: { id: examId }, data: settingsData(next) });
+  await db.$transaction(async (tx) => {
+    await tx.exam.update({ where: { id: examId }, data: settingsData(next) });
+    if (next.endsAt.getTime() > exam.endsAt.getTime()) {
+      await extendRunningAttempts(
+        tx,
+        { id: examId, durationMinutes: next.durationMinutes, endsAt: next.endsAt },
+        now,
+      );
+    }
+  });
   await log(auth.user, "exam.update", examId, { status: exam.status });
   return success(null, "Settings saved.");
 }

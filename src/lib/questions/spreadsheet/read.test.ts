@@ -1,5 +1,13 @@
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import { decodeText, detectKind, matrixToRows, readSpreadsheet, IMPORT_LIMITS } from "./read";
+import {
+  decodeText,
+  detectKind,
+  matrixToRows,
+  readSpreadsheet,
+  IMPORT_LIMITS,
+  checkUnzippedSize,
+} from "./read";
 import { parseSheetRow } from "./rows";
 import { TEMPLATE_ROWS } from "./template";
 import { rowsToCsv, rowsToXlsx } from "./write";
@@ -119,4 +127,32 @@ describe("template and round trips through real files", () => {
     const result = await readSpreadsheet("xlsx", new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0]));
     expect(result).toEqual({ ok: false, error: expect.stringMatching(/could not be read/) });
   });
+});
+
+describe("oversized Excel files", () => {
+  it("refuses a small file that unpacks to too much, before parsing it", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Questions");
+    for (let i = 0; i < 2_000; i++) sheet.addRow([`${i} ${"x".repeat(12_000)}`]);
+    const bytes = new Uint8Array(await workbook.xlsx.writeBuffer());
+    expect(bytes.length).toBeLessThan(IMPORT_LIMITS.maxBytes);
+
+    const result = await readSpreadsheet("xlsx", bytes);
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("too much data") });
+  }, 30_000);
+
+  it("measures what is really unpacked, whatever sizes the file declares", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Questions");
+    for (let i = 0; i < 2_000; i++) sheet.addRow([`${i} ${"x".repeat(12_000)}`]);
+    const zip = Buffer.from(await workbook.xlsx.writeBuffer());
+    const end = zip.lastIndexOf("PK\x05\x06", zip.length, "latin1");
+    zip.writeUInt16LE(0, end + 8);
+    zip.writeUInt16LE(0, end + 10);
+    for (let at = zip.readUInt32LE(end + 16); at < end;) {
+      zip.writeUInt32LE(1, at + 24);
+      at += 46 + zip.readUInt16LE(at + 28) + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+    }
+    expect(checkUnzippedSize(zip, IMPORT_LIMITS.maxUnzippedBytes)).toBe("too-large");
+  }, 30_000);
 });

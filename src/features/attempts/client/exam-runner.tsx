@@ -87,12 +87,32 @@ function Runner({
   questions,
 }: Props) {
   const router = useRouter();
-  const deadline = Date.parse(deadlineAt);
+  // Moves later when the teacher extends the exam while it is running.
+  const [deadline, setDeadline] = useState(() => Date.parse(deadlineAt));
+  const deadlineRef = useRef(deadline);
+  const onDeadline = useCallback((iso: string) => {
+    const next = Date.parse(iso);
+    if (!(next > deadlineRef.current)) return;
+    deadlineRef.current = next;
+    setDeadline(next);
+    warned.current.clear();
+    toast.info("The exam time has been extended.");
+  }, []);
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  // Counts answers replaced by another tab, so that a submit can stop for a review.
+  const conflicts = useRef(0);
+  const onConflict = useCallback(() => {
+    conflicts.current += 1;
+    toast.warning(
+      "An answer was changed in another tab or device. The saved answer is now shown here.",
+    );
+  }, []);
   const lobby = `/student/exams/${examId}`;
   const [index, setIndex] = useState(0);
   const current = questions[index]!;
   const answerIds = questions.map((q) => q.answerId);
 
+  const warned = useRef(new Set<number>());
   const clock = useServerClock(serverNow);
   const getTimeSpent = useTimeTracking(
     current.answerId,
@@ -124,6 +144,8 @@ function Runner({
     getTimeSpent,
     onServerTime: clock.sync,
     onClosed,
+    onDeadline,
+    onConflict,
   });
   const { answers, setAnswer, flushAll, pause, resume, clearLocal } = autosave;
 
@@ -138,7 +160,25 @@ function Runner({
     async (auto: boolean) => {
       if (finished.current || submitting.current) return;
       submitting.current = true;
+      // At time-up, ask once whether the exam was extended.
+      if (auto) {
+        try {
+          const res = await fetch(`/api/attempts/${attemptId}/state`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(2500),
+          });
+          const json = (await res.json()) as { status: string; deadlineAt: string };
+          if (json.status === "IN_PROGRESS" && Date.parse(json.deadlineAt) > deadlineRef.current) {
+            onDeadline(json.deadlineAt);
+            submitting.current = false;
+            return;
+          }
+        } catch {
+          // Offline: carry on with the deadline we know.
+        }
+      }
       setPhase(auto ? "timeup" : "submitting");
+      const conflictsBefore = conflicts.current;
       let saved = await flushAll(auto ? 4000 : 8000);
       // At time-up the server still takes saves for a short grace period: use all of it.
       while (auto && !saved && clock.now() < deadline + SAVE_GRACE_MS) {
@@ -152,6 +192,12 @@ function Runner({
         toast.error(
           "Not submitted: your latest answers are not saved yet. Check your connection and try again.",
         );
+        return;
+      }
+      if (!auto && conflicts.current !== conflictsBefore) {
+        submitting.current = false;
+        setPhase("running");
+        setConfirmSubmit(false);
         return;
       }
       pause();
@@ -185,13 +231,12 @@ function Runner({
         toast.error("Could not reach the server to submit. Check your connection and try again.");
       }
     },
-    [attemptId, clearLocal, clock, deadline, flushAll, pause, resume, router],
+    [attemptId, clearLocal, clock, deadline, flushAll, onDeadline, pause, resume, router],
   );
 
   // ── Timer ──────────────────────────────────────────────────────────────
   // null until the first tick (the clock may only be read outside render).
   const [remaining, setRemaining] = useState<number | null>(null);
-  const warned = useRef(new Set<number>());
   const [announcement, setAnnouncement] = useState("");
   useEffect(() => {
     const tick = () => {
@@ -221,8 +266,13 @@ function Runner({
       try {
         const res = await fetch(`/api/attempts/${attemptId}/state`, { cache: "no-store" });
         if (!res.ok) return;
-        const json = (await res.json()) as { status: string; serverNow: string };
+        const json = (await res.json()) as {
+          status: string;
+          serverNow: string;
+          deadlineAt: string;
+        };
         clock.sync(sentAt, Date.now(), json.serverNow);
+        onDeadline(json.deadlineAt);
         if (json.status !== "IN_PROGRESS") onClosed();
       } catch {
         /* offline — the local estimate keeps running */
@@ -235,7 +285,7 @@ function Runner({
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("online", sync);
     };
-  }, [attemptId, clock, onClosed]);
+  }, [attemptId, clock, onClosed, onDeadline]);
 
   // ── Proctoring ─────────────────────────────────────────────────────────
   const [away, setAway] = useState<{ count: number; seconds: number; fullscreen: boolean } | null>(
@@ -270,7 +320,6 @@ function Runner({
     requestAnimationFrame(() => heading.current?.focus());
   };
 
-  const [confirmSubmit, setConfirmSubmit] = useState(false);
   const unanswered = answerIds.filter(
     (id) => !isAnswered(answers[id]?.response ?? null) && !withPhotos.has(id),
   ).length;

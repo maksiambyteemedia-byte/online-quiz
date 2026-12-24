@@ -15,6 +15,7 @@ import { getExamBuilder, settingsFormValues } from "@/features/exams/queries";
 import { centsToMarks } from "@/lib/domain/marks";
 import { decimalString } from "@/lib/questions/persist";
 import { requireRole } from "@/lib/rbac/guards";
+import { isResultReleased } from "@/lib/results/visibility";
 
 export const metadata: Metadata = { title: "Exam builder" };
 
@@ -125,6 +126,13 @@ export default async function ExamBuilderPage({
                 examId={exam.id}
                 initial={settingsFormValues(exam)}
                 lock={permissions.settingsLock}
+                answersShown={
+                  // Closed with attempts is the only state that can still be archived or unpublished.
+                  permissions.canArchive &&
+                  permissions.settingsLock === "limited" &&
+                  exam.reviewMode === "FULL" &&
+                  isResultReleased(exam, new Date())
+                }
                 totalMarksHint={
                   exam.status === "DRAFT"
                     ? centsToMarks(plan.totalMarksCents)
