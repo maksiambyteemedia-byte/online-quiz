@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MailCheckIcon } from "lucide-react";
 import Link from "next/link";
@@ -19,11 +20,8 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { registerSchema, SIGNUP_ROLES, type SignupRole } from "@/lib/validation/auth";
 import { registerAction } from "../actions";
-
-export type SignupBatch = { id: string; name: string; code: string };
 
 const ROLE_TEXT: Record<SignupRole, { label: string; hint: string }> = {
   STUDENT: { label: "I am a student", hint: "Take the exams your teachers invite you to." },
@@ -35,10 +33,10 @@ const ROLE_TEXT: Record<SignupRole, { label: string; hint: string }> = {
 
 export function RegisterForm({
   consoleEmail,
-  batches,
+  hasBatches,
 }: {
   consoleEmail: boolean;
-  batches: SignupBatch[];
+  hasBatches: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -51,18 +49,18 @@ export function RegisterForm({
       password: "",
       confirmPassword: "",
       role: "STUDENT" as SignupRole,
-      groupId: "",
+      batchCode: "",
     },
   });
   const { errors } = form.formState;
   const role = useWatch({ control: form.control, name: "role" });
-  const askBatch = role === "STUDENT" && batches.length > 0;
+  const askBatch = role === "STUDENT" && hasBatches;
 
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
-    if (values.role === "STUDENT" && batches.length > 0 && !values.groupId) {
-      form.setError("groupId", { type: "required", message: "Choose your batch" });
-      document.getElementById("groupId")?.focus();
+    if (values.role === "STUDENT" && hasBatches && !values.batchCode?.trim()) {
+      form.setError("batchCode", { type: "required", message: "Enter your batch number" });
+      document.getElementById("batchCode")?.focus();
       return;
     }
     startTransition(async () => {
@@ -140,26 +138,21 @@ export function RegisterForm({
           error={errors.email?.message}
         />
         {askBatch ? (
-          <Field data-invalid={errors.groupId ? true : undefined}>
-            <FieldLabel htmlFor="groupId">Your batch</FieldLabel>
-            <NativeSelect
-              id="groupId"
-              className="w-full"
-              aria-invalid={errors.groupId ? true : undefined}
-              aria-describedby="groupId-description"
-              {...form.register("groupId")}
-            >
-              <NativeSelectOption value="">Choose your batch…</NativeSelectOption>
-              {batches.map((b) => (
-                <NativeSelectOption key={b.id} value={b.id}>
-                  {b.name} ({b.code})
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <FieldDescription id="groupId-description">
-              Teachers invite whole batches to exams. Wrong batch? Your administrator can move you.
+          <Field data-invalid={errors.batchCode ? true : undefined}>
+            <FieldLabel htmlFor="batchCode">Batch number</FieldLabel>
+            <Input
+              id="batchCode"
+              maxLength={30}
+              autoComplete="off"
+              aria-invalid={errors.batchCode ? true : undefined}
+              aria-describedby="batchCode-description"
+              {...form.register("batchCode")}
+            />
+            <FieldDescription id="batchCode-description">
+              Ask your teacher for it. An administrator approves you before you see this
+              batch&apos;s exams.
             </FieldDescription>
-            {errors.groupId?.message ? <FieldError>{errors.groupId.message}</FieldError> : null}
+            {errors.batchCode?.message ? <FieldError>{errors.batchCode.message}</FieldError> : null}
           </Field>
         ) : null}
         <PasswordField

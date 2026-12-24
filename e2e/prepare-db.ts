@@ -317,6 +317,22 @@ async function prepare() {
       data: { endsAt: new Date(now.getTime() - 1_000) },
     });
 
+    // A batch the E2E student has asked to join, with an open exam.
+    await db.group.deleteMany({ where: { code: "E2E-JOIN" } });
+    const batch = await db.group.create({
+      data: {
+        name: "E2E join batch",
+        code: "E2E-JOIN",
+        createdById: teacher.id,
+        members: { create: { studentId: student.id, approvedAt: null } },
+      },
+    });
+    const batchExamId = await extra("batch", 180);
+    await db.examAssignment.deleteMany({ where: { examId: batchExamId } });
+    await db.examAssignment.create({
+      data: { examId: batchExamId, groupId: batch.id, assignedById: teacher.id },
+    });
+
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
       stem: q.stem,
@@ -334,6 +350,7 @@ async function prepare() {
       extendExamId,
       tabsExamId,
       closedExamId,
+      join: { groupId: batch.id, examId: batchExamId },
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
     writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 2));

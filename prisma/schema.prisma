@@ -241,6 +241,8 @@ model GroupMember {
   studentId String
   student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
   joinedAt  DateTime @default(now())
+  /// Null while a batch picked at sign-up waits for an admin; such a member has no access.
+  approvedAt DateTime? @default(now())
 
   @@id([groupId, studentId])
   @@index([studentId])

@@ -106,7 +106,7 @@ function Section({ id, title, exams }: { id: string; title: string; exams: Stude
 export default async function StudentHomePage() {
   const user = await requireRole("STUDENT");
   const now = new Date();
-  const [{ groups }, exams] = await Promise.all([
+  const [{ groups, waiting }, exams] = await Promise.all([
     getStudentOverview(user.id),
     listStudentExams(user.id, now),
   ]);
@@ -128,6 +128,8 @@ export default async function StudentHomePage() {
                 </Badge>
               ))}
             </span>
+          ) : waiting.length > 0 ? (
+            `Waiting for an administrator to approve you for ${waiting.map((g) => g.name).join(", ")}.`
           ) : (
             "You are not in a batch yet. Your administrator can add you."
           )
