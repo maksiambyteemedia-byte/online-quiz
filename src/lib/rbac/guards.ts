@@ -41,6 +41,7 @@ export const getSessionResolution = cache(async (): Promise<SessionResolution> =
       status: true,
       sessionVersion: true,
       emailVerifiedAt: true,
+      approvedAt: true,
       role: { select: { name: true } },
     },
   });

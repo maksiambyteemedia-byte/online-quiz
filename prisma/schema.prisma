@@ -136,6 +136,8 @@ model User {
   role            Role       @relation(fields: [roleId], references: [id])
   /// null until the user clicks the verification link.
   emailVerifiedAt DateTime?
+  /// Null while a self-registered teacher waits for an admin; such an account cannot sign in.
+  approvedAt DateTime? @default(now())
   status          UserStatus @default(ACTIVE)
   /// Embedded in the JWT; bumping it signs the user out everywhere.
   sessionVersion  Int        @default(0)

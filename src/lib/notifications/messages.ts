@@ -14,6 +14,7 @@ export const dedupeKeys = {
   examStarting: (examId: string, userId: string) => `exam-starting:${examId}:${userId}`,
   resultsPublished: (examId: string, userId: string) => `result-published:${examId}:${userId}`,
   resultMarked: (attemptId: string) => `result-marked:${attemptId}`,
+  teacherApproved: (teacherId: string) => `teacher-approved:${teacherId}`,
   batchRequest: (groupId: string, studentId: string, adminId: string) =>
     `batch-request:${groupId}:${studentId}:${adminId}`,
   teacherSignedUp: (teacherId: string, adminId: string) => `teacher-signup:${teacherId}:${adminId}`,
@@ -96,7 +97,7 @@ export function teacherSignedUpMessage(teacher: {
 }): NotificationMessage {
   return {
     title: `New teacher: ${teacher.name}`,
-    body: `${teacher.name} (${teacher.email}) signed up as a teacher. Tick the classes they teach; until then they cannot create exams or see students.`,
+    body: `${teacher.name} (${teacher.email}) signed up as a teacher. Approve the account. Tick the classes they teach; until you approve, they cannot sign in.`,
     link: `/admin/users/${teacher.id}`,
   };
 }
@@ -110,6 +111,14 @@ export function batchRequestMessage(
     title: `Batch request: ${student.name}`,
     body: `${student.name} (${student.email}) asked to join ${group.name}. Approve or remove them; until then they see none of its exams.`,
     link: `/admin/groups/${group.id}`,
+  };
+}
+
+export function teacherApprovedMessage(): NotificationMessage {
+  return {
+    title: "Your teacher account is approved",
+    body: "An administrator approved your account. You can sign in now.",
+    link: "/teacher",
   };
 }
 

@@ -143,7 +143,8 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
         email,
         passwordHash,
         roleId: roleRow.id,
-        // A new teacher has no classes yet: an admin ticks them (and is told after verification).
+        // A teacher cannot sign in until an admin approves (the admin is told after verification).
+        ...(role === "TEACHER" ? { approvedAt: null } : {}),
         ...(groupId ? { groupMemberships: { create: { groupId, approvedAt: null } } } : {}),
       },
       select: { id: true },

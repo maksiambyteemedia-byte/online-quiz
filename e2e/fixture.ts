@@ -6,6 +6,7 @@ export const E2E = {
   studentEmail: "e2e-student@examflow.test",
   teacherEmail: "teacher@examflow.test",
   adminEmail: "admin@examflow.test",
+  pendingTeacherEmail: "e2e-pending-teacher@examflow.test",
   subjectCode: "CSE-201",
 } as const;
 

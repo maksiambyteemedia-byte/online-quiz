@@ -1,5 +1,7 @@
 "use server";
 
+import { notifyAfterResponse } from "@/features/notifications/queue";
+import { notifyTeacherApproved } from "@/features/notifications/notification-service";
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { issueAuthToken } from "@/features/auth/auth-tokens";
@@ -130,6 +132,22 @@ export async function createUserAction(
   }
   await log(auth.user, "user.invite_sent", "User", userId);
   return success({ id: userId }, `Account created. An invitation was emailed to ${email}.`);
+}
+
+/** Lets a self-registered teacher sign in. Classes are still ticked separately. */
+export async function approveTeacherAction(userId: string): Promise<ActionResult> {
+  const auth = await authorizeAdmin("user:manage");
+  if (!auth.ok) return auth.result;
+  const id = entityIdSchema.safeParse(userId);
+  if (!id.success) return failure(USER_NOT_FOUND);
+  const { count } = await db.user.updateMany({
+    where: { id: id.data, approvedAt: null, role: { name: "TEACHER" } },
+    data: { approvedAt: new Date() },
+  });
+  if (count === 0) return failure("This account is not waiting for approval.");
+  await log(auth.user, "user.approve", "User", id.data);
+  notifyAfterResponse("teacher approved", () => notifyTeacherApproved(db, id.data));
+  return success(null, "Teacher approved. Now tick their classes.");
 }
 
 export async function sendUserLinkAction(userId: string): Promise<ActionResult> {
