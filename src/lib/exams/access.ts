@@ -9,14 +9,29 @@ export function ownedExamWhere(
   return { id: examId, createdById: user.role === "TEACHER" ? user.id : "__nobody__" };
 }
 
-/** Students assigned directly or through any of their groups. */
-export function assignedToStudentWhere(studentId: string): Prisma.ExamWhereInput {
+/**
+ * Students assigned directly or through the batch they signed in with (while they are still a
+ * member of it). Exams of their other batches need signing in with that batch.
+ */
+export function assignedToStudentWhere(
+  studentId: string,
+  batchId: string | null,
+): Prisma.ExamWhereInput {
   return {
     assignments: {
       some: {
         OR: [
           { studentId },
-          { group: { members: { some: { studentId, approvedAt: { not: null } } } } },
+          ...(batchId
+            ? [
+                {
+                  group: {
+                    id: batchId,
+                    members: { some: { studentId, approvedAt: { not: null } } },
+                  },
+                },
+              ]
+            : []),
         ],
       },
     },

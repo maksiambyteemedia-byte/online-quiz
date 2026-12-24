@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { AUTH_FILE, readFixture } from "./fixture";
-
-test.use({ storageState: AUTH_FILE.student });
+import { AUTH_FILE, E2E, readFixture, signInAsStudent } from "./fixture";
 
 test("a batch picked at sign-up opens nothing until an admin approves", async ({
   page,
@@ -10,7 +8,9 @@ test("a batch picked at sign-up opens nothing until an admin approves", async ({
   const { join } = readFixture();
   const start = page.getByRole("button", { name: /^Start (exam|attempt)/ });
 
-  await page.goto("/student");
+  // Signing in with a batch that has not let them in yet works, but shows nothing of it.
+  await signInAsStudent(page, { batch: E2E.joinBatchName });
+  await expect(page).toHaveURL(/\/student$/);
   await expect(page.getByText(/Waiting for an administrator to approve you/)).toBeVisible();
   await page.goto(`/student/exams/${join.examId}`);
   await expect(page.getByRole("heading", { name: /not found/i })).toBeVisible();
@@ -24,7 +24,7 @@ test("a batch picked at sign-up opens nothing until an admin approves", async ({
   await page.goto(`/student/exams/${join.examId}`);
   await expect(start).toBeVisible();
 
-  // Leave the student as the other tests expect them: in no batch.
+  // Leave the student as the other tests expect them: not in this batch.
   await groups.getByRole("button", { name: "Remove E2E Student from the batch" }).click();
   await expect(groups.getByText("No students in this batch yet.")).toBeVisible();
   await admin.close();

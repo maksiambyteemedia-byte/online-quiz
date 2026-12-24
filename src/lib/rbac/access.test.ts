@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkAccess,
+  isUnapprovedTeacher,
   resolveSessionUser,
   safeCallbackPath,
   type CurrentUser,
@@ -16,7 +17,7 @@ const record: SessionUserRecord = {
   status: "ACTIVE",
   sessionVersion: 3,
   emailVerifiedAt: new Date("2026-01-01"),
-  approvedAt: new Date("2026-01-01"),
+  teacherApproval: "APPROVED",
   role: { name: "TEACHER" },
 };
 
@@ -25,7 +26,14 @@ describe("resolveSessionUser", () => {
     const result = resolveSessionUser(claims, record);
     expect(result).toEqual({
       ok: true,
-      user: { id: "u1", name: "Tariq", email: "t@x.test", role: "TEACHER" },
+      user: {
+        id: "u1",
+        name: "Tariq",
+        email: "t@x.test",
+        role: "TEACHER",
+        teacherApproval: "APPROVED",
+        batchId: null,
+      },
     });
   });
 
@@ -62,23 +70,44 @@ describe("resolveSessionUser", () => {
     });
   });
 
-  it("blocks an account that is still waiting for approval", () => {
-    expect(resolveSessionUser(claims, { ...record, approvedAt: null })).toEqual({
-      ok: false,
-      reason: "PENDING",
-    });
-  });
   it("blocks unverified accounts", () => {
     expect(resolveSessionUser(claims, { ...record, emailVerifiedAt: null })).toEqual({
       ok: false,
       reason: "UNVERIFIED",
     });
   });
+
+  it("keeps the batch a student signed in with, and asks again when there is none", () => {
+    const student = { ...record, role: { name: "STUDENT" as const } };
+    const studentClaims: SessionClaims = { ...claims, role: "STUDENT" };
+    expect(resolveSessionUser({ ...studentClaims, batchId: "g1" }, student)).toMatchObject({
+      ok: true,
+      user: { batchId: "g1" },
+    });
+    expect(resolveSessionUser(studentClaims, student)).toEqual({
+      ok: false,
+      reason: "SESSION_REVOKED",
+    });
+  });
 });
 
 describe("checkAccess", () => {
-  const teacher: CurrentUser = { id: "t", name: "T", email: "t@x.test", role: "TEACHER" };
-  const student: CurrentUser = { id: "s", name: "S", email: "s@x.test", role: "STUDENT" };
+  const teacher: CurrentUser = {
+    id: "t",
+    name: "T",
+    email: "t@x.test",
+    role: "TEACHER",
+    teacherApproval: "APPROVED",
+    batchId: null,
+  };
+  const student: CurrentUser = {
+    id: "s",
+    name: "S",
+    email: "s@x.test",
+    role: "STUDENT",
+    teacherApproval: "APPROVED",
+    batchId: "g1",
+  };
 
   it("requires a user", () => {
     expect(checkAccess(null, {})).toEqual({ ok: false, reason: "UNAUTHENTICATED" });
@@ -103,6 +132,21 @@ describe("checkAccess", () => {
       reason: "FORBIDDEN",
     });
     expect(checkAccess(student, { permission: "exam:take" })).toEqual({ ok: true });
+  });
+
+  it.each(["PENDING", "REJECTED"] as const)("keeps a %s teacher out", (teacherApproval) => {
+    const waiting: CurrentUser = { ...teacher, teacherApproval };
+    const forbidden = { ok: false, reason: "FORBIDDEN" };
+    expect(isUnapprovedTeacher(waiting)).toBe(true);
+    expect(checkAccess(waiting, { permission: "exam:write" })).toEqual(forbidden);
+    expect(checkAccess(waiting, { roles: ["TEACHER"] })).toEqual(forbidden);
+    expect(checkAccess(waiting, {})).toEqual(forbidden);
+    expect(checkAccess(waiting, { permission: "profile:manage" })).toEqual({ ok: true });
+  });
+
+  it("asks for approval from teachers only", () => {
+    expect(isUnapprovedTeacher(teacher)).toBe(false);
+    expect(isUnapprovedTeacher({ ...student, teacherApproval: "PENDING" })).toBe(false);
   });
 
   it("requires both role and permission when both are given", () => {

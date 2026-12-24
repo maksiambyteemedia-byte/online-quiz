@@ -391,10 +391,10 @@ export async function getExamAssignments(user: CurrentUser, examId: string, now:
   };
 }
 
-/** Published exams assigned to a student (directly or via a group), newest window first. */
-export async function listStudentExams(studentId: string, now: Date) {
+/** Published exams assigned to a student (directly or via their batch), newest window first. */
+export async function listStudentExams(studentId: string, batchId: string | null, now: Date) {
   const exams = await db.exam.findMany({
-    where: { status: "PUBLISHED", ...assignedToStudentWhere(studentId) },
+    where: { status: "PUBLISHED", ...assignedToStudentWhere(studentId, batchId) },
     orderBy: { startsAt: "asc" },
     select: {
       id: true,

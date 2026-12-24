@@ -1,12 +1,25 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { Page } from "@playwright/test";
 
 /** Accounts and data the end-to-end tests rely on (created by the seed and global setup). */
 export const E2E = {
   studentEmail: "e2e-student@examflow.test",
+  studentName: "E2E Student",
+  /** The student is in both batches; the tests normally sign in with the first. */
+  batchCode: "E2E-A",
+  batchName: "E2E batch A",
+  otherBatchCode: "E2E-B",
+  otherBatchName: "E2E batch B",
+  /** A batch the student asked to join and is not approved for. */
+  joinBatchName: "E2E join batch",
+  pendingTeacherEmail: "e2e-pending-teacher@examflow.test",
+  pendingTeacherName: "E2E Pending Teacher",
+  /** Also waiting; approved from their own page in the user list. */
+  secondTeacherEmail: "e2e-second-teacher@examflow.test",
+  secondTeacherName: "E2E Second Teacher",
   teacherEmail: "teacher@examflow.test",
   adminEmail: "admin@examflow.test",
-  pendingTeacherEmail: "e2e-pending-teacher@examflow.test",
   subjectCode: "CSE-201",
 } as const;
 
@@ -39,6 +52,8 @@ export type E2EFixture = {
   written: FixtureWrittenExam;
   /** A draft exam without questions, where the teacher writes one. */
   draftExamId: string;
+  /** Open exams (ids) of the student's batch and of the batch they are not signed in with. */
+  batchExams: { own: string; other: string };
   /** A one-minute exam used to lose the connection while saving. */
   offlineExamId: string;
   /** Closes ten minutes after setup: the teacher extends it while a student is inside. */
@@ -61,6 +76,27 @@ export const EXAM_QUESTION_PREFIX = "E2E exam question";
 
 export function readFixture(): E2EFixture {
   return JSON.parse(readFileSync(FIXTURE_PATH, "utf8")) as E2EFixture;
+}
+
+/** Teachers and admins have their own, shorter sign-in form. */
+export async function signInAsStaff(page: Page, email: string): Promise<void> {
+  await page.goto("/login");
+  await page.getByRole("radio", { name: "Teacher or admin" }).check();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(demoPassword());
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+export async function signInAsStudent(
+  page: Page,
+  details: { name?: string; email?: string; batch?: string } = {},
+): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Full name").fill(details.name ?? E2E.studentName);
+  await page.getByLabel("Email").fill(details.email ?? E2E.studentEmail);
+  await page.getByLabel("Batch").selectOption({ label: details.batch ?? E2E.batchName });
+  await page.getByLabel("Password", { exact: true }).fill(demoPassword());
+  await page.getByRole("button", { name: "Sign in" }).click();
 }
 
 /** The password of every demo account (from .env); typed only into the local login form. */

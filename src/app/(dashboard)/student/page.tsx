@@ -106,10 +106,12 @@ function Section({ id, title, exams }: { id: string; title: string; exams: Stude
 export default async function StudentHomePage() {
   const user = await requireRole("STUDENT");
   const now = new Date();
-  const [{ groups, waiting }, exams] = await Promise.all([
+  const [overview, exams] = await Promise.all([
     getStudentOverview(user.id),
-    listStudentExams(user.id, now),
+    listStudentExams(user.id, user.batchId, now),
   ]);
+  const groups = overview.groups.filter((g) => g.id === user.batchId);
+  const waiting = overview.waiting.filter((g) => g.id === user.batchId);
   const open = exams.filter((e) => e.phase === "OPEN");
   const upcoming = exams.filter((e) => e.phase === "SCHEDULED");
   const closed = exams.filter((e) => e.phase === "CLOSED").reverse();

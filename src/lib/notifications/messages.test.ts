@@ -7,6 +7,7 @@ import {
   resultMarkedMessage,
   resultsPublishedMessage,
   startsWithin,
+  teacherDecisionMessage,
   teacherSignedUpMessage,
 } from "./messages";
 
@@ -62,12 +63,20 @@ describe("notification messages", () => {
     });
   });
 
-  it("asks admins to give a new teacher their classes", () => {
+  it("asks admins to approve a new teacher and give them classes", () => {
     const m = teacherSignedUpMessage({ id: "t1", name: "Rahim Uddin", email: "rahim@uni.edu" });
     expect(m.title).toBe("New teacher: Rahim Uddin");
     expect(m.body).toContain("rahim@uni.edu");
-    expect(m.body).toContain("Tick the classes they teach");
-    expect(m.link).toBe("/admin/users/t1");
+    expect(m.body).toContain("waiting for your approval");
+    expect(m.body).toContain("tick the classes they teach");
+    expect(m.link).toBe("/admin/pending-teachers");
+  });
+
+  it("tells a teacher about the decision once", () => {
+    expect(teacherDecisionMessage(true).title).toBe("Your teacher account is approved");
+    expect(teacherDecisionMessage(true).link).toBe("/teacher");
+    expect(teacherDecisionMessage(false).title).toBe("Your teacher account was not approved");
+    expect(dedupeKeys.teacherDecision("t1")).toBe("teacher-decision:t1");
   });
 
   it("finds exams starting within the next day", () => {

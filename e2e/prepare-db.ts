@@ -1,7 +1,7 @@
 /**
  * Prepares the database for an end-to-end run (`tsx e2e/prepare-db.ts`, started by the
  * Playwright global setup because the generated Prisma client is an ES module). It only touches its own data: an "E2E student"
- * account and exams whose title starts with "E2E ", recreated on every run so tests are
+ * account, a waiting teacher, two E2E batches and exams whose title starts with "E2E ", recreated on every run so tests are
  * repeatable and never consume the demo accounts' attempts. Run it against a development or
  * test database only (never production).
  */
@@ -57,10 +57,11 @@ async function prepare() {
   const db = new PrismaClient({ adapter: new PrismaNeon({ connectionString }) });
   try {
     const now = new Date();
-    const [teacher, subject, studentRole] = await Promise.all([
+    const [teacher, subject, studentRole, teacherRole] = await Promise.all([
       db.user.findUniqueOrThrow({ where: { email: E2E.teacherEmail } }),
       db.subject.findUniqueOrThrow({ where: { code: E2E.subjectCode } }),
       db.role.findUniqueOrThrow({ where: { name: "STUDENT" } }),
+      db.role.findUniqueOrThrow({ where: { name: "TEACHER" } }),
     ]);
 
     const student = await db.user.upsert({
@@ -68,12 +69,51 @@ async function prepare() {
       update: { status: "ACTIVE", emailVerifiedAt: now, roleId: studentRole.id },
       create: {
         email: E2E.studentEmail,
-        name: "E2E Student",
+        name: E2E.studentName,
         passwordHash: await hashPassword(password),
         roleId: studentRole.id,
         emailVerifiedAt: now,
       },
     });
+
+    // The student is a member of both batches, but signs in with the first one.
+    const batches = [];
+    for (const [code, name] of [
+      [E2E.batchCode, E2E.batchName],
+      [E2E.otherBatchCode, E2E.otherBatchName],
+    ] as const) {
+      const batch = await db.group.upsert({
+        where: { code },
+        update: { name },
+        create: { code, name, createdById: teacher.id },
+      });
+      await db.groupMember.upsert({
+        where: { groupId_studentId: { groupId: batch.id, studentId: student.id } },
+        update: {},
+        create: { groupId: batch.id, studentId: student.id },
+      });
+      batches.push(batch);
+    }
+
+    // Teachers who signed up and wait for approval.
+    const waiting = { status: "ACTIVE", emailVerifiedAt: now, teacherApproval: "PENDING" } as const;
+    for (const [email, name] of [
+      [E2E.pendingTeacherEmail, E2E.pendingTeacherName],
+      [E2E.secondTeacherEmail, E2E.secondTeacherName],
+    ] as const) {
+      const { id } = await db.user.upsert({
+        where: { email },
+        update: { ...waiting, roleId: teacherRole.id },
+        create: {
+          ...waiting,
+          email,
+          name,
+          passwordHash: await hashPassword(password),
+          roleId: teacherRole.id,
+        },
+      });
+      await db.notification.deleteMany({ where: { userId: id } });
+    }
 
     // Remove earlier runs' exams (attempts and results first: they restrict deletion).
     const old = await db.exam.findMany({
@@ -307,6 +347,7 @@ async function prepare() {
     const taken = await startAttempt(db, {
       examId: closedExamId,
       studentId: student.id,
+      batchId: null,
       now,
       seed: 1,
       userAgent: null,
@@ -321,7 +362,7 @@ async function prepare() {
     await db.group.deleteMany({ where: { code: "E2E-JOIN" } });
     const batch = await db.group.create({
       data: {
-        name: "E2E join batch",
+        name: E2E.joinBatchName,
         code: "E2E-JOIN",
         createdById: teacher.id,
         members: { create: { studentId: student.id, approvedAt: null } },
@@ -333,20 +374,15 @@ async function prepare() {
       data: { examId: batchExamId, groupId: batch.id, assignedById: teacher.id },
     });
 
-    // A self-registered teacher nobody has approved yet.
-    const teacherRole = await db.role.findUniqueOrThrow({ where: { name: "TEACHER" } });
-    await db.user.upsert({
-      where: { email: E2E.pendingTeacherEmail },
-      update: { approvedAt: null },
-      create: {
-        email: E2E.pendingTeacherEmail,
-        name: "E2E Pending Teacher",
-        passwordHash: await hashPassword(password),
-        roleId: teacherRole.id,
-        emailVerifiedAt: now,
-        approvedAt: null,
-      },
-    });
+    // One open exam per batch, to check that a student sees only the batch they signed in with.
+    const forBatch = async (name: string, groupId: string) => {
+      const examId = await extra(name, 180);
+      await db.examAssignment.deleteMany({ where: { examId } });
+      await db.examAssignment.create({ data: { examId, groupId, assignedById: teacher.id } });
+      return examId;
+    };
+    const ownBatchExamId = await forBatch("batch A", batches[0]!.id);
+    const otherBatchExamId = await forBatch("batch B", batches[1]!.id);
 
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
@@ -361,6 +397,7 @@ async function prepare() {
       image: { id: picture.id, stem: picked[0]!.stem, alt: PICTURE_ALT },
       written: { examId: written.id, examTitle: written.title, stem: essay.stem },
       draftExamId: draft.id,
+      batchExams: { own: ownBatchExamId, other: otherBatchExamId },
       offlineExamId: offline.id,
       extendExamId,
       tabsExamId,

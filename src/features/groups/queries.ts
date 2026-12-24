@@ -69,6 +69,23 @@ export function listAllGroups() {
   });
 }
 
+/**
+ * Names for the student sign-in list. The batch number stays private (students type it to
+ * join at sign-up), except where two batches share a name.
+ */
+export async function listLoginBatches(): Promise<{ id: string; label: string }[]> {
+  const groups = await db.group.findMany({
+    orderBy: [{ name: "asc" }, { code: "asc" }],
+    select: { id: true, name: true, code: true },
+  });
+  return groups.map((g) => ({
+    id: g.id,
+    label: groups.some((o) => o.id !== g.id && o.name === g.name)
+      ? `${g.name} (${g.code})`
+      : g.name,
+  }));
+}
+
 /** Whether sign-up has to ask students for a batch number. */
 export async function hasSignupBatches(): Promise<boolean> {
   return (await db.group.count()) > 0;

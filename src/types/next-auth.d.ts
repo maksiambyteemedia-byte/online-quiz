@@ -6,12 +6,14 @@ declare module "next-auth" {
   interface User {
     role?: RoleName;
     sessionVersion?: number;
+    batchId?: string;
   }
   interface Session {
     user: {
       id?: string;
       role?: RoleName;
       sessionVersion?: number;
+      batchId?: string;
       name?: string | null;
       email?: string | null;
     };
@@ -22,5 +24,6 @@ declare module "@auth/core/jwt" {
   interface JWT {
     role?: RoleName;
     sv?: number;
+    batchId?: string;
   }
 }

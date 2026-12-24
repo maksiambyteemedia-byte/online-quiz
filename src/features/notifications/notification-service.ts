@@ -10,8 +10,8 @@ import {
   NOTIFICATION_CTA,
   resultMarkedMessage,
   resultsPublishedMessage,
+  teacherDecisionMessage,
   teacherSignedUpMessage,
-  teacherApprovedMessage,
   batchRequestMessage,
   type NotificationMessage,
 } from "@/lib/notifications/messages";
@@ -202,14 +202,18 @@ export async function notifyBatchRequest(db: Db, studentId: string): Promise<str
   );
 }
 
-/** Tells a teacher that they can sign in now. */
-export async function notifyTeacherApproved(db: Db, teacherId: string): Promise<string[]> {
+/** Tells a teacher (in the app and by email) that an admin approved or rejected the account. */
+export function notifyTeacherDecision(
+  db: Db,
+  teacherId: string,
+  approved: boolean,
+): Promise<string[]> {
   return createNotifications(db, [
     {
-      ...teacherApprovedMessage(),
+      ...teacherDecisionMessage(approved),
       userId: teacherId,
       type: "SYSTEM",
-      dedupeKey: dedupeKeys.teacherApproved(teacherId),
+      dedupeKey: dedupeKeys.teacherDecision(teacherId),
     },
   ]);
 }

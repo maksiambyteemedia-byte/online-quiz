@@ -107,10 +107,15 @@ export async function listStudentResults(studentId: string, now: Date) {
 export type StudentResultRow = Awaited<ReturnType<typeof listStudentResults>>[number];
 
 /** Scores per attempt for the exam lobby (only when released). */
-export async function getLobbyScores(studentId: string, examId: string, now: Date) {
+export async function getLobbyScores(
+  studentId: string,
+  batchId: string | null,
+  examId: string,
+  now: Date,
+) {
   await ensureResults(db, { studentId, examId });
   const exam = await db.exam.findFirst({
-    where: { id: examId, ...assignedToStudentWhere(studentId) },
+    where: { id: examId, ...assignedToStudentWhere(studentId, batchId) },
     select: {
       endsAt: true,
       resultsVisibility: true,

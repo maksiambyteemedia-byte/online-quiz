@@ -1,19 +1,20 @@
 import "server-only";
 import type { User } from "next-auth";
 import {
-  AccountPendingError,
   AccountSuspendedError,
   EmailNotVerifiedError,
   InvalidCredentialsError,
   LoginRateLimitedError,
+  StudentLoginError,
 } from "@/lib/auth/errors";
 import { verifyAgainstDummy, verifyPassword } from "@/lib/auth/password";
+import { studentDetailsMatch } from "@/lib/auth/student-login";
 import { audit } from "@/lib/server/audit";
 import { clientIpFrom, userAgentFrom } from "@/lib/server/client-ip";
 import { db } from "@/lib/server/db";
 import { rateLimit, rateLimitAll, rateLimitKey } from "@/lib/server/rate-limit";
 import { RATE_LIMITS } from "@/lib/server/rate-limit-window";
-import { loginSchema } from "@/lib/validation/auth";
+import { loginSchema, studentLoginSchema } from "@/lib/validation/auth";
 
 /**
  * Credentials check used by Auth.js. Rate limiting lives *here* (not only in the login
@@ -23,6 +24,11 @@ export async function authorizeCredentials(
   raw: Partial<Record<string, unknown>>,
   request: Request,
 ): Promise<User | null> {
+  // Only the student form sends a name and a batch.
+  const student =
+    raw.name !== undefined || raw.batchId !== undefined ? studentLoginSchema.safeParse(raw) : null;
+  if (student && !student.success) throw new StudentLoginError();
+
   const parsed = loginSchema.safeParse(raw);
   if (!parsed.success) throw new InvalidCredentialsError();
   const { email, password } = parsed.data;
@@ -59,9 +65,12 @@ export async function authorizeCredentials(
       passwordHash: true,
       status: true,
       emailVerifiedAt: true,
-      approvedAt: true,
       sessionVersion: true,
       role: { select: { name: true } },
+      groupMemberships: {
+        where: { groupId: student?.data.batchId ?? "" },
+        select: { groupId: true },
+      },
     },
   });
 
@@ -69,17 +78,22 @@ export async function authorizeCredentials(
     ? await verifyPassword(user.passwordHash, password)
     : await verifyAgainstDummy(password);
 
-  if (!user || !passwordOk) {
+  // Students cannot skip the name and batch by using the teacher and admin form.
+  const detailsOk = student
+    ? user !== null && studentDetailsMatch(user, student.data.name)
+    : user?.role.name !== "STUDENT";
+
+  if (!user || !passwordOk || !detailsOk) {
     await audit({
       actorId: user?.id ?? null,
       action: "auth.login_failed",
       entityType: "User",
       entityId: user?.id ?? null,
-      metadata: { reason: "invalid_credentials" },
+      metadata: { reason: user && passwordOk ? "student_details" : "invalid_credentials" },
       ip,
       userAgent,
     });
-    throw new InvalidCredentialsError();
+    throw student ? new StudentLoginError() : new InvalidCredentialsError();
   }
 
   // Only reveal account state after the password has been proven.
@@ -96,18 +110,6 @@ export async function authorizeCredentials(
     throw new AccountSuspendedError();
   }
   if (!user.emailVerifiedAt) throw new EmailNotVerifiedError();
-  if (!user.approvedAt) {
-    await audit({
-      actorId: user.id,
-      action: "auth.login_blocked",
-      entityType: "User",
-      entityId: user.id,
-      metadata: { reason: "pending_approval" },
-      ip,
-      userAgent,
-    });
-    throw new AccountPendingError();
-  }
 
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await audit({
@@ -125,5 +127,6 @@ export async function authorizeCredentials(
     email: user.email,
     role: user.role.name,
     sessionVersion: user.sessionVersion,
+    ...(student ? { batchId: student.data.batchId } : {}),
   };
 }

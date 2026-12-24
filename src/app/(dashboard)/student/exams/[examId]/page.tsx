@@ -75,10 +75,10 @@ export default async function StudentExamPage({
   const { examId } = await params;
   const submitted = firstParam(await searchParams, "submitted");
   const now = new Date();
-  const lobby = await getStudentExamLobby(user.id, examId, now);
+  const lobby = await getStudentExamLobby(user.id, user.batchId, examId, now);
   if (!lobby) notFound();
   // After the lobby query: it closes (and grades) any attempt whose time is up.
-  const scores = await getLobbyScores(user.id, examId, now);
+  const scores = await getLobbyScores(user.id, user.batchId, examId, now);
   const { exam, phase, active, start, minutesIfStartedNow } = lobby;
   const justSubmitted = submitted
     ? exam.attempts.find((a) => a.id === submitted && a.status !== "IN_PROGRESS")

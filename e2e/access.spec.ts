@@ -15,6 +15,7 @@ test.describe("signed out", () => {
     page,
   }) => {
     await page.goto("/login");
+    await page.getByRole("radio", { name: "Teacher or admin" }).check();
     await page.getByLabel("Email").fill("nobody-e2e@examflow.test");
     await page.getByLabel("Password", { exact: true }).fill("definitely-not-the-password");
     await page.getByRole("button", { name: "Sign in" }).click();

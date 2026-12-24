@@ -38,7 +38,7 @@ export async function listUsers(filters: UserFilters, page: number) {
         email: true,
         status: true,
         emailVerifiedAt: true,
-        approvedAt: true,
+        teacherApproval: true,
         lastLoginAt: true,
         createdAt: true,
         role: { select: { name: true } },
@@ -46,6 +46,19 @@ export async function listUsers(filters: UserFilters, page: number) {
     }),
   ]);
   return { total, users, pages: Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE)) };
+}
+
+/** Teachers who signed up, confirmed their email and wait for an administrator. */
+export function listPendingTeachers() {
+  return db.user.findMany({
+    where: {
+      role: { name: "TEACHER" },
+      teacherApproval: "PENDING",
+      emailVerifiedAt: { not: null },
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, email: true, createdAt: true },
+  });
 }
 
 export function countActiveAdmins(): Promise<number> {
@@ -80,7 +93,7 @@ export async function getUserDetail(userId: string) {
       email: true,
       status: true,
       emailVerifiedAt: true,
-      approvedAt: true,
+      teacherApproval: true,
       lastLoginAt: true,
       createdAt: true,
       role: { select: { name: true } },

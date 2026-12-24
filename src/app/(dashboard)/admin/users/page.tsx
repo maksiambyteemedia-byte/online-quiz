@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listUsers } from "@/features/admin/queries";
+import { isUnapprovedTeacher } from "@/lib/rbac/access";
 import { requireRole } from "@/lib/rbac/guards";
 import { ROLE_LABEL, ROLES } from "@/lib/rbac/permissions";
 import { pageParam } from "@/lib/search-params";
@@ -130,8 +131,13 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                   <TableCell className="hidden md:table-cell">
                     {u.status === "SUSPENDED" ? (
                       <Badge variant="destructive">Suspended</Badge>
-                    ) : !u.approvedAt ? (
-                      <Badge>Waiting for approval</Badge>
+                    ) : isUnapprovedTeacher({
+                        role: u.role.name,
+                        teacherApproval: u.teacherApproval,
+                      }) ? (
+                      <Badge>
+                        {u.teacherApproval === "PENDING" ? "Waiting for approval" : "Not approved"}
+                      </Badge>
                     ) : !u.emailVerifiedAt ? (
                       <Badge variant="outline">Email not confirmed</Badge>
                     ) : (

@@ -37,12 +37,14 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  studentLoginSchema,
   tokenSchema,
   type ChangePasswordInput,
   type EmailOnlyInput,
   type LoginInput,
   type RegisterInput,
   type ResetPasswordInput,
+  type StudentLoginInput,
 } from "@/lib/validation/auth";
 import { getSetting } from "@/features/settings/settings";
 import { consumeAuthToken, issueAuthToken } from "./auth-tokens";
@@ -143,8 +145,9 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
         email,
         passwordHash,
         roleId: roleRow.id,
-        // A teacher cannot sign in until an admin approves (the admin is told after verification).
-        ...(role === "TEACHER" ? { approvedAt: null } : {}),
+        // A new teacher waits for an admin's approval and has no classes yet: an admin ticks
+        // them (and is told after verification).
+        ...(role === "TEACHER" ? { teacherApproval: "PENDING" as const } : {}),
         ...(groupId ? { groupMemberships: { create: { groupId, approvedAt: null } } } : {}),
       },
       select: { id: true },
@@ -174,14 +177,15 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
 
 // ──────────────────────────────── Login ────────────────────────────────
 
-export async function loginAction(input: LoginInput): Promise<ActionResult> {
-  const parsed = parseInput(loginSchema, input);
+export async function loginAction(input: LoginInput | StudentLoginInput): Promise<ActionResult> {
+  const parsed =
+    "batchId" in input ? parseInput(studentLoginSchema, input) : parseInput(loginSchema, input);
   if (!parsed.ok) return parsed.result;
-  const { email, password, callbackUrl } = parsed.data;
+  const { callbackUrl, ...credentials } = parsed.data;
 
   try {
     // Rate limiting, password check and auditing happen inside authorizeCredentials.
-    await signIn("credentials", { email, password, redirect: false });
+    await signIn("credentials", { ...credentials, redirect: false });
   } catch (error) {
     if (error instanceof CredentialsSignin) {
       return { ok: false, error: loginErrorMessage(error.code), code: error.code };
@@ -194,7 +198,7 @@ export async function loginAction(input: LoginInput): Promise<ActionResult> {
   }
 
   const user = await db.user.findUnique({
-    where: { email },
+    where: { email: credentials.email },
     select: { role: { select: { name: true } } },
   });
   redirect(destinationFor(user?.role.name ?? "STUDENT", callbackUrl));

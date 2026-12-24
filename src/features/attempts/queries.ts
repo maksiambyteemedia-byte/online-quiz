@@ -8,13 +8,18 @@ import { db } from "@/lib/server/db";
 import { finalizeExpiredAttempts } from "./attempt-service";
 
 /** Everything the exam lobby shows a student, after closing any attempt whose time is up. */
-export async function getStudentExamLobby(studentId: string, examId: string, now: Date) {
+export async function getStudentExamLobby(
+  studentId: string,
+  batchId: string | null,
+  examId: string,
+  now: Date,
+) {
   await finalizeExpiredAttempts(db, { examId, studentId }, now);
   const exam = await db.exam.findFirst({
     where: {
       id: examId,
       status: { in: ["PUBLISHED", "ARCHIVED"] },
-      ...assignedToStudentWhere(studentId),
+      ...assignedToStudentWhere(studentId, batchId),
     },
     select: {
       id: true,

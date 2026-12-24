@@ -32,9 +32,12 @@ function signIn(
     dbRole: Role;
     status: string;
     verified: boolean;
+    teacherApproval: string;
   }> = {},
 ) {
-  mocks.auth.mockResolvedValue({ user: { id: "u1", role, sessionVersion: 1 } });
+  mocks.auth.mockResolvedValue({
+    user: { id: "u1", role, sessionVersion: 1, ...(role === "STUDENT" ? { batchId: "g1" } : {}) },
+  });
   mocks.findUnique.mockResolvedValue({
     id: "u1",
     name: "Test User",
@@ -42,7 +45,7 @@ function signIn(
     status: overrides.status ?? "ACTIVE",
     sessionVersion: overrides.sessionVersion ?? 1,
     emailVerifiedAt: overrides.verified === false ? null : new Date(),
-    approvedAt: new Date(),
+    teacherApproval: overrides.teacherApproval ?? "APPROVED",
     role: { name: overrides.dbRole ?? role },
   });
 }
@@ -100,6 +103,15 @@ describe("requireUser / requireRole (pages)", () => {
     await expect(requireRole("ADMIN")).rejects.toThrow("REDIRECT:/student");
     signIn("TEACHER");
     await expect(requireRole("ADMIN", "STUDENT")).rejects.toThrow("REDIRECT:/teacher");
+  });
+
+  it.each(["PENDING", "REJECTED"])("keeps a %s teacher out of the area", async (approval) => {
+    signIn("TEACHER", { teacherApproval: approval });
+    await expect(requireRole("TEACHER")).rejects.toThrow("REDIRECT:/pending-approval");
+    await expect(authorizeRequest({ permission: "exam:write" })).resolves.toMatchObject({
+      ok: false,
+      reason: "FORBIDDEN",
+    });
   });
 
   it("does not trust a stale token role after a role change", async () => {

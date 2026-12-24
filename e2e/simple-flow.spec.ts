@@ -191,12 +191,12 @@ test("an invited student sees the notification and the exam without reloading", 
     const before = Number((await bell.getAttribute("aria-label"))?.match(/(\d+) unread/)?.[1] ?? 0);
     await expect(home.getByRole("link", { name: invite.examTitle })).toBeHidden();
 
-    // The teacher finds the student (who is in no batch) in the picker and invites them.
+    // The teacher finds the student in the picker and invites them.
     const assign = await teacher.newPage();
     await assign.goto(`/teacher/exams/${invite.examId}/assign`);
     await assign.getByLabel("Search students by name, email or batch").fill(E2E.studentEmail);
     const box = assign.getByRole("checkbox", { name: new RegExp(E2E.studentEmail) });
-    await expect(box).toHaveAccessibleName(/No batch/);
+    await expect(box).toHaveAccessibleName(new RegExp(E2E.batchCode));
     await box.check();
     await assign.getByRole("button", { name: /Invite 1 selected student/ }).click();
     await expect(assign.getByText(/Invited 1 student/)).toBeVisible();

@@ -1,10 +1,10 @@
 "use server";
 
-import { notifyAfterResponse } from "@/features/notifications/queue";
-import { notifyTeacherApproved } from "@/features/notifications/notification-service";
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { issueAuthToken } from "@/features/auth/auth-tokens";
+import { notifyTeacherDecision } from "@/features/notifications/notification-service";
+import { notifyAfterResponse } from "@/features/notifications/queue";
 import { setSetting } from "@/features/settings/settings";
 import { canChangeRole, canSetStatus, INVITE_TTL_DAYS } from "@/lib/admin/user-policy";
 import { hashPassword } from "@/lib/auth/password";
@@ -132,22 +132,6 @@ export async function createUserAction(
   }
   await log(auth.user, "user.invite_sent", "User", userId);
   return success({ id: userId }, `Account created. An invitation was emailed to ${email}.`);
-}
-
-/** Lets a self-registered teacher sign in. Classes are still ticked separately. */
-export async function approveTeacherAction(userId: string): Promise<ActionResult> {
-  const auth = await authorizeAdmin("user:manage");
-  if (!auth.ok) return auth.result;
-  const id = entityIdSchema.safeParse(userId);
-  if (!id.success) return failure(USER_NOT_FOUND);
-  const { count } = await db.user.updateMany({
-    where: { id: id.data, approvedAt: null, role: { name: "TEACHER" } },
-    data: { approvedAt: new Date() },
-  });
-  if (count === 0) return failure("This account is not waiting for approval.");
-  await log(auth.user, "user.approve", "User", id.data);
-  notifyAfterResponse("teacher approved", () => notifyTeacherApproved(db, id.data));
-  return success(null, "Teacher approved. Now tick their classes.");
 }
 
 export async function sendUserLinkAction(userId: string): Promise<ActionResult> {
@@ -287,6 +271,32 @@ export async function setTeacherSubjectsAction(
     subjects: subjects.map((s) => s.id),
   });
   return success(null, "Subjects saved.");
+}
+
+/** Lets a teacher who signed up in, or turns them away; the teacher is told by email. */
+export async function decideTeacherAction(userId: string, approve: boolean): Promise<ActionResult> {
+  const auth = await authorizeAdmin("user:manage");
+  if (!auth.ok) return auth.result;
+  const id = entityIdSchema.safeParse(userId);
+  if (!id.success) return failure(USER_NOT_FOUND);
+  const approved = approve === true;
+  // Only a waiting teacher can be decided on, so two admins cannot overrule each other by accident.
+  const { count } = await db.user.updateMany({
+    where: {
+      id: id.data,
+      role: { name: "TEACHER" },
+      teacherApproval: "PENDING",
+      emailVerifiedAt: { not: null },
+    },
+    data: { teacherApproval: approved ? "APPROVED" : "REJECTED" },
+  });
+  if (count === 0) return failure("This teacher is no longer waiting for approval.");
+  await log(auth.user, approved ? "user.teacher_approve" : "user.teacher_reject", "User", id.data);
+  notifyAfterResponse("teacher decision", () => notifyTeacherDecision(db, id.data, approved));
+  return success(
+    null,
+    approved ? "Teacher approved. Now tick their classes." : "Teacher rejected.",
+  );
 }
 
 // ────────────────────────────── Subjects ──────────────────────────────

@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth/auth";
 import { db } from "@/lib/server/db";
 import {
   checkAccess,
+  isUnapprovedTeacher,
   resolveSessionUser,
   type AccessRequirement,
   type CurrentUser,
@@ -17,6 +18,7 @@ const claimsSchema = z.object({
   userId: z.string().min(1),
   role: z.enum(ROLES),
   sessionVersion: z.number().int().nonnegative(),
+  batchId: z.string().min(1).nullish(),
 });
 
 /**
@@ -29,6 +31,7 @@ export const getSessionResolution = cache(async (): Promise<SessionResolution> =
     userId: session?.user?.id,
     role: session?.user?.role,
     sessionVersion: session?.user?.sessionVersion,
+    batchId: session?.user?.batchId,
   });
   if (!claims.success) return { ok: false, reason: "UNAUTHENTICATED" };
 
@@ -41,7 +44,7 @@ export const getSessionResolution = cache(async (): Promise<SessionResolution> =
       status: true,
       sessionVersion: true,
       emailVerifiedAt: true,
-      approvedAt: true,
+      teacherApproval: true,
       role: { select: { name: true } },
     },
   });
@@ -62,10 +65,14 @@ export async function requireUser(): Promise<CurrentUser> {
   redirect(`/login${reason}`);
 }
 
-/** For pages: users with another role are sent to their own dashboard. */
+/**
+ * For pages: users with another role are sent to their own dashboard, and teachers who are
+ * not approved to the page that says so.
+ */
 export async function requireRole(...roles: RoleName[]): Promise<CurrentUser> {
   const user = await requireUser();
   if (!roles.includes(user.role)) redirect(ROLE_HOME[user.role]);
+  if (isUnapprovedTeacher(user)) redirect("/pending-approval");
   return user;
 }
 
