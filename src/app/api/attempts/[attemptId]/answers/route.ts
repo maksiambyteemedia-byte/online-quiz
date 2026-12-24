@@ -54,6 +54,7 @@ export async function POST(
       deadlineAt: outcome.deadlineAt.toISOString(),
       saved: outcome.saved,
       rejected: outcome.rejected,
+      conflicts: outcome.conflicts,
     },
     { headers: NO_STORE },
   );

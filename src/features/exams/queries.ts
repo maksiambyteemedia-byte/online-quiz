@@ -101,7 +101,7 @@ export async function getExamOverview(user: CurrentUser, examId: string, now: Da
 export async function getExamBuilder(user: CurrentUser, examId: string, now: Date) {
   const exam = await db.exam.findFirst({
     where: ownedExamWhere(user, examId),
-    select: { ...settingsSelect, _count: { select: { attempts: true } } },
+    select: { ...settingsSelect, resultsPublishedAt: true, _count: { select: { attempts: true } } },
   });
   if (!exam) return null;
 

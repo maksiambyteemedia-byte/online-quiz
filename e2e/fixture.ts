@@ -40,6 +40,12 @@ export type E2EFixture = {
   draftExamId: string;
   /** A one-minute exam used to lose the connection while saving. */
   offlineExamId: string;
+  /** Closes ten minutes after setup: the teacher extends it while a student is inside. */
+  extendExamId: string;
+  /** One attempt opened in two tabs. */
+  tabsExamId: string;
+  /** Already closed, with an attempt and the answers visible. */
+  closedExamId: string;
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */
   invite: { examId: string; examTitle: string };
 };

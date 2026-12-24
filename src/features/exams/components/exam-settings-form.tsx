@@ -91,6 +91,8 @@ type Props = {
   lock?: SettingsLock;
   /** Shown next to the pass mark, e.g. the current total of a draft. */
   totalMarksHint?: string;
+  /** The answer key has been visible to students. */
+  answersShown?: boolean;
   /** Create mode: the class (subject) picked when it is one of `subjects`. */
   defaultSubjectId?: string;
 };
@@ -139,6 +141,7 @@ function SettingsFormInner({
   lock = "none",
   totalMarksHint,
   defaultSubjectId,
+  answersShown = false,
 }: Props) {
   const router = useRouter();
   const fid = useFieldId();
@@ -233,6 +236,12 @@ function SettingsFormInner({
           Students have started this exam, so only the title, instructions, end time (extend only),
           attempts (increase only) and result settings can change.
         </p>
+      ) : null}
+      {answersShown ? (
+        <FormAlert variant="error">
+          This exam has closed and students could see the correct answers. Extending the end time or
+          adding attempts lets them retake it knowing those answers.
+        </FormAlert>
       ) : null}
       {serverError ? <FormAlert variant="error">{serverError}</FormAlert> : null}
 
