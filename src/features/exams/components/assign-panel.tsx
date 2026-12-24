@@ -26,6 +26,7 @@ export function AssignPanel({ examId, data }: { examId: string; data: Data }) {
   const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
   const [studentFilter, setStudentFilter] = useState("");
   const [emails, setEmails] = useState("");
+  const [batchNumber, setBatchNumber] = useState("");
   const [emailFeedback, setEmailFeedback] = useState<string | null>(null);
   const canAssign = data.permissions.canAssign;
 
@@ -34,6 +35,26 @@ export function AssignPanel({ examId, data }: { examId: string; data: Data }) {
       await fn();
       router.refresh();
     });
+
+  const inviteByNumber = () => {
+    const code = batchNumber.trim().toUpperCase();
+    const group = data.availableGroups.find((g) => g.code === code);
+    if (!group) {
+      toast.error(
+        data.assignments.some((a) => a.group?.code === code)
+          ? `Batch ${code} is already invited.`
+          : `No batch has the number ${code}.`,
+      );
+      return;
+    }
+    refreshAfter(async () => {
+      const r = await assignGroupsAction(examId, [group.id]);
+      if (r.ok) {
+        toast.success(r.message ?? "Assigned.");
+        setBatchNumber("");
+      } else toast.error(r.error);
+    });
+  };
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -115,6 +136,26 @@ export function AssignPanel({ examId, data }: { examId: string; data: Data }) {
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
+                <form
+                  className="flex items-end gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    inviteByNumber();
+                  }}
+                >
+                  <Field className="flex-1">
+                    <FieldLabel htmlFor="batch-number">Batch number</FieldLabel>
+                    <Input
+                      id="batch-number"
+                      autoComplete="off"
+                      value={batchNumber}
+                      onChange={(e) => setBatchNumber(e.target.value)}
+                    />
+                  </Field>
+                  <Button type="submit" disabled={pending || !batchNumber.trim()}>
+                    Invite
+                  </Button>
+                </form>
                 {data.availableGroups.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {data.assignments.some((a) => a.group)
@@ -138,7 +179,9 @@ export function AssignPanel({ examId, data }: { examId: string; data: Data }) {
                             )
                           }
                         />
-                        <span className="flex-1">{g.name}</span>
+                        <span className="flex-1">
+                          {g.name} <span className="text-muted-foreground">({g.code})</span>
+                        </span>
                         <span className="text-xs text-muted-foreground">
                           {g._count.members} students
                         </span>

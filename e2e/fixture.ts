@@ -6,11 +6,18 @@ import type { Page } from "@playwright/test";
 export const E2E = {
   studentEmail: "e2e-student@examflow.test",
   studentName: "E2E Student",
-  /** The student's batch, and one they are not in. */
+  /** The student is in both batches; the tests normally sign in with the first. */
   batchCode: "E2E-A",
+  batchName: "E2E batch A",
   otherBatchCode: "E2E-B",
+  otherBatchName: "E2E batch B",
+  /** A batch the student asked to join and is not approved for. */
+  joinBatchName: "E2E join batch",
   pendingTeacherEmail: "e2e-pending-teacher@examflow.test",
   pendingTeacherName: "E2E Pending Teacher",
+  /** Also waiting; approved from their own page in the user list. */
+  secondTeacherEmail: "e2e-second-teacher@examflow.test",
+  secondTeacherName: "E2E Second Teacher",
   teacherEmail: "teacher@examflow.test",
   adminEmail: "admin@examflow.test",
   subjectCode: "CSE-201",
@@ -45,8 +52,18 @@ export type E2EFixture = {
   written: FixtureWrittenExam;
   /** A draft exam without questions, where the teacher writes one. */
   draftExamId: string;
-  /** Open exams of the student's batch and of the batch they are not signed in with. */
+  /** Open exams (ids) of the student's batch and of the batch they are not signed in with. */
   batchExams: { own: string; other: string };
+  /** A one-minute exam used to lose the connection while saving. */
+  offlineExamId: string;
+  /** Closes ten minutes after setup: the teacher extends it while a student is inside. */
+  extendExamId: string;
+  /** One attempt opened in two tabs. */
+  tabsExamId: string;
+  /** Already closed, with an attempt and the answers visible. */
+  closedExamId: string;
+  /** A batch the student is waiting to join, and an exam that batch is invited to. */
+  join: { groupId: string; examId: string };
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */
   invite: { examId: string; examTitle: string };
 };
@@ -72,14 +89,12 @@ export async function signInAsStaff(page: Page, email: string): Promise<void> {
 
 export async function signInAsStudent(
   page: Page,
-  details: { name?: string; email?: string; batchCode?: string } = {},
+  details: { name?: string; email?: string; batch?: string } = {},
 ): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("Full name").fill(details.name ?? E2E.studentName);
   await page.getByLabel("Email").fill(details.email ?? E2E.studentEmail);
-  const batch = page.getByLabel("Batch");
-  const option = batch.locator("option", { hasText: `(${details.batchCode ?? E2E.batchCode})` });
-  await batch.selectOption((await option.getAttribute("value")) ?? "");
+  await page.getByLabel("Batch").selectOption({ label: details.batch ?? E2E.batchName });
   await page.getByLabel("Password", { exact: true }).fill(demoPassword());
   await page.getByRole("button", { name: "Sign in" }).click();
 }

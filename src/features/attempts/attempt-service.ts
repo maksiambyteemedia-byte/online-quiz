@@ -10,9 +10,14 @@ import {
   type ProctorBatch,
   type SaveBatch,
 } from "@/lib/exams/attempt-rules";
-import { displayOrder, responseFromKeys } from "@/lib/exams/option-keys";
+import { displayOrder, responseFromKeys, responseToKeys } from "@/lib/exams/option-keys";
 import { examPhase } from "@/lib/exams/phase";
-import { validateResponse } from "@/lib/exams/responses";
+import {
+  isAnswered,
+  parseStoredResponse,
+  type StoredResponse,
+  validateResponse,
+} from "@/lib/exams/responses";
 import { parseQuestionSnapshot } from "@/lib/exams/snapshot";
 import { toStudentQuestion, type StudentQuestion } from "@/lib/exams/student-view";
 import { decimalString } from "@/lib/questions/persist";
@@ -87,6 +92,8 @@ export async function finalizeExpiredAttempts(
 export type StartOutcome =
   { ok: true; attemptId: string; resumed: boolean } | { ok: false; message: string };
 
+const CHANGED = "This exam has just changed. Please try again.";
+
 export async function startAttempt(
   db: Db,
   input: {
@@ -110,6 +117,7 @@ export async function startAttempt(
       endsAt: true,
       durationMinutes: true,
       maxAttempts: true,
+      publishedAt: true,
       shuffleQuestions: true,
       shuffleOptions: true,
       rules: { select: { id: true, position: true, count: true } },
@@ -144,6 +152,12 @@ export async function startAttempt(
       position: q.position,
     };
   };
+  // The questions are read separately from the status: an unpublish may have emptied them.
+  const emptied =
+    exam.questions.length === 0 ||
+    exam.rules.some((r) => exam.questions.filter((q) => q.ruleId === r.id).length < r.count);
+  if (emptied) return { ok: false, message: CHANGED };
+
   const layout = buildAttemptLayout({
     fixed: exam.questions.filter((q) => q.ruleId === null).map(toLayout),
     rules: exam.rules.map((r) => ({
@@ -162,6 +176,18 @@ export async function startAttempt(
 
   try {
     const attempt = await db.$transaction(async (tx) => {
+      // Holds off unpublish until the attempt exists; refuses if it already happened.
+      await tx.$queryRaw`SELECT id FROM "Exam" WHERE id = ${examId} FOR SHARE`;
+      const current = await tx.exam.findUnique({
+        where: { id: examId },
+        select: { status: true, publishedAt: true, endsAt: true },
+      });
+      if (
+        current?.status !== "PUBLISHED" ||
+        current.publishedAt?.getTime() !== exam.publishedAt?.getTime()
+      ) {
+        return null;
+      }
       const created = await tx.attempt.create({
         data: {
           examId,
@@ -169,7 +195,7 @@ export async function startAttempt(
           attemptNo: attemptsUsed + 1,
           seed: input.seed,
           startedAt: now,
-          deadlineAt: computeDeadline(now, exam.durationMinutes, exam.endsAt),
+          deadlineAt: computeDeadline(now, exam.durationMinutes, current.endsAt),
           lastSeenAt: now,
           userAgent: input.userAgent,
         },
@@ -185,6 +211,7 @@ export async function startAttempt(
       });
       return created;
     });
+    if (!attempt) return { ok: false, message: CHANGED };
     return { ok: true, attemptId: attempt.id, resumed: false };
   } catch (error) {
     // Two "Start" clicks at once: the unique (examId, studentId, activeLock) index lets only one
@@ -290,6 +317,7 @@ export type SaveOutcome =
       deadlineAt: Date;
       saved: Array<{ answerId: string; revision: number }>;
       rejected: Array<{ answerId: string; error: string }>;
+      conflicts: SaveConflict[];
     }
   | { status: "CLOSED" | "NOT_FOUND" };
 
@@ -298,6 +326,24 @@ export type SaveOutcome =
  * so a slow, older request can never overwrite a newer answer. Time spent is cumulative and
  * capped at the real elapsed time, so it cannot be inflated by the client.
  */
+export type SaveConflict = {
+  answerId: string;
+  revision: number;
+  response: StoredResponse | null;
+  flagged: boolean;
+};
+
+/** Same content for the student: option order does not matter and blank equals no answer. */
+function sameAnswer(stored: StoredResponse | null, sent: unknown): boolean {
+  const canonical = (value: unknown) => {
+    const r = parseStoredResponse(value);
+    if (!r || !isAnswered(r)) return "";
+    if (r.kind === "choice") return [...r.optionIds].sort().join(",");
+    return r.kind === "text" ? r.text : r.value.trim();
+  };
+  return canonical(stored) === canonical(sent);
+}
+
 export async function saveAnswers(
   db: Db,
   input: { attemptId: string; studentId: string; batch: SaveBatch; now: Date },
@@ -322,6 +368,8 @@ export async function saveAnswers(
           revision: true,
           timeSpentMs: true,
           optionOrder: true,
+          response: true,
+          flagged: true,
           examQuestion: { select: { snapshot: true } },
         },
       });
@@ -329,6 +377,7 @@ export async function saveAnswers(
       const elapsed = Math.max(0, now.getTime() - attempt.startedAt.getTime());
       const saved: Array<{ answerId: string; revision: number }> = [];
       const rejected: Array<{ answerId: string; error: string }> = [];
+      const conflicts: SaveConflict[] = [];
 
       for (const item of batch.answers) {
         const row = byId.get(item.answerId);
@@ -342,7 +391,22 @@ export async function saveAnswers(
           if (timeSpentMs !== row.timeSpentMs) {
             await tx.answer.update({ where: { id: row.id }, data: { timeSpentMs } });
           }
-          saved.push({ answerId: row.id, revision: row.revision });
+          const order = displayOrder(
+            row.optionOrder,
+            parseQuestionSnapshot(row.examQuestion.snapshot).options.map((o) => o.id),
+          );
+          const stored = responseToKeys(parseStoredResponse(row.response), order);
+          if (sameAnswer(stored, item.response) && row.flagged === item.flagged) {
+            saved.push({ answerId: row.id, revision: row.revision });
+          } else {
+            // Another tab or device wrote first: hand back what is stored.
+            conflicts.push({
+              answerId: row.id,
+              revision: row.revision,
+              response: stored,
+              flagged: row.flagged,
+            });
+          }
           continue;
         }
         const snapshot = parseQuestionSnapshot(row.examQuestion.snapshot);
@@ -367,7 +431,13 @@ export async function saveAnswers(
         saved.push({ answerId: row.id, revision: item.revision });
       }
       await tx.attempt.update({ where: { id: attemptId }, data: { lastSeenAt: now } });
-      return { status: "OK" as const, deadlineAt: attempt.deadlineAt, saved, rejected };
+      return {
+        status: "OK" as const,
+        deadlineAt: attempt.deadlineAt,
+        saved,
+        rejected,
+        conflicts,
+      };
     },
     { timeout: 15_000, maxWait: 10_000 },
   );
@@ -409,4 +479,35 @@ export async function recordProctorEvents(
     });
     return { recorded: events.length, flagCount: updated.flagCount };
   });
+}
+
+// ─────────────────────────────── Extension ───────────────────────────────
+
+/**
+ * Gives running attempts the time a later exam end allows. A deadline only ever moves later,
+ * and attempts that are already over are not reopened.
+ */
+export async function extendRunningAttempts(
+  tx: Prisma.TransactionClient,
+  exam: { id: string; durationMinutes: number; endsAt: Date },
+  now: Date,
+): Promise<number> {
+  const running = await tx.attempt.findMany({
+    where: {
+      examId: exam.id,
+      status: "IN_PROGRESS",
+      deadlineAt: { gte: new Date(now.getTime() - SAVE_GRACE_MS) },
+    },
+    select: { id: true, startedAt: true },
+  });
+  let extended = 0;
+  for (const a of running) {
+    const deadlineAt = computeDeadline(a.startedAt, exam.durationMinutes, exam.endsAt);
+    const { count } = await tx.attempt.updateMany({
+      where: { id: a.id, status: "IN_PROGRESS", deadlineAt: { lt: deadlineAt } },
+      data: { deadlineAt },
+    });
+    extended += count;
+  }
+  return extended;
 }

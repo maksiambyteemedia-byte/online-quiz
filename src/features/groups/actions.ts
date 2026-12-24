@@ -2,7 +2,10 @@
 
 import { Prisma } from "@/generated/prisma/client";
 import { teachesAnyClass } from "@/features/classes/queries";
-import { notifyExamAssigned } from "@/features/notifications/notification-service";
+import {
+  notifyExamAssigned,
+  notifyStudentOfOpenExams,
+} from "@/features/notifications/notification-service";
 import { notifyAfterResponse } from "@/features/notifications/queue";
 import { parseEmailList } from "@/lib/groups/emails";
 import type { CurrentUser } from "@/lib/rbac/access";
@@ -179,10 +182,19 @@ export async function addGroupMembersAction(
   });
   const found = new Set(students.map((s) => s.email));
   const notFound = emails.filter((e) => !found.has(e));
-  const { count } = await db.groupMember.createMany({
+  // An admin naming a waiting student approves them; a teacher cannot.
+  const approved =
+    auth.user.role === "ADMIN"
+      ? await approve(
+          groupId,
+          students.map((s) => s.id),
+        )
+      : 0;
+  const created = await db.groupMember.createMany({
     data: students.map((s) => ({ groupId, studentId: s.id })),
     skipDuplicates: true,
   });
+  const count = created.count + approved;
   if (count > 0) {
     await log(auth.user, "group.members_add", groupId, { added: count });
     // New members get the class's open exams like everyone else.
@@ -201,6 +213,39 @@ export async function addGroupMembersAction(
   if (notFound.length) parts.push(`No student account for: ${notFound.join(", ")}.`);
   if (invalid.length) parts.push(`Not valid email addresses (skipped): ${invalid.join(", ")}.`);
   return success({ added: count, notFound, invalid }, parts.join(" "));
+}
+
+/** Lets waiting members in and returns how many there were. */
+async function approve(groupId: string, studentIds: string[]): Promise<number> {
+  const { count } = await db.groupMember.updateMany({
+    where: { groupId, studentId: { in: studentIds }, approvedAt: null },
+    data: { approvedAt: new Date() },
+  });
+  return count;
+}
+
+/** Admin only: approves one waiting student, or everyone waiting for this batch. */
+export async function approveGroupMembersAction(
+  groupId: string,
+  studentId?: string,
+): Promise<ActionResult> {
+  const auth = await authorizeTeacher();
+  if (!auth.ok) return auth.result;
+  if (auth.user.role !== "ADMIN") return failure("Only an administrator can approve students.");
+  const waiting = await db.groupMember.findMany({
+    where: { groupId, approvedAt: null, ...(studentId ? { studentId } : {}) },
+    select: { studentId: true },
+  });
+  const ids = waiting.map((w) => w.studentId);
+  const count = await approve(groupId, ids);
+  if (count === 0) return failure("Nobody is waiting for approval.");
+  await log(auth.user, "group.members_approve", groupId, { approved: count });
+  notifyAfterResponse("batch approved", async (now) => {
+    const created: string[] = [];
+    for (const id of ids) created.push(...(await notifyStudentOfOpenExams(db, id, now)));
+    return created;
+  });
+  return success(null, `Approved ${count} student${count === 1 ? "" : "s"}.`);
 }
 
 export async function removeGroupMemberAction(

@@ -12,7 +12,7 @@ import { studentDetailsMatch } from "@/lib/auth/student-login";
 import { audit } from "@/lib/server/audit";
 import { clientIpFrom, userAgentFrom } from "@/lib/server/client-ip";
 import { db } from "@/lib/server/db";
-import { rateLimitAll, rateLimitKey } from "@/lib/server/rate-limit";
+import { rateLimit, rateLimitAll, rateLimitKey } from "@/lib/server/rate-limit";
 import { RATE_LIMITS } from "@/lib/server/rate-limit-window";
 import { loginSchema, studentLoginSchema } from "@/lib/validation/auth";
 
@@ -36,10 +36,15 @@ export async function authorizeCredentials(
   const ip = clientIpFrom(request.headers);
   const userAgent = userAgentFrom(request.headers);
 
-  const limit = await rateLimitAll([
+  let limit = await rateLimitAll([
     { key: rateLimitKey("login:ip", ip), rule: RATE_LIMITS.loginPerIp },
-    { key: rateLimitKey("login:email", email), rule: RATE_LIMITS.loginPerEmail },
+    { key: rateLimitKey("login:email-ip", `${email}|${ip}`), rule: RATE_LIMITS.loginPerEmailIp },
   ]);
+  // Counted only for attempts that passed the limits above, so one blocked address cannot
+  // keep filling the account-wide bucket.
+  if (limit.ok) {
+    limit = await rateLimit(rateLimitKey("login:email", email), RATE_LIMITS.loginPerEmail);
+  }
   if (!limit.ok) {
     await audit({
       action: "auth.login_blocked",

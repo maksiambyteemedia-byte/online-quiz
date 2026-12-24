@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AuthCard, AuthFormSkeleton } from "@/components/layout/auth-card";
 import { LoginPanel } from "@/features/auth/components/login-panel";
-import { listSignupBatches } from "@/features/groups/queries";
+import { listLoginBatches } from "@/features/groups/queries";
 import { getSetting } from "@/features/settings/settings";
 import { firstParam, type SearchParams } from "@/lib/search-params";
 
@@ -24,7 +24,7 @@ async function LoginFormWithParams({ searchParams }: { searchParams: Promise<Sea
     <LoginPanel
       callbackUrl={firstParam(params, "callbackUrl")}
       notice={reason ? REASON_NOTICES[reason] : undefined}
-      batches={await listSignupBatches()}
+      batches={await listLoginBatches()}
     />
   );
 }

@@ -13,7 +13,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useFieldId } from "@/hooks/use-field-id";
 import { studentLoginSchema } from "@/lib/validation/auth";
 import { loginAction } from "../actions";
-import type { SignupBatch } from "./register-form";
+
+export type LoginBatch = { id: string; label: string };
 
 export function StudentLoginForm({
   callbackUrl,
@@ -22,7 +23,7 @@ export function StudentLoginForm({
 }: {
   callbackUrl?: string;
   notice?: string;
-  batches: SignupBatch[];
+  batches: LoginBatch[];
 }) {
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -81,7 +82,7 @@ export function StudentLoginForm({
               <NativeSelectOption value="">Choose your batch…</NativeSelectOption>
               {batches.map((b) => (
                 <NativeSelectOption key={b.id} value={b.id}>
-                  {b.name} ({b.code})
+                  {b.label}
                 </NativeSelectOption>
               ))}
             </NativeSelect>

@@ -4,8 +4,7 @@ import { useState } from "react";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { requiredRoleForPath } from "@/lib/rbac/permissions";
 import { LoginForm } from "./login-form";
-import type { SignupBatch } from "./register-form";
-import { StudentLoginForm } from "./student-login-form";
+import { StudentLoginForm, type LoginBatch } from "./student-login-form";
 
 const CHOICES = [
   { value: "STUDENT", label: "Student" },
@@ -20,7 +19,7 @@ export function LoginPanel({
 }: {
   callbackUrl?: string;
   notice?: string;
-  batches: SignupBatch[];
+  batches: LoginBatch[];
 }) {
   // Someone sent here from a teacher or admin page gets their own form straight away.
   const area = requiredRoleForPath(callbackUrl?.split("?")[0] ?? "");

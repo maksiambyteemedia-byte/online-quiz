@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsClient } from "@/hooks/use-is-client";
-import { formatCountdown } from "@/lib/domain/timing";
+import { formatCountdown, SAVE_GRACE_MS } from "@/lib/domain/timing";
 import { isAnswered } from "@/lib/exams/responses";
 import type { StudentQuestion } from "@/lib/exams/student-view";
 import type { AnswerPhotoView } from "@/lib/images/answer-photo-view";
@@ -87,12 +87,32 @@ function Runner({
   questions,
 }: Props) {
   const router = useRouter();
-  const deadline = Date.parse(deadlineAt);
+  // Moves later when the teacher extends the exam while it is running.
+  const [deadline, setDeadline] = useState(() => Date.parse(deadlineAt));
+  const deadlineRef = useRef(deadline);
+  const onDeadline = useCallback((iso: string) => {
+    const next = Date.parse(iso);
+    if (!(next > deadlineRef.current)) return;
+    deadlineRef.current = next;
+    setDeadline(next);
+    warned.current.clear();
+    toast.info("The exam time has been extended.");
+  }, []);
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  // Counts answers replaced by another tab, so that a submit can stop for a review.
+  const conflicts = useRef(0);
+  const onConflict = useCallback(() => {
+    conflicts.current += 1;
+    toast.warning(
+      "An answer was changed in another tab or device. The saved answer is now shown here.",
+    );
+  }, []);
   const lobby = `/student/exams/${examId}`;
   const [index, setIndex] = useState(0);
   const current = questions[index]!;
   const answerIds = questions.map((q) => q.answerId);
 
+  const warned = useRef(new Set<number>());
   const clock = useServerClock(serverNow);
   const getTimeSpent = useTimeTracking(
     current.answerId,
@@ -124,6 +144,8 @@ function Runner({
     getTimeSpent,
     onServerTime: clock.sync,
     onClosed,
+    onDeadline,
+    onConflict,
   });
   const { answers, setAnswer, flushAll, pause, resume, clearLocal } = autosave;
 
@@ -138,8 +160,46 @@ function Runner({
     async (auto: boolean) => {
       if (finished.current || submitting.current) return;
       submitting.current = true;
+      // At time-up, ask once whether the exam was extended.
+      if (auto) {
+        try {
+          const res = await fetch(`/api/attempts/${attemptId}/state`, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(2500),
+          });
+          const json = (await res.json()) as { status: string; deadlineAt: string };
+          if (json.status === "IN_PROGRESS" && Date.parse(json.deadlineAt) > deadlineRef.current) {
+            onDeadline(json.deadlineAt);
+            submitting.current = false;
+            return;
+          }
+        } catch {
+          // Offline: carry on with the deadline we know.
+        }
+      }
       setPhase(auto ? "timeup" : "submitting");
-      await flushAll(auto ? 4000 : 8000);
+      const conflictsBefore = conflicts.current;
+      let saved = await flushAll(auto ? 4000 : 8000);
+      // At time-up the server still takes saves for a short grace period: use all of it.
+      while (auto && !saved && clock.now() < deadline + SAVE_GRACE_MS) {
+        await new Promise((r) => setTimeout(r, 500));
+        saved = await flushAll(1000);
+      }
+      // Never submit by hand over unsaved answers: submitting closes the attempt for good.
+      if (!saved && !auto) {
+        submitting.current = false;
+        setPhase("running");
+        toast.error(
+          "Not submitted: your latest answers are not saved yet. Check your connection and try again.",
+        );
+        return;
+      }
+      if (!auto && conflicts.current !== conflictsBefore) {
+        submitting.current = false;
+        setPhase("running");
+        setConfirmSubmit(false);
+        return;
+      }
       pause();
       for (let attempt = 0; attempt < 30 && !finished.current; attempt++) {
         try {
@@ -147,7 +207,14 @@ function Runner({
           if (res.ok) {
             const json = (await res.json()) as { redirectTo: string };
             finished.current = true;
-            clearLocal();
+            // Unsaved answers stay on this device, as the only copy of what was typed.
+            if (saved) clearLocal();
+            else {
+              toast.error(
+                "Some answers did not reach the server before time ran out. Keep this browser's data and tell your teacher.",
+                { duration: Infinity },
+              );
+            }
             router.replace(json.redirectTo);
             return;
           }
@@ -164,13 +231,12 @@ function Runner({
         toast.error("Could not reach the server to submit. Check your connection and try again.");
       }
     },
-    [attemptId, clearLocal, flushAll, pause, resume, router],
+    [attemptId, clearLocal, clock, deadline, flushAll, onDeadline, pause, resume, router],
   );
 
   // ── Timer ──────────────────────────────────────────────────────────────
   // null until the first tick (the clock may only be read outside render).
   const [remaining, setRemaining] = useState<number | null>(null);
-  const warned = useRef(new Set<number>());
   const [announcement, setAnnouncement] = useState("");
   useEffect(() => {
     const tick = () => {
@@ -200,8 +266,13 @@ function Runner({
       try {
         const res = await fetch(`/api/attempts/${attemptId}/state`, { cache: "no-store" });
         if (!res.ok) return;
-        const json = (await res.json()) as { status: string; serverNow: string };
+        const json = (await res.json()) as {
+          status: string;
+          serverNow: string;
+          deadlineAt: string;
+        };
         clock.sync(sentAt, Date.now(), json.serverNow);
+        onDeadline(json.deadlineAt);
         if (json.status !== "IN_PROGRESS") onClosed();
       } catch {
         /* offline — the local estimate keeps running */
@@ -214,7 +285,7 @@ function Runner({
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("online", sync);
     };
-  }, [attemptId, clock, onClosed]);
+  }, [attemptId, clock, onClosed, onDeadline]);
 
   // ── Proctoring ─────────────────────────────────────────────────────────
   const [away, setAway] = useState<{ count: number; seconds: number; fullscreen: boolean } | null>(
@@ -249,7 +320,6 @@ function Runner({
     requestAnimationFrame(() => heading.current?.focus());
   };
 
-  const [confirmSubmit, setConfirmSubmit] = useState(false);
   const unanswered = answerIds.filter(
     (id) => !isAnswered(answers[id]?.response ?? null) && !withPhotos.has(id),
   ).length;

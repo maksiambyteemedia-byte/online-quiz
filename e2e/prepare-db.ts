@@ -10,6 +10,7 @@ import { writeFileSync } from "node:fs";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import sharp from "sharp";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { startAttempt } from "../src/features/attempts/attempt-service";
 import { publishExam } from "../src/features/exams/publish-service";
 import { hashPassword } from "../src/lib/auth/password";
 import { processQuestionImage } from "../src/lib/images/question-image";
@@ -77,11 +78,14 @@ async function prepare() {
 
     // The student is a member of both batches, but signs in with the first one.
     const batches = [];
-    for (const code of [E2E.batchCode, E2E.otherBatchCode]) {
+    for (const [code, name] of [
+      [E2E.batchCode, E2E.batchName],
+      [E2E.otherBatchCode, E2E.otherBatchName],
+    ] as const) {
       const batch = await db.group.upsert({
         where: { code },
-        update: {},
-        create: { code, name: `E2E batch ${code}`, createdById: teacher.id },
+        update: { name },
+        create: { code, name, createdById: teacher.id },
       });
       await db.groupMember.upsert({
         where: { groupId_studentId: { groupId: batch.id, studentId: student.id } },
@@ -91,20 +95,25 @@ async function prepare() {
       batches.push(batch);
     }
 
-    // A teacher who signed up and waits for approval.
+    // Teachers who signed up and wait for approval.
     const waiting = { status: "ACTIVE", emailVerifiedAt: now, teacherApproval: "PENDING" } as const;
-    const pendingTeacher = await db.user.upsert({
-      where: { email: E2E.pendingTeacherEmail },
-      update: { ...waiting, roleId: teacherRole.id },
-      create: {
-        ...waiting,
-        email: E2E.pendingTeacherEmail,
-        name: E2E.pendingTeacherName,
-        passwordHash: await hashPassword(password),
-        roleId: teacherRole.id,
-      },
-    });
-    await db.notification.deleteMany({ where: { userId: pendingTeacher.id } });
+    for (const [email, name] of [
+      [E2E.pendingTeacherEmail, E2E.pendingTeacherName],
+      [E2E.secondTeacherEmail, E2E.secondTeacherName],
+    ] as const) {
+      const { id } = await db.user.upsert({
+        where: { email },
+        update: { ...waiting, roleId: teacherRole.id },
+        create: {
+          ...waiting,
+          email,
+          name,
+          passwordHash: await hashPassword(password),
+          roleId: teacherRole.id,
+        },
+      });
+      await db.notification.deleteMany({ where: { userId: id } });
+    }
 
     // Remove earlier runs' exams (attempts and results first: they restrict deletion).
     const old = await db.exam.findMany({
@@ -275,33 +284,105 @@ async function prepare() {
       data: { startsAt: new Date(now.getTime() - 60_000) },
     });
 
-    // One open exam per batch, to check that a student sees only the batch they signed in with.
-    const batchTitles: string[] = [];
-    for (const batch of batches) {
-      const batchExam = await db.exam.create({
+    // A one-minute exam for the lost-connection tests (submit by hand, then at time-up).
+    const offline = await db.exam.create({
+      data: {
+        subjectId: subject.id,
+        createdById: teacher.id,
+        title: `E2E offline ${now.toISOString().slice(0, 16)}`,
+        durationMinutes: 1,
+        startsAt: new Date(now.getTime() + 60_000),
+        endsAt: new Date(now.getTime() + 3 * 60 * 60_000),
+        maxAttempts: 2,
+        questions: {
+          create: { questionId: picked[0]!.id, position: 0, marks: picked[0]!.defaultMarks },
+        },
+        assignments: { create: { studentId: student.id, assignedById: teacher.id } },
+      },
+    });
+    const offlineOutcome = await publishExam(db, offline.id, now);
+    if (!offlineOutcome.ok) {
+      throw new Error(`Could not publish the offline exam: ${offlineOutcome.problems.join(" ")}`);
+    }
+    await db.exam.update({
+      where: { id: offline.id },
+      data: { startsAt: new Date(now.getTime() - 60_000) },
+    });
+
+    const sample = picked[0]!;
+    // Whole minutes, as the settings form sends them.
+    const minute = Math.floor(now.getTime() / 60_000) * 60_000;
+    // Running exams: one closes soon (to be extended), one is for two tabs on one attempt,
+    // and one has already closed after a student took it.
+    const extra = async (name: string, closesInMinutes: number) => {
+      const created = await db.exam.create({
         data: {
           subjectId: subject.id,
           createdById: teacher.id,
-          title: `E2E ${batch.code} exam ${now.toISOString().slice(0, 16)}`,
-          durationMinutes: 20,
-          startsAt: new Date(now.getTime() + 60_000),
-          endsAt: new Date(now.getTime() + 3 * 60 * 60_000),
+          title: `E2E ${name} ${now.toISOString().slice(0, 16)}`,
+          durationMinutes: 30,
+          startsAt: new Date(minute + 120_000),
+          endsAt: new Date(minute + closesInMinutes * 60_000),
+          resultsVisibility: "IMMEDIATE",
+          reviewMode: "FULL",
           questions: {
-            create: { questionId: picked[0]!.id, position: 0, marks: picked[0]!.defaultMarks },
+            create: { questionId: sample.id, position: 0, marks: sample.defaultMarks },
           },
-          assignments: { create: { groupId: batch.id, assignedById: teacher.id } },
+          assignments: { create: { studentId: student.id, assignedById: teacher.id } },
         },
       });
-      const batchOutcome = await publishExam(db, batchExam.id, now);
-      if (!batchOutcome.ok) {
-        throw new Error(`Could not publish a batch exam: ${batchOutcome.problems.join(" ")}`);
+      const published = await publishExam(db, created.id, now);
+      if (!published.ok) {
+        throw new Error(`Could not publish the ${name} exam: ${published.problems.join(" ")}`);
       }
       await db.exam.update({
-        where: { id: batchExam.id },
-        data: { startsAt: new Date(now.getTime() - 60_000) },
+        where: { id: created.id },
+        data: { startsAt: new Date(minute - 60_000) },
       });
-      batchTitles.push(batchExam.title);
-    }
+      return created.id;
+    };
+    const extendExamId = await extra("extend", 10);
+    const tabsExamId = await extra("tabs", 180);
+    const closedExamId = await extra("closed", 180);
+    const taken = await startAttempt(db, {
+      examId: closedExamId,
+      studentId: student.id,
+      batchId: null,
+      now,
+      seed: 1,
+      userAgent: null,
+    });
+    if (!taken.ok) throw new Error(`Could not start the closed exam: ${taken.message}`);
+    await db.exam.update({
+      where: { id: closedExamId },
+      data: { endsAt: new Date(now.getTime() - 1_000) },
+    });
+
+    // A batch the E2E student has asked to join, with an open exam.
+    await db.group.deleteMany({ where: { code: "E2E-JOIN" } });
+    const batch = await db.group.create({
+      data: {
+        name: E2E.joinBatchName,
+        code: "E2E-JOIN",
+        createdById: teacher.id,
+        members: { create: { studentId: student.id, approvedAt: null } },
+      },
+    });
+    const batchExamId = await extra("batch", 180);
+    await db.examAssignment.deleteMany({ where: { examId: batchExamId } });
+    await db.examAssignment.create({
+      data: { examId: batchExamId, groupId: batch.id, assignedById: teacher.id },
+    });
+
+    // One open exam per batch, to check that a student sees only the batch they signed in with.
+    const forBatch = async (name: string, groupId: string) => {
+      const examId = await extra(name, 180);
+      await db.examAssignment.deleteMany({ where: { examId } });
+      await db.examAssignment.create({ data: { examId, groupId, assignedById: teacher.id } });
+      return examId;
+    };
+    const ownBatchExamId = await forBatch("batch A", batches[0]!.id);
+    const otherBatchExamId = await forBatch("batch B", batches[1]!.id);
 
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
@@ -316,7 +397,12 @@ async function prepare() {
       image: { id: picture.id, stem: picked[0]!.stem, alt: PICTURE_ALT },
       written: { examId: written.id, examTitle: written.title, stem: essay.stem },
       draftExamId: draft.id,
-      batchExams: { own: batchTitles[0]!, other: batchTitles[1]! },
+      batchExams: { own: ownBatchExamId, other: otherBatchExamId },
+      offlineExamId: offline.id,
+      extendExamId,
+      tabsExamId,
+      closedExamId,
+      join: { groupId: batch.id, examId: batchExamId },
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
     writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 2));

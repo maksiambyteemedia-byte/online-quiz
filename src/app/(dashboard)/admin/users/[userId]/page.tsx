@@ -6,9 +6,11 @@ import { LocalTime } from "@/components/local-time";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ApproveTeacher } from "@/features/admin/components/approve-teacher";
 import { AccountActions, TeacherSubjectsForm } from "@/features/admin/components/user-admin-panel";
 import { getUserDetail } from "@/features/admin/queries";
 import { canChangeRole } from "@/lib/admin/user-policy";
+import { isUnapprovedTeacher } from "@/lib/rbac/access";
 import { requireRole } from "@/lib/rbac/guards";
 import { ROLE_LABEL } from "@/lib/rbac/permissions";
 
@@ -57,10 +59,24 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
             <span className="break-all">{user.email}</span>
             <Badge variant="secondary">{ROLE_LABEL[user.role.name]}</Badge>
             {user.status === "SUSPENDED" ? <Badge variant="destructive">Suspended</Badge> : null}
+            {isUnapprovedTeacher({
+              role: user.role.name,
+              teacherApproval: user.teacherApproval,
+            }) ? (
+              <Badge>
+                {user.teacherApproval === "PENDING" ? "Waiting for approval" : "Not approved"}
+              </Badge>
+            ) : null}
             {!user.emailVerifiedAt ? <Badge variant="outline">Email not confirmed</Badge> : null}
           </span>
         }
       />
+
+      {user.role.name === "TEACHER" &&
+      user.teacherApproval === "PENDING" &&
+      user.emailVerifiedAt ? (
+        <ApproveTeacher userId={user.id} />
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>

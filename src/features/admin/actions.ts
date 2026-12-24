@@ -293,7 +293,10 @@ export async function decideTeacherAction(userId: string, approve: boolean): Pro
   if (count === 0) return failure("This teacher is no longer waiting for approval.");
   await log(auth.user, approved ? "user.teacher_approve" : "user.teacher_reject", "User", id.data);
   notifyAfterResponse("teacher decision", () => notifyTeacherDecision(db, id.data, approved));
-  return success(null, approved ? "Teacher approved." : "Teacher rejected.");
+  return success(
+    null,
+    approved ? "Teacher approved. Now tick their classes." : "Teacher rejected.",
+  );
 }
 
 // ────────────────────────────── Subjects ──────────────────────────────

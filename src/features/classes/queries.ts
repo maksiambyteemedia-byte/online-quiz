@@ -60,7 +60,12 @@ export async function getTeacherClass(teacherId: string, subjectId: string, now:
       },
       groups: {
         orderBy: { name: "asc" },
-        select: { id: true, name: true, code: true, _count: { select: { members: true } } },
+        select: {
+          id: true,
+          name: true,
+          code: true,
+          _count: { select: { members: { where: { approvedAt: { not: null } } } } },
+        },
       },
       exams: {
         where: { createdById: teacherId },

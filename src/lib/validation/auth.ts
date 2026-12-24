@@ -47,19 +47,19 @@ export const registerSchema = z
     password: passwordSchema,
     confirmPassword: z.string(),
     role: z.enum(SIGNUP_ROLES, { error: "Choose student or teacher" }).default("STUDENT"),
-    /** The student's batch (a group id). Teachers have none; "" means not chosen. */
-    groupId: z
+    /** The student's batch number (a batch's code). Teachers have none; "" means not typed. */
+    batchCode: z
       .string()
       .trim()
-      .max(64)
+      .max(30)
       .optional()
-      .transform((v) => (v ? v : undefined)),
+      .transform((x) => (x ? x.toUpperCase() : undefined)),
   })
   .refine((v) => v.password === v.confirmPassword, {
     path: ["confirmPassword"],
     message: "Passwords do not match",
   })
-  .transform((v) => (v.role === "TEACHER" ? { ...v, groupId: undefined } : v));
+  .transform((v) => (v.role === "TEACHER" ? { ...v, batchCode: undefined } : v));
 export type RegisterInput = z.input<typeof registerSchema>;
 
 export const emailOnlySchema = z.object({ email: emailSchema });

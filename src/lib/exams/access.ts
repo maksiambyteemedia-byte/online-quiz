@@ -22,7 +22,16 @@ export function assignedToStudentWhere(
       some: {
         OR: [
           { studentId },
-          ...(batchId ? [{ group: { id: batchId, members: { some: { studentId } } } }] : []),
+          ...(batchId
+            ? [
+                {
+                  group: {
+                    id: batchId,
+                    members: { some: { studentId, approvedAt: { not: null } } },
+                  },
+                },
+              ]
+            : []),
         ],
       },
     },

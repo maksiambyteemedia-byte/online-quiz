@@ -42,8 +42,9 @@ const nextConfig: NextConfig = {
     // plain-text password passed to loginAction. Credentials must never reach any log.
     serverFunctions: false,
   },
-  // Native argon2 binding must be required at runtime, not bundled.
-  serverExternalPackages: ["@node-rs/argon2"],
+  // Required at runtime, not bundled: argon2 is a native binding, and exceljs pulls in
+  // unzipper, which has an optional require of the AWS SDK that the bundler cannot resolve.
+  serverExternalPackages: ["@node-rs/argon2", "exceljs"],
   turbopack: {
     rules: {
       "*.css": {

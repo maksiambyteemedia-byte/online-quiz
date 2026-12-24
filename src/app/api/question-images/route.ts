@@ -1,3 +1,4 @@
+import { teachesAnyClass } from "@/features/classes/queries";
 import { QUESTION_IMAGE_LIMITS, processQuestionImage } from "@/lib/images/question-image";
 import { authorizeRequest } from "@/lib/rbac/guards";
 import { audit } from "@/lib/server/audit";
@@ -24,6 +25,10 @@ export async function POST(request: Request): Promise<Response> {
   const authz = await authorizeRequest({ permission: "question:write" });
   if (!authz.ok) return jsonError(authErrorStatus(authz.reason), authz.error);
   const { user } = authz;
+  // A self-registered teacher with no class yet is still waiting for an administrator.
+  if (!(await teachesAnyClass(user.id))) {
+    return jsonError(403, "An administrator has not given you a class yet.");
+  }
 
   const limit = await rateLimit(
     rateLimitKey("image-upload:user", user.id),

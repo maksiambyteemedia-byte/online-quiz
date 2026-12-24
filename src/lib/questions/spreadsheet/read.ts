@@ -1,3 +1,4 @@
+import { inflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import Papa from "papaparse";
 import { COLUMNS, REQUIRED_COLUMNS, normalizeHeader, type Column, type SheetRow } from "./columns";
@@ -6,6 +7,8 @@ export const IMPORT_LIMITS = {
   maxBytes: 2 * 1024 * 1024,
   maxRows: 1000,
   maxColumns: 60,
+  /** An .xlsx is a ZIP: this is what it may unpack to. */
+  maxUnzippedBytes: 20 * 1024 * 1024,
 } as const;
 
 export type SpreadsheetKind = "csv" | "xlsx";
@@ -57,6 +60,46 @@ export function cellToString(value: ExcelJS.CellValue): string {
     if ("error" in value) return "";
   }
   return "";
+}
+
+/**
+ * Unpacks the ZIP entries one by one, keeping only a running total, to check the file before the
+ * parser loads all of it into memory. The sizes written in the ZIP are not trusted. A layout this
+ * cannot follow exactly (ZIP64, extra leading bytes) is reported as unreadable.
+ */
+export function checkUnzippedSize(
+  bytes: Uint8Array,
+  limit: number,
+): "ok" | "too-large" | "unreadable" {
+  const zip = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = zip.lastIndexOf("PK\x05\x06", zip.length, "latin1");
+  if (end < 0 || end + 22 > zip.length) return "unreadable";
+  if (end >= 20 && zip.readUInt32LE(end - 20) === 0x07064b50) return "unreadable";
+  let at = zip.readUInt32LE(end + 16);
+  if (at + zip.readUInt32LE(end + 12) !== end) return "unreadable";
+
+  let total = 0;
+  try {
+    // Like the parser, follow the records themselves rather than the declared entry count.
+    while (at < end && zip.readUInt32LE(at) === 0x02014b50) {
+      const method = zip.readUInt16LE(at + 10);
+      const packed = zip.readUInt32LE(at + 20);
+      const local = zip.readUInt32LE(at + 42);
+      const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+      if (start + packed > zip.length) return "unreadable";
+      const data = zip.subarray(start, start + packed);
+      if (method === 0) total += data.length;
+      else if (method === 8) {
+        total += inflateRawSync(data, { maxOutputLength: limit - total + 1 }).length;
+      } else return "unreadable";
+      if (total > limit) return "too-large";
+      at += 46 + zip.readUInt16LE(at + 28) + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+    }
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    return code === "ERR_BUFFER_TOO_LARGE" ? "too-large" : "unreadable";
+  }
+  return at === end ? "ok" : "unreadable";
 }
 
 async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
@@ -137,6 +180,18 @@ export async function readSpreadsheet(
   kind: SpreadsheetKind,
   bytes: Uint8Array,
 ): Promise<ReadResult> {
+  if (kind === "xlsx") {
+    const checked = checkUnzippedSize(bytes, IMPORT_LIMITS.maxUnzippedBytes);
+    if (checked !== "ok") {
+      return {
+        ok: false,
+        error:
+          checked === "too-large"
+            ? "This Excel file holds too much data. Split it into smaller files."
+            : "This Excel file could not be read. Save it again as .xlsx or CSV.",
+      };
+    }
+  }
   try {
     const matrix = kind === "csv" ? readCsv(bytes) : await readXlsx(bytes);
     return matrixToRows(matrix);

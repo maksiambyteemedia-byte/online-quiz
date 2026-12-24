@@ -40,6 +40,7 @@ export async function getGroupForManage(user: CurrentUser, groupId: string) {
         orderBy: { student: { name: "asc" } },
         select: {
           joinedAt: true,
+          approvedAt: true,
           student: { select: { id: true, name: true, email: true, status: true } },
         },
       },
@@ -63,15 +64,29 @@ export function listAllGroups() {
       createdBy: { select: { name: true } },
       subject: { select: { code: true, name: true } },
       _count: { select: { members: true, assignments: true } },
+      members: { where: { approvedAt: null }, select: { studentId: true } },
     },
   });
 }
 
-/** Batches students can choose from when they sign up (every batch). */
-export function listSignupBatches() {
-  return db.group.findMany({
-    orderBy: { name: "asc" },
-    take: 500,
+/**
+ * Names for the student sign-in list. The batch number stays private (students type it to
+ * join at sign-up), except where two batches share a name.
+ */
+export async function listLoginBatches(): Promise<{ id: string; label: string }[]> {
+  const groups = await db.group.findMany({
+    orderBy: [{ name: "asc" }, { code: "asc" }],
     select: { id: true, name: true, code: true },
   });
+  return groups.map((g) => ({
+    id: g.id,
+    label: groups.some((o) => o.id !== g.id && o.name === g.name)
+      ? `${g.name} (${g.code})`
+      : g.name,
+  }));
+}
+
+/** Whether sign-up has to ask students for a batch number. */
+export async function hasSignupBatches(): Promise<boolean> {
+  return (await db.group.count()) > 0;
 }

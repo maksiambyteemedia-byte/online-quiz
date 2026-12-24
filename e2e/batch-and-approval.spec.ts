@@ -14,8 +14,8 @@ test("any wrong student detail gives the same message", async ({ page }) => {
   const messages: string[] = [];
   // Few on purpose: one address may only try five times in 15 minutes.
   for (const wrong of [
-    { name: "Someone Else" },
-    { batchCode: "CSE-3A" },
+    { name: "Someone Else", email: "student2@examflow.test", batch: "CSE 3rd Year — Section A" },
+    { batch: "CSE 3rd Year — Section A" },
     { email: "nobody-e2e@examflow.test" },
   ]) {
     await signInAsStudent(page, wrong);
@@ -27,7 +27,7 @@ test("any wrong student detail gives the same message", async ({ page }) => {
 });
 
 test("a student cannot skip the batch with the teacher form", async ({ page }) => {
-  await signInAsStaff(page, E2E.studentEmail);
+  await signInAsStaff(page, "student2@examflow.test");
   await expect(page.getByRole("alert").filter({ hasText: /email or password/i })).toBeVisible();
 });
 
@@ -36,29 +36,31 @@ test("a student sees only the exams of the batch they signed in with", async ({
   browser,
 }) => {
   const { batchExams } = readFixture();
+  const ownExam = { name: /^E2E batch A / };
+  const otherExam = { name: /^E2E batch B / };
   // The name is not case-sensitive.
   await signInAsStudent(page, {
     name: E2E.studentName.toUpperCase(),
-    batchCode: E2E.otherBatchCode,
+    batch: E2E.otherBatchName,
   });
   await expect(page).toHaveURL(/\/student$/);
-  const link = page.getByRole("link", { name: batchExams.other });
+  const link = page.getByRole("link", otherExam);
   await expect(link).toBeVisible();
-  await expect(page.getByRole("link", { name: batchExams.own })).toBeHidden();
-  await link.click();
+  await expect(page.getByRole("link", ownExam)).toBeHidden();
+  await page.goto(`/student/exams/${batchExams.other}`);
   await expect(page.getByRole("button", { name: "Start exam" })).toBeVisible();
-  const otherBatchUrl = page.url();
 
   // The same student, signed in with their first batch: neither listed nor open by its address.
   const own = await browser.newContext({ storageState: AUTH_FILE.student });
   try {
     const home = await own.newPage();
     await home.goto("/student");
-    await expect(home.getByRole("link", { name: batchExams.own })).toBeVisible();
-    await expect(home.getByRole("link", { name: batchExams.other })).toBeHidden();
-    await home.goto(otherBatchUrl);
+    await expect(home.getByRole("link", ownExam)).toBeVisible();
+    await expect(home.getByRole("link", otherExam)).toBeHidden();
+    await home.goto(`/student/exams/${batchExams.own}`);
+    await expect(home.getByRole("button", { name: "Start exam" })).toBeVisible();
+    await home.goto(`/student/exams/${batchExams.other}`);
     await expect(home.getByRole("heading", { name: "Page not found" })).toBeVisible();
-    await expect(home.getByRole("button", { name: "Start exam" })).toBeHidden();
   } finally {
     await own.close();
   }
@@ -87,7 +89,7 @@ test("a new teacher waits until an administrator approves them", async ({ page, 
     await expect(row).toBeVisible();
     await expectNoSeriousA11yViolations(list, "pending teachers");
     await row.getByRole("button", { name: `Approve ${E2E.pendingTeacherName}` }).click();
-    await expect(list.getByText("Teacher approved.")).toBeVisible();
+    await expect(list.getByText("Teacher approved. Now tick their classes.")).toBeVisible();
     await expect(row).toBeHidden();
   } finally {
     await admin.close();

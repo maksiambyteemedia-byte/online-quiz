@@ -120,6 +120,8 @@ export async function publishExam(
 ): Promise<PublishOutcome> {
   return db.$transaction(
     async (tx) => {
+      // Concurrent publish, unpublish and start wait here, then see the new status.
+      await tx.$queryRaw`SELECT id FROM "Exam" WHERE id = ${examId} FOR UPDATE`;
       const exam = await tx.exam.findUnique({ where: { id: examId } });
       if (!exam) return { ok: false, problems: ["This exam no longer exists."] };
       if (exam.status !== "DRAFT")
@@ -193,6 +195,7 @@ export async function unpublishExam(
   examId: string,
 ): Promise<{ ok: boolean; error?: string }> {
   return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Exam" WHERE id = ${examId} FOR UPDATE`;
     const exam = await tx.exam.findUnique({
       where: { id: examId },
       select: { status: true, _count: { select: { attempts: true } } },

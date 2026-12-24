@@ -111,6 +111,7 @@ export default async function StudentHomePage() {
     listStudentExams(user.id, user.batchId, now),
   ]);
   const groups = overview.groups.filter((g) => g.id === user.batchId);
+  const waiting = overview.waiting.filter((g) => g.id === user.batchId);
   const open = exams.filter((e) => e.phase === "OPEN");
   const upcoming = exams.filter((e) => e.phase === "SCHEDULED");
   const closed = exams.filter((e) => e.phase === "CLOSED").reverse();
@@ -129,6 +130,8 @@ export default async function StudentHomePage() {
                 </Badge>
               ))}
             </span>
+          ) : waiting.length > 0 ? (
+            `Waiting for an administrator to approve you for ${waiting.map((g) => g.name).join(", ")}.`
           ) : (
             "You are not in a batch yet. Your administrator can add you."
           )
