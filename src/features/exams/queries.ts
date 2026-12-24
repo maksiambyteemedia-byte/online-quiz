@@ -14,7 +14,12 @@ export { assignedToStudentWhere, ownedExamWhere } from "@/lib/exams/access";
 export async function countAssignedStudents(examId: string): Promise<number> {
   const assignments = await db.examAssignment.findMany({
     where: { examId },
-    select: { studentId: true, group: { select: { members: { select: { studentId: true } } } } },
+    select: {
+      studentId: true,
+      group: {
+        select: { members: { where: { approvedAt: { not: null } }, select: { studentId: true } } },
+      },
+    },
   });
   const ids = new Set<string>();
   for (const a of assignments) {
@@ -329,7 +334,12 @@ export async function getExamAssignments(user: CurrentUser, examId: string, now:
         id: true,
         assignedAt: true,
         group: {
-          select: { id: true, name: true, code: true, _count: { select: { members: true } } },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            _count: { select: { members: { where: { approvedAt: { not: null } } } } },
+          },
         },
         student: { select: { id: true, name: true, email: true } },
       },
@@ -337,7 +347,12 @@ export async function getExamAssignments(user: CurrentUser, examId: string, now:
     db.group.findMany({
       where: assignableGroupsWhere(),
       orderBy: { name: "asc" },
-      select: { id: true, name: true, code: true, _count: { select: { members: true } } },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        _count: { select: { members: { where: { approvedAt: { not: null } } } } },
+      },
     }),
     countAssignedStudents(examId),
     // Every active student, also those not in a batch yet (they can still be invited).
@@ -349,7 +364,10 @@ export async function getExamAssignments(user: CurrentUser, examId: string, now:
         id: true,
         name: true,
         email: true,
-        groupMemberships: { select: { group: { select: { code: true } } } },
+        groupMemberships: {
+          where: { approvedAt: { not: null } },
+          select: { group: { select: { code: true } } },
+        },
       },
     }),
   ]);

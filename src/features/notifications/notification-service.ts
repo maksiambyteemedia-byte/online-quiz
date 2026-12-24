@@ -11,6 +11,7 @@ import {
   resultMarkedMessage,
   resultsPublishedMessage,
   teacherSignedUpMessage,
+  batchRequestMessage,
   type NotificationMessage,
 } from "@/lib/notifications/messages";
 import { isResultReleased } from "@/lib/results/visibility";
@@ -62,7 +63,11 @@ async function assignedStudents(db: Db, examId: string) {
       emailVerifiedAt: { not: null },
       OR: [
         { assignmentsAsStudent: { some: { examId } } },
-        { groupMemberships: { some: { group: { assignments: { some: { examId } } } } } },
+        {
+          groupMemberships: {
+            some: { approvedAt: { not: null }, group: { assignments: { some: { examId } } } },
+          },
+        },
       ],
     },
     select: { id: true },
@@ -124,7 +129,10 @@ export async function notifyStudentOfOpenExams(
       endsAt: { gt: now },
       assignments: {
         some: {
-          OR: [{ studentId }, { group: { members: { some: { studentId } } } }],
+          OR: [
+            { studentId },
+            { group: { members: { some: { studentId, approvedAt: { not: null } } } } },
+          ],
         },
       },
     },
@@ -163,6 +171,33 @@ export async function notifyTeacherSignedUp(db: Db, teacherId: string): Promise<
       type: "SYSTEM",
       dedupeKey: dedupeKeys.teacherSignedUp(teacher.id, a.id),
     })),
+  );
+}
+
+/** Tells every active admin about the batches a confirmed student is waiting to join. */
+export async function notifyBatchRequest(db: Db, studentId: string): Promise<string[]> {
+  const requests = await db.groupMember.findMany({
+    where: { studentId, approvedAt: null, student: { emailVerifiedAt: { not: null } } },
+    select: {
+      group: { select: { id: true, name: true } },
+      student: { select: { name: true, email: true } },
+    },
+  });
+  if (requests.length === 0) return [];
+  const admins = await db.user.findMany({
+    where: { role: { name: "ADMIN" }, status: "ACTIVE" },
+    select: { id: true },
+  });
+  return createNotifications(
+    db,
+    requests.flatMap((r) =>
+      admins.map((a) => ({
+        ...batchRequestMessage(r.student, r.group),
+        userId: a.id,
+        type: "SYSTEM" as const,
+        dedupeKey: dedupeKeys.batchRequest(r.group.id, studentId, a.id),
+      })),
+    ),
   );
 }
 

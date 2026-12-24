@@ -13,7 +13,12 @@ export function ownedExamWhere(
 export function assignedToStudentWhere(studentId: string): Prisma.ExamWhereInput {
   return {
     assignments: {
-      some: { OR: [{ studentId }, { group: { members: { some: { studentId } } } }] },
+      some: {
+        OR: [
+          { studentId },
+          { group: { members: { some: { studentId, approvedAt: { not: null } } } } },
+        ],
+      },
     },
   };
 }

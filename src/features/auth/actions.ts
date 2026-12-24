@@ -13,6 +13,7 @@ import { safeCallbackPath } from "@/lib/rbac/access";
 import { authorizeRequest, getCurrentUser } from "@/lib/rbac/guards";
 import { ROLE_HOME, requiredRoleForPath, type RoleName } from "@/lib/rbac/permissions";
 import {
+  notifyBatchRequest,
   notifyStudentOfOpenExams,
   notifyTeacherSignedUp,
 } from "@/features/notifications/notification-service";
@@ -89,18 +90,20 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
 
   const parsed = parseInput(registerSchema, input);
   if (!parsed.ok) return parsed.result;
-  const { name, email, password, role, groupId } = parsed.data;
+  const { name, email, password, role, batchCode } = parsed.data;
 
-  // Students pick their batch from the list (when there is one).
+  // Students type their batch number (when there are batches).
+  let groupId: string | undefined;
   if (role === "STUDENT") {
-    const batch = groupId
-      ? await db.group.findUnique({ where: { id: groupId }, select: { id: true } })
+    const batch = batchCode
+      ? await db.group.findUnique({ where: { code: batchCode }, select: { id: true } })
       : null;
-    if (!batch && (groupId || (await db.group.count()) > 0)) {
+    if (!batch && (batchCode || (await db.group.count()) > 0)) {
       return failure("Please correct the highlighted fields.", {
-        groupId: ["Choose your batch"],
+        batchCode: [batchCode ? "No batch has this number" : "Enter your batch number"],
       });
     }
+    groupId = batch?.id;
   }
 
   // Hash before the existence check so both branches take the same time.
@@ -141,7 +144,7 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
         passwordHash,
         roleId: roleRow.id,
         // A new teacher has no classes yet: an admin ticks them (and is told after verification).
-        ...(groupId ? { groupMemberships: { create: { groupId } } } : {}),
+        ...(groupId ? { groupMemberships: { create: { groupId, approvedAt: null } } } : {}),
       },
       select: { id: true },
     });
@@ -268,6 +271,7 @@ export async function verifyEmailAction(rawToken: string, password: string): Pro
     userAgent,
   });
   // A self-registered teacher waits for classes: tell the admins (no-op for anyone else).
+  notifyAfterResponse("batch request", () => notifyBatchRequest(db, result.userId));
   notifyAfterResponse("teacher signed up", () => notifyTeacherSignedUp(db, result.userId));
   // A student whose batch was invited before they confirmed gets those exams now.
   notifyAfterResponse("open exams for a new student", (now) =>

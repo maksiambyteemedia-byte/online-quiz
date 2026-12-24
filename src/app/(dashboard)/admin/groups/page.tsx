@@ -62,6 +62,11 @@ export default async function AdminGroupsPage() {
                     {g.name}
                   </Link>
                   <span className="block text-xs text-muted-foreground">{g.code}</span>
+                  {g.members.length > 0 ? (
+                    <span className="block text-xs font-medium">
+                      {g.members.length} waiting for approval
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground sm:table-cell">
                   {g.subject ? g.subject.code : "—"}

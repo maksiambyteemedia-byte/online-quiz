@@ -31,7 +31,11 @@ export function countAssignedStudents(examId: string): Promise<number> {
       role: { name: "STUDENT" },
       OR: [
         { assignmentsAsStudent: { some: { examId } } },
-        { groupMemberships: { some: { group: { assignments: { some: { examId } } } } } },
+        {
+          groupMemberships: {
+            some: { approvedAt: { not: null }, group: { assignments: { some: { examId } } } },
+          },
+        },
       ],
     },
   });

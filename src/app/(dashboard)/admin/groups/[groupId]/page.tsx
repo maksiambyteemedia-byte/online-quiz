@@ -42,7 +42,7 @@ export default async function AdminGroupPage({ params }: PageProps<"/admin/group
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <MembersPanel group={group} />
+            <MembersPanel group={group} canApprove />
           </CardContent>
         </Card>
         <Card className="self-start">

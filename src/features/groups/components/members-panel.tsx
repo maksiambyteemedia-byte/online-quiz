@@ -16,17 +16,46 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { addGroupMembersAction, removeGroupMemberAction } from "../actions";
+import {
+  addGroupMembersAction,
+  approveGroupMembersAction,
+  removeGroupMemberAction,
+} from "../actions";
 import type { ManagedGroup } from "../queries";
 
-export function MembersPanel({ group }: { group: ManagedGroup }) {
+export function MembersPanel({
+  group,
+  canApprove = false,
+}: {
+  group: ManagedGroup;
+  canApprove?: boolean;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [emails, setEmails] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const waiting = group.members.filter((m) => !m.approvedAt).length;
+  const approve = (studentId?: string) =>
+    startTransition(async () => {
+      const r = await approveGroupMembersAction(group.id, studentId);
+      if (r.ok) toast.success(r.message ?? "Approved.");
+      else toast.error(r.error);
+      router.refresh();
+    });
+
   return (
     <div className="flex flex-col gap-6">
+      {canApprove && waiting > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3">
+          <p className="text-sm">
+            {waiting} waiting for approval. Check the names before approving.
+          </p>
+          <Button size="sm" disabled={pending} onClick={() => approve()}>
+            Approve all
+          </Button>
+        </div>
+      ) : null}
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -88,7 +117,7 @@ export function MembersPanel({ group }: { group: ManagedGroup }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {group.members.map(({ student }) => (
+              {group.members.map(({ student, approvedAt }) => (
                 <TableRow key={student.id}>
                   <TableCell className="font-medium">
                     {student.name}
@@ -96,6 +125,24 @@ export function MembersPanel({ group }: { group: ManagedGroup }) {
                       <Badge variant="destructive" className="ml-2">
                         Suspended
                       </Badge>
+                    ) : null}
+                    {!approvedAt ? (
+                      <>
+                        <Badge variant="outline" className="ml-2">
+                          Waiting
+                        </Badge>
+                        {canApprove ? (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            disabled={pending}
+                            aria-label={`Approve ${student.name}`}
+                            onClick={() => approve(student.id)}
+                          >
+                            Approve
+                          </Button>
+                        ) : null}
+                      </>
                     ) : null}
                     <span className="block text-xs text-muted-foreground sm:hidden">
                       {student.email}

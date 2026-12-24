@@ -60,7 +60,12 @@ export async function getTeacherOverview(teacherId: string) {
     db.group.findMany({
       where: { createdById: teacherId },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, code: true, _count: { select: { members: true } } },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        _count: { select: { members: { where: { approvedAt: { not: null } } } } },
+      },
     }),
   ]);
   return { bankCount, questionCount, subjects: subjects.map((s) => s.subject), groups };
@@ -71,6 +76,7 @@ export async function getStudentOverview(studentId: string) {
     where: { studentId },
     orderBy: { group: { name: "asc" } },
     select: {
+      approvedAt: true,
       group: {
         select: {
           id: true,
@@ -81,5 +87,8 @@ export async function getStudentOverview(studentId: string) {
       },
     },
   });
-  return { groups: memberships.map((m) => m.group) };
+  return {
+    groups: memberships.filter((m) => m.approvedAt).map((m) => m.group),
+    waiting: memberships.filter((m) => !m.approvedAt).map((m) => m.group),
+  };
 }

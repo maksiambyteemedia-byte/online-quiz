@@ -46,6 +46,8 @@ export type E2EFixture = {
   tabsExamId: string;
   /** Already closed, with an attempt and the answers visible. */
   closedExamId: string;
+  /** A batch the student is waiting to join, and an exam that batch is invited to. */
+  join: { groupId: string; examId: string };
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */
   invite: { examId: string; examTitle: string };
 };
