@@ -1,5 +1,5 @@
 import { expect, test as setup } from "@playwright/test";
-import { AUTH_FILE, demoPassword, E2E } from "./fixture";
+import { AUTH_FILE, E2E, signInAsStaff, signInAsStudent } from "./fixture";
 
 /** Signs in once per role and saves the session, so specs do not hit the login rate limit. */
 const ACCOUNTS = [
@@ -10,10 +10,8 @@ const ACCOUNTS = [
 
 for (const account of ACCOUNTS) {
   setup(`sign in as ${account.role}`, async ({ page }) => {
-    await page.goto("/login");
-    await page.getByLabel("Email").fill(account.email);
-    await page.getByLabel("Password", { exact: true }).fill(demoPassword());
-    await page.getByRole("button", { name: "Sign in" }).click();
+    if (account.role === "student") await signInAsStudent(page);
+    else await signInAsStaff(page, account.email);
     await expect(page).toHaveURL(account.home);
     await page.context().storageState({ path: AUTH_FILE[account.role] });
   });

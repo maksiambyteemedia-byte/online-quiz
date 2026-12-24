@@ -10,7 +10,11 @@ export type SessionClaims = {
   userId: string;
   role: RoleName;
   sessionVersion: number;
+  /** The batch a student chose when signing in. */
+  batchId?: string | null;
 };
+
+export type TeacherApproval = "PENDING" | "APPROVED" | "REJECTED";
 
 /** What the database says about that user right now. */
 export type SessionUserRecord = {
@@ -20,6 +24,7 @@ export type SessionUserRecord = {
   status: "ACTIVE" | "SUSPENDED";
   sessionVersion: number;
   emailVerifiedAt: Date | null;
+  teacherApproval: TeacherApproval;
   role: { name: RoleName };
 };
 
@@ -29,7 +34,15 @@ export type CurrentUser = {
   name: string;
   email: string;
   role: RoleName;
+  teacherApproval: TeacherApproval;
+  /** The batch a student signed in with; null for teachers and admins. */
+  batchId: string | null;
 };
+
+/** A teacher an administrator has not let in (yet). Other roles never wait for approval. */
+export function isUnapprovedTeacher(user: Pick<CurrentUser, "role" | "teacherApproval">): boolean {
+  return user.role === "TEACHER" && user.teacherApproval !== "APPROVED";
+}
 
 export type SessionProblem = "UNAUTHENTICATED" | "SESSION_REVOKED" | "SUSPENDED" | "UNVERIFIED";
 
@@ -53,9 +66,19 @@ export function resolveSessionUser(
   if (record.role.name !== claims.role) return { ok: false, reason: "SESSION_REVOKED" };
   if (record.status !== "ACTIVE") return { ok: false, reason: "SUSPENDED" };
   if (!record.emailVerifiedAt) return { ok: false, reason: "UNVERIFIED" };
+  const isStudent = record.role.name === "STUDENT";
+  // A student session from before batches were part of signing in: ask them to sign in again.
+  if (isStudent && !claims.batchId) return { ok: false, reason: "SESSION_REVOKED" };
   return {
     ok: true,
-    user: { id: record.id, name: record.name, email: record.email, role: record.role.name },
+    user: {
+      id: record.id,
+      name: record.name,
+      email: record.email,
+      role: record.role.name,
+      teacherApproval: record.teacherApproval,
+      batchId: isStudent ? (claims.batchId ?? null) : null,
+    },
   };
 }
 
@@ -73,6 +96,10 @@ export function checkAccess(
   requirement: AccessRequirement,
 ): AccessDecision {
   if (!user) return { ok: false, reason: "UNAUTHENTICATED" };
+  // Until an administrator approves them, teachers can only manage their own profile.
+  if (isUnapprovedTeacher(user) && requirement.permission !== "profile:manage") {
+    return { ok: false, reason: "FORBIDDEN" };
+  }
   if (requirement.roles && !requirement.roles.includes(user.role)) {
     return { ok: false, reason: "FORBIDDEN" };
   }

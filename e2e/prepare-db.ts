@@ -1,7 +1,7 @@
 /**
  * Prepares the database for an end-to-end run (`tsx e2e/prepare-db.ts`, started by the
  * Playwright global setup because the generated Prisma client is an ES module). It only touches its own data: an "E2E student"
- * account and exams whose title starts with "E2E ", recreated on every run so tests are
+ * account, a waiting teacher, two E2E batches and exams whose title starts with "E2E ", recreated on every run so tests are
  * repeatable and never consume the demo accounts' attempts. Run it against a development or
  * test database only (never production).
  */
@@ -56,10 +56,11 @@ async function prepare() {
   const db = new PrismaClient({ adapter: new PrismaNeon({ connectionString }) });
   try {
     const now = new Date();
-    const [teacher, subject, studentRole] = await Promise.all([
+    const [teacher, subject, studentRole, teacherRole] = await Promise.all([
       db.user.findUniqueOrThrow({ where: { email: E2E.teacherEmail } }),
       db.subject.findUniqueOrThrow({ where: { code: E2E.subjectCode } }),
       db.role.findUniqueOrThrow({ where: { name: "STUDENT" } }),
+      db.role.findUniqueOrThrow({ where: { name: "TEACHER" } }),
     ]);
 
     const student = await db.user.upsert({
@@ -67,12 +68,43 @@ async function prepare() {
       update: { status: "ACTIVE", emailVerifiedAt: now, roleId: studentRole.id },
       create: {
         email: E2E.studentEmail,
-        name: "E2E Student",
+        name: E2E.studentName,
         passwordHash: await hashPassword(password),
         roleId: studentRole.id,
         emailVerifiedAt: now,
       },
     });
+
+    // The student is a member of both batches, but signs in with the first one.
+    const batches = [];
+    for (const code of [E2E.batchCode, E2E.otherBatchCode]) {
+      const batch = await db.group.upsert({
+        where: { code },
+        update: {},
+        create: { code, name: `E2E batch ${code}`, createdById: teacher.id },
+      });
+      await db.groupMember.upsert({
+        where: { groupId_studentId: { groupId: batch.id, studentId: student.id } },
+        update: {},
+        create: { groupId: batch.id, studentId: student.id },
+      });
+      batches.push(batch);
+    }
+
+    // A teacher who signed up and waits for approval.
+    const waiting = { status: "ACTIVE", emailVerifiedAt: now, teacherApproval: "PENDING" } as const;
+    const pendingTeacher = await db.user.upsert({
+      where: { email: E2E.pendingTeacherEmail },
+      update: { ...waiting, roleId: teacherRole.id },
+      create: {
+        ...waiting,
+        email: E2E.pendingTeacherEmail,
+        name: E2E.pendingTeacherName,
+        passwordHash: await hashPassword(password),
+        roleId: teacherRole.id,
+      },
+    });
+    await db.notification.deleteMany({ where: { userId: pendingTeacher.id } });
 
     // Remove earlier runs' exams (attempts and results first: they restrict deletion).
     const old = await db.exam.findMany({
@@ -243,6 +275,34 @@ async function prepare() {
       data: { startsAt: new Date(now.getTime() - 60_000) },
     });
 
+    // One open exam per batch, to check that a student sees only the batch they signed in with.
+    const batchTitles: string[] = [];
+    for (const batch of batches) {
+      const batchExam = await db.exam.create({
+        data: {
+          subjectId: subject.id,
+          createdById: teacher.id,
+          title: `E2E ${batch.code} exam ${now.toISOString().slice(0, 16)}`,
+          durationMinutes: 20,
+          startsAt: new Date(now.getTime() + 60_000),
+          endsAt: new Date(now.getTime() + 3 * 60 * 60_000),
+          questions: {
+            create: { questionId: picked[0]!.id, position: 0, marks: picked[0]!.defaultMarks },
+          },
+          assignments: { create: { groupId: batch.id, assignedById: teacher.id } },
+        },
+      });
+      const batchOutcome = await publishExam(db, batchExam.id, now);
+      if (!batchOutcome.ok) {
+        throw new Error(`Could not publish a batch exam: ${batchOutcome.problems.join(" ")}`);
+      }
+      await db.exam.update({
+        where: { id: batchExam.id },
+        data: { startsAt: new Date(now.getTime() - 60_000) },
+      });
+      batchTitles.push(batchExam.title);
+    }
+
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
       stem: q.stem,
@@ -256,6 +316,7 @@ async function prepare() {
       image: { id: picture.id, stem: picked[0]!.stem, alt: PICTURE_ALT },
       written: { examId: written.id, examTitle: written.title, stem: essay.stem },
       draftExamId: draft.id,
+      batchExams: { own: batchTitles[0]!, other: batchTitles[1]! },
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
     writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 2));

@@ -15,6 +15,7 @@ export const dedupeKeys = {
   resultsPublished: (examId: string, userId: string) => `result-published:${examId}:${userId}`,
   resultMarked: (attemptId: string) => `result-marked:${attemptId}`,
   teacherSignedUp: (teacherId: string, adminId: string) => `teacher-signup:${teacherId}:${adminId}`,
+  teacherDecision: (teacherId: string) => `teacher-decision:${teacherId}`,
 };
 
 /** Label of the email button for each kind. */
@@ -86,7 +87,7 @@ export function resultMarkedMessage(
   };
 }
 
-/** Tells admins a self-registered teacher is waiting for classes (they can do nothing before). */
+/** Tells admins a self-registered teacher is waiting for approval (they can do nothing before). */
 export function teacherSignedUpMessage(teacher: {
   id: string;
   name: string;
@@ -94,9 +95,24 @@ export function teacherSignedUpMessage(teacher: {
 }): NotificationMessage {
   return {
     title: `New teacher: ${teacher.name}`,
-    body: `${teacher.name} (${teacher.email}) signed up as a teacher. Tick the classes they teach; until then they cannot create exams or see students.`,
-    link: `/admin/users/${teacher.id}`,
+    body: `${teacher.name} (${teacher.email}) signed up as a teacher and is waiting for your approval. Once approved, tick the classes they teach; until then they cannot create exams or see students.`,
+    link: "/admin/pending-teachers",
   };
+}
+
+/** Tells a teacher what an administrator decided about their account. */
+export function teacherDecisionMessage(approved: boolean): NotificationMessage {
+  return approved
+    ? {
+        title: "Your teacher account is approved",
+        body: "An administrator approved your teacher account. You can sign in and use the teacher area now.",
+        link: "/teacher",
+      }
+    : {
+        title: "Your teacher account was not approved",
+        body: "An administrator did not approve your teacher account. If you think this is a mistake, contact your school's administrator.",
+        link: "/pending-approval",
+      };
 }
 
 /** The calendar day in the system timezone, e.g. for grouping a daily run in logs. */

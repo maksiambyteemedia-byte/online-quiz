@@ -3,6 +3,7 @@ import {
   changePasswordSchema,
   emailSchema,
   loginSchema,
+  studentLoginSchema,
   passwordSchema,
   registerSchema,
   resetPasswordSchema,
@@ -77,6 +78,17 @@ describe("loginSchema", () => {
     expect(loginSchema.safeParse({ email: "a@b.co", password: "x".repeat(129) }).success).toBe(
       false,
     );
+  });
+});
+
+describe("studentLoginSchema", () => {
+  const base = { email: "a@b.co", password: "secret", name: "Ana Rahman", batchId: "g1" };
+  it("accepts name, email, batch and password", () => {
+    expect(studentLoginSchema.safeParse(base).success).toBe(true);
+  });
+  it.each(["name", "email", "batchId", "password"])("requires %s", (field) => {
+    const result = studentLoginSchema.safeParse({ ...base, [field]: "" });
+    expect(result.error?.issues[0]?.path).toEqual([field]);
   });
 });
 

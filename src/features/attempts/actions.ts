@@ -25,6 +25,7 @@ export async function startAttemptAction(examId: string): Promise<ActionResult> 
   const outcome = await startAttempt(db, {
     examId,
     studentId: authz.user.id,
+    batchId: authz.user.batchId,
     now: new Date(),
     // Cryptographically random so students cannot predict each other's question order.
     seed: randomInt(0, 2 ** 31 - 1),

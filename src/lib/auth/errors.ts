@@ -13,6 +13,10 @@ export class EmailNotVerifiedError extends CredentialsSignin {
 export class AccountSuspendedError extends CredentialsSignin {
   override code = "account_suspended";
 }
+/** Every failure of the student form, so it never says which field was wrong. */
+export class StudentLoginError extends CredentialsSignin {
+  override code = "student_login_failed";
+}
 export class LoginRateLimitedError extends CredentialsSignin {
   override code = "rate_limited";
 }
@@ -21,6 +25,8 @@ export const LOGIN_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Incorrect email or password.",
   email_not_verified: "Please confirm your email address first. We can send you a new link.",
   account_suspended: "This account has been suspended. Contact your administrator.",
+  student_login_failed:
+    "We could not sign you in. Check your name, email, batch and password, and that you have confirmed your email address.",
   rate_limited: "Too many sign-in attempts. Please wait a few minutes and try again.",
 };
 

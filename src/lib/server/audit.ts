@@ -54,6 +54,8 @@ export type AuditAction =
   | "user.reactivate"
   | "user.invite_sent"
   | "user.subjects_change"
+  | "user.teacher_approve"
+  | "user.teacher_reject"
   | "subject.create"
   | "subject.update"
   | "subject.teachers_change"

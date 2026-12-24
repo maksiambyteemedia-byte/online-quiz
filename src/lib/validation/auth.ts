@@ -29,6 +29,13 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.input<typeof loginSchema>;
 
+/** Students also give their name and batch; all of it has to match their account. */
+export const studentLoginSchema = loginSchema.extend({
+  name: z.string().trim().min(1, "Enter your full name").max(100, "Name is too long"),
+  batchId: z.string().trim().min(1, "Choose your batch").max(64),
+});
+export type StudentLoginInput = z.input<typeof studentLoginSchema>;
+
 /** Who may sign up on their own. Admins are never self-registered. */
 export const SIGNUP_ROLES = ["STUDENT", "TEACHER"] as const;
 export type SignupRole = (typeof SIGNUP_ROLES)[number];

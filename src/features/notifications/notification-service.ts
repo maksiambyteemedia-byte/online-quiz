@@ -10,6 +10,7 @@ import {
   NOTIFICATION_CTA,
   resultMarkedMessage,
   resultsPublishedMessage,
+  teacherDecisionMessage,
   teacherSignedUpMessage,
   type NotificationMessage,
 } from "@/lib/notifications/messages";
@@ -164,6 +165,22 @@ export async function notifyTeacherSignedUp(db: Db, teacherId: string): Promise<
       dedupeKey: dedupeKeys.teacherSignedUp(teacher.id, a.id),
     })),
   );
+}
+
+/** Tells a teacher (in the app and by email) that an admin approved or rejected the account. */
+export function notifyTeacherDecision(
+  db: Db,
+  teacherId: string,
+  approved: boolean,
+): Promise<string[]> {
+  return createNotifications(db, [
+    {
+      ...teacherDecisionMessage(approved),
+      userId: teacherId,
+      type: "SYSTEM",
+      dedupeKey: dedupeKeys.teacherDecision(teacherId),
+    },
+  ]);
 }
 
 /** "Results available" for every student with a finished attempt, once results are visible. */

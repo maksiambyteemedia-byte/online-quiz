@@ -89,13 +89,20 @@ export type StartOutcome =
 
 export async function startAttempt(
   db: Db,
-  input: { examId: string; studentId: string; now: Date; seed: number; userAgent: string | null },
+  input: {
+    examId: string;
+    studentId: string;
+    batchId: string | null;
+    now: Date;
+    seed: number;
+    userAgent: string | null;
+  },
 ): Promise<StartOutcome> {
   const { examId, studentId, now } = input;
   await finalizeExpiredAttempts(db, { examId, studentId }, now);
 
   const exam = await db.exam.findFirst({
-    where: { id: examId, status: "PUBLISHED", ...assignedToStudentWhere(studentId) },
+    where: { id: examId, status: "PUBLISHED", ...assignedToStudentWhere(studentId, input.batchId) },
     select: {
       id: true,
       status: true,

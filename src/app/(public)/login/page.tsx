@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AuthCard, AuthFormSkeleton } from "@/components/layout/auth-card";
-import { LoginForm } from "@/features/auth/components/login-form";
+import { LoginPanel } from "@/features/auth/components/login-panel";
+import { listSignupBatches } from "@/features/groups/queries";
 import { getSetting } from "@/features/settings/settings";
 import { firstParam, type SearchParams } from "@/lib/search-params";
 
@@ -20,9 +21,10 @@ async function LoginFormWithParams({ searchParams }: { searchParams: Promise<Sea
   const params = await searchParams;
   const reason = firstParam(params, "reason");
   return (
-    <LoginForm
+    <LoginPanel
       callbackUrl={firstParam(params, "callbackUrl")}
       notice={reason ? REASON_NOTICES[reason] : undefined}
+      batches={await listSignupBatches()}
     />
   );
 }
