@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsClient } from "@/hooks/use-is-client";
-import { formatCountdown } from "@/lib/domain/timing";
+import { formatCountdown, SAVE_GRACE_MS } from "@/lib/domain/timing";
 import { isAnswered } from "@/lib/exams/responses";
 import type { StudentQuestion } from "@/lib/exams/student-view";
 import type { AnswerPhotoView } from "@/lib/images/answer-photo-view";
@@ -139,7 +139,21 @@ function Runner({
       if (finished.current || submitting.current) return;
       submitting.current = true;
       setPhase(auto ? "timeup" : "submitting");
-      await flushAll(auto ? 4000 : 8000);
+      let saved = await flushAll(auto ? 4000 : 8000);
+      // At time-up the server still takes saves for a short grace period: use all of it.
+      while (auto && !saved && clock.now() < deadline + SAVE_GRACE_MS) {
+        await new Promise((r) => setTimeout(r, 500));
+        saved = await flushAll(1000);
+      }
+      // Never submit by hand over unsaved answers: submitting closes the attempt for good.
+      if (!saved && !auto) {
+        submitting.current = false;
+        setPhase("running");
+        toast.error(
+          "Not submitted: your latest answers are not saved yet. Check your connection and try again.",
+        );
+        return;
+      }
       pause();
       for (let attempt = 0; attempt < 30 && !finished.current; attempt++) {
         try {
@@ -147,7 +161,14 @@ function Runner({
           if (res.ok) {
             const json = (await res.json()) as { redirectTo: string };
             finished.current = true;
-            clearLocal();
+            // Unsaved answers stay on this device, as the only copy of what was typed.
+            if (saved) clearLocal();
+            else {
+              toast.error(
+                "Some answers did not reach the server before time ran out. Keep this browser's data and tell your teacher.",
+                { duration: Infinity },
+              );
+            }
             router.replace(json.redirectTo);
             return;
           }
@@ -164,7 +185,7 @@ function Runner({
         toast.error("Could not reach the server to submit. Check your connection and try again.");
       }
     },
-    [attemptId, clearLocal, flushAll, pause, resume, router],
+    [attemptId, clearLocal, clock, deadline, flushAll, pause, resume, router],
   );
 
   // ── Timer ──────────────────────────────────────────────────────────────

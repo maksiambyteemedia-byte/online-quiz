@@ -243,6 +243,31 @@ async function prepare() {
       data: { startsAt: new Date(now.getTime() - 60_000) },
     });
 
+    // A one-minute exam for the lost-connection tests (submit by hand, then at time-up).
+    const offline = await db.exam.create({
+      data: {
+        subjectId: subject.id,
+        createdById: teacher.id,
+        title: `E2E offline ${now.toISOString().slice(0, 16)}`,
+        durationMinutes: 1,
+        startsAt: new Date(now.getTime() + 60_000),
+        endsAt: new Date(now.getTime() + 3 * 60 * 60_000),
+        maxAttempts: 2,
+        questions: {
+          create: { questionId: picked[0]!.id, position: 0, marks: picked[0]!.defaultMarks },
+        },
+        assignments: { create: { studentId: student.id, assignedById: teacher.id } },
+      },
+    });
+    const offlineOutcome = await publishExam(db, offline.id, now);
+    if (!offlineOutcome.ok) {
+      throw new Error(`Could not publish the offline exam: ${offlineOutcome.problems.join(" ")}`);
+    }
+    await db.exam.update({
+      where: { id: offline.id },
+      data: { startsAt: new Date(now.getTime() - 60_000) },
+    });
+
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
       stem: q.stem,
@@ -256,6 +281,7 @@ async function prepare() {
       image: { id: picture.id, stem: picked[0]!.stem, alt: PICTURE_ALT },
       written: { examId: written.id, examTitle: written.title, stem: essay.stem },
       draftExamId: draft.id,
+      offlineExamId: offline.id,
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
     writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 2));
