@@ -36,8 +36,12 @@ export function evaluateRateLimit(
 
 /** Central catalogue so limits are reviewable in one place. */
 export const RATE_LIMITS = {
-  loginPerIp: { limit: 20, windowSeconds: 15 * 60 },
-  loginPerEmail: { limit: 5, windowSeconds: 15 * 60 },
+  // High enough for a whole class behind one campus or lab address to sign in at once.
+  loginPerIp: { limit: 300, windowSeconds: 15 * 60 },
+  // The strict limit is per email *and* address, so a stranger cannot lock the owner out.
+  loginPerEmailIp: { limit: 5, windowSeconds: 15 * 60 },
+  // A looser ceiling against guessing one account from many addresses.
+  loginPerEmail: { limit: 50, windowSeconds: 15 * 60 },
   registerPerIp: { limit: 5, windowSeconds: 60 * 60 },
   emailLinkPerIp: { limit: 5, windowSeconds: 15 * 60 },
   emailLinkPerEmail: { limit: 3, windowSeconds: 15 * 60 },

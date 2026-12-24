@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Prisma } from "@/generated/prisma/client";
 import { signIn, signOut } from "@/lib/auth/auth";
 import { loginErrorMessage } from "@/lib/auth/errors";
+import { hashToken, tokenState } from "@/lib/auth/tokens";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { accountExistsEmail, passwordResetEmail, verificationEmail } from "@/lib/email/templates";
 import { getEnv } from "@/lib/env";
@@ -213,13 +214,32 @@ export async function logoutAction(): Promise<void> {
 
 // ─────────────────────────── Email verification ───────────────────────────
 
-export async function verifyEmailAction(rawToken: string): Promise<ActionResult> {
+export async function verifyEmailAction(rawToken: string, password: string): Promise<ActionResult> {
   const { ip, userAgent } = await getRequestContext();
   const limit = await rateLimit(rateLimitKey("token:ip", ip), RATE_LIMITS.tokenConsumePerIp);
   if (!limit.ok) return failure(rateLimitedMessage(limit.retryAfterSeconds));
 
   const token = tokenSchema.safeParse(rawToken);
   if (!token.success) return failure(TOKEN_ERRORS.invalid);
+
+  // The link proves ownership of the inbox; the password proves that the person confirming is
+  // the one who created the account. Checked before the token is used up.
+  if (typeof password !== "string" || !password || password.length > 128) {
+    return failure("Enter the password you chose when you signed up.");
+  }
+  const record = await db.authToken.findUnique({
+    where: { tokenHash: hashToken(token.data) },
+    select: { type: true, usedAt: true, expiresAt: true, user: { select: { passwordHash: true } } },
+  });
+  if (
+    record?.type === "EMAIL_VERIFICATION" &&
+    tokenState(record, new Date()) === "valid" &&
+    !(await verifyPassword(record.user.passwordHash, password))
+  ) {
+    return failure(
+      "That password does not match this account. If you did not create it, or forgot it, use “Forgot password” on the sign-in page to set a new one.",
+    );
+  }
 
   const result = await db.$transaction(async (tx) => {
     const consumed = await consumeAuthToken(tx, token.data, "EMAIL_VERIFICATION");
