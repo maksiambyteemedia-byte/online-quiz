@@ -38,6 +38,7 @@ import {
   REVIEW_MODES,
   REVIEW_MODE_LABEL,
 } from "@/lib/exams/constants";
+import { EXAM_KIND_HINT, EXAM_KIND_LABEL, EXAM_KINDS, type ExamKind } from "@/lib/exams/exam-kind";
 import { LIMITED_EDITABLE_FIELDS, type SettingsLock } from "@/lib/exams/phase";
 import { createExamSchema, examSettingsSchema } from "@/lib/validation/exam";
 import { createExamAction, updateExamSettingsAction } from "../actions";
@@ -45,6 +46,7 @@ import type { NewExamChoices } from "../queries";
 
 /** Settings as plain values; dates are ISO instants. */
 export type SettingsValues = {
+  kind: ExamKind | "";
   title: string;
   instructions: string;
   durationMinutes: string;
@@ -68,6 +70,7 @@ const NO_CHOICES: NewExamChoices = { batches: [], courses: [] };
 export function defaultSettings(now: Date): SettingsValues {
   const start = nextFullHour(now, 23);
   return {
+    kind: "",
     title: "",
     instructions: "",
     durationMinutes: "60",
@@ -91,6 +94,8 @@ type Props = {
   /** Create mode: the batches (with their courses) and courses to choose from. */
   choices?: NewExamChoices;
   lock?: SettingsLock;
+  /** Published: the questions are frozen, so the exam type is only shown. */
+  kindFixed?: boolean;
   /** Shown next to the pass mark, e.g. the current total of a draft. */
   totalMarksHint?: string;
   /** The answer key has been visible to students. */
@@ -146,6 +151,7 @@ function SettingsFormInner({
   initial,
   choices = NO_CHOICES,
   lock = "none",
+  kindFixed = false,
   totalMarksHint,
   defaultGroupId,
   defaultSubjectId,
@@ -310,6 +316,40 @@ function SettingsFormInner({
             {errors.subjectId?.message ? <FieldError>{errors.subjectId.message}</FieldError> : null}
           </Field>
         ) : null}
+
+        {kindFixed ? (
+          startValues.kind ? (
+            <p className="text-sm">
+              <span className="font-medium">Exam type:</span> {EXAM_KIND_LABEL[startValues.kind]}
+            </p>
+          ) : null
+        ) : (
+          <FieldSet>
+            <FieldLegend variant="label">Exam type</FieldLegend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {EXAM_KINDS.map((kind) => (
+                <label
+                  key={kind}
+                  className="flex cursor-pointer gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                >
+                  <input
+                    type="radio"
+                    value={kind}
+                    className="mt-0.5 size-4 accent-primary"
+                    {...register("kind")}
+                  />
+                  <span>
+                    <span className="block text-sm font-medium">{EXAM_KIND_LABEL[kind]}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {EXAM_KIND_HINT[kind]}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {errors.kind?.message ? <FieldError>{errors.kind.message}</FieldError> : null}
+          </FieldSet>
+        )}
 
         <Field data-invalid={errors.title ? true : undefined}>
           <FieldLabel htmlFor={fid("title")}>Title{lockIcon("title")}</FieldLabel>

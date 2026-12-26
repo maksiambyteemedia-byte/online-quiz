@@ -36,7 +36,8 @@ export function emptyDraft(bankId = ""): QuestionDraft {
     marks: "1",
     topicIds: [],
     options: [
-      { text: "", isCorrect: true },
+      // No option starts as correct, so the answer key is always the teacher's own choice.
+      { text: "", isCorrect: false },
       { text: "", isCorrect: false },
       { text: "", isCorrect: false },
       { text: "", isCorrect: false },

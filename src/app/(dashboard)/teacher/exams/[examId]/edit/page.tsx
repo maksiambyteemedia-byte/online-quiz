@@ -74,8 +74,9 @@ export default async function ExamBuilderPage({
                   <h2>Questions</h2>
                 </CardTitle>
                 <CardDescription>
-                  MCQ, true/false, short answer and number questions are graded automatically;
-                  written answers (typed or photos of handwriting) you mark under Grading.
+                  {exam.kind === "MCQ"
+                    ? "MCQ only: graded automatically from your answer key."
+                    : "MCQs are graded automatically from your answer key. Written answers you mark under Grading."}
                 </CardDescription>
               </div>
               {editable ? (
@@ -127,6 +128,7 @@ export default async function ExamBuilderPage({
                 examId={exam.id}
                 initial={settingsFormValues(exam)}
                 lock={permissions.settingsLock}
+                kindFixed={exam.status !== "DRAFT"}
                 answersShown={
                   // Closed with attempts is the only state that can still be archived or unpublished.
                   permissions.canArchive &&

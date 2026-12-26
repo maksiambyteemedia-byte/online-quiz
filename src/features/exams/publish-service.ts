@@ -7,6 +7,7 @@ import {
   type PublishPlan,
   type RuleSpec,
 } from "@/lib/exams/publish-plan";
+import type { ExamKind } from "@/lib/exams/exam-kind";
 import { buildQuestionSnapshot } from "@/lib/exams/snapshot";
 import { visibleBanksWhere } from "@/lib/questions/access";
 
@@ -21,33 +22,48 @@ type ExamRef = {
   subjectId: string;
   createdById: string;
   passMarks: { toString(): string };
+  kind: ExamKind | null;
+};
+
+/** Questions that cannot be graded: no answer key, or no model answer for a written one. */
+const incompleteWhere: Prisma.QuestionWhereInput = {
+  OR: [
+    { type: "ESSAY", OR: [{ explanation: null }, { explanation: "" }] },
+    {
+      type: { in: ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"] },
+      options: { none: { isCorrect: true } },
+    },
+    { type: "SHORT_ANSWER", acceptedAnswers: { isEmpty: true } },
+    { type: "NUMERIC", numericAnswer: null },
+  ],
 };
 
 export async function loadPlan(
   db: Db,
   exam: ExamRef,
 ): Promise<PublishPlan & { fixedCount: number }> {
-  const [fixedRows, ruleRows, candidateRows] = await Promise.all([
+  const candidateWhere: Prisma.QuestionWhereInput = {
+    archived: false,
+    bank: {
+      AND: [
+        { subjectId: exam.subjectId },
+        visibleBanksWhere({ id: exam.createdById, role: "TEACHER" }),
+      ],
+    },
+  };
+  const [fixedRows, ruleRows, candidateRows, incompleteRows] = await Promise.all([
     db.examQuestion.findMany({
       where: { examId: exam.id, ruleId: null },
       select: {
         questionId: true,
         position: true,
         marks: true,
-        question: { select: { archived: true } },
+        question: { select: { archived: true, type: true } },
       },
     }),
     db.examRule.findMany({ where: { examId: exam.id } }),
     db.question.findMany({
-      where: {
-        archived: false,
-        bank: {
-          AND: [
-            { subjectId: exam.subjectId },
-            visibleBanksWhere({ id: exam.createdById, role: "TEACHER" }),
-          ],
-        },
-      },
+      where: candidateWhere,
       select: {
         id: true,
         bankId: true,
@@ -57,10 +73,22 @@ export async function loadPlan(
         topics: { select: { topicId: true } },
       },
     }),
+    db.question.findMany({
+      where: {
+        AND: [
+          incompleteWhere,
+          { OR: [candidateWhere, { examQuestions: { some: { examId: exam.id } } }] },
+        ],
+      },
+      select: { id: true },
+    }),
   ]);
+  const incomplete = new Set(incompleteRows.map((q) => q.id));
 
   const fixed: FixedSpec[] = fixedRows.map((f) => ({
     questionId: f.questionId,
+    type: f.question.type,
+    incomplete: incomplete.has(f.questionId),
     position: f.position,
     marksCents: marksToCents(f.marks),
     archived: f.question.archived,
@@ -81,10 +109,11 @@ export async function loadPlan(
     type: c.type,
     difficulty: c.difficulty,
     archived: c.archived,
+    incomplete: incomplete.has(c.id),
     topicIds: c.topics.map((t) => t.topicId),
   }));
   return {
-    ...planExam(fixed, rules, candidates, marksToCents(exam.passMarks)),
+    ...planExam(fixed, rules, candidates, marksToCents(exam.passMarks), exam.kind),
     fixedCount: fixed.length,
   };
 }

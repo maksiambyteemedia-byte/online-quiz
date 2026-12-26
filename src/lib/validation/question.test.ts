@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { bankInputSchema, marksSchema, questionInputSchema, topicNameSchema } from "./question";
+import {
+  bankInputSchema,
+  examQuestionSchema,
+  marksSchema,
+  questionInputSchema,
+  topicNameSchema,
+} from "./question";
 
 const base = {
   bankId: "bank1",
@@ -151,6 +157,23 @@ describe("essay", () => {
 
 it("rejects an unknown question type", () => {
   expect(questionInputSchema.safeParse({ ...base, type: "MATCHING" }).success).toBe(false);
+});
+
+describe("questions inside an exam", () => {
+  const essay = { ...base, type: "ESSAY", explanation: "The model answer" };
+
+  it("needs a model answer for written questions", () => {
+    const schema = examQuestionSchema("WRITTEN_MCQ");
+    expect(schema.safeParse(essay).success).toBe(true);
+    const r = schema.safeParse({ ...essay, explanation: "   " });
+    expect(r.error?.issues.map((i) => i.path.join("."))).toEqual(["explanation"]);
+    expect(examQuestionSchema(null).safeParse({ ...essay, explanation: "" }).success).toBe(false);
+  });
+
+  it("refuses written questions in an MCQ exam", () => {
+    const r = examQuestionSchema("MCQ").safeParse(essay);
+    expect(r.error?.issues.map((i) => i.path.join("."))).toEqual(["type"]);
+  });
 });
 
 describe("banks and topics", () => {

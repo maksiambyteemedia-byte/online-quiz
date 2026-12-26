@@ -77,13 +77,23 @@ describe("examSettingsSchema", () => {
   });
 
   it("createExamSchema also requires a subject", () => {
-    expect(createExamSchema.safeParse(valid).success).toBe(false);
-    expect(createExamSchema.safeParse({ ...valid, subjectId: "s1" }).success).toBe(true);
+    const typed = { ...valid, kind: "MCQ" };
+    expect(createExamSchema.safeParse(typed).success).toBe(false);
+    expect(createExamSchema.safeParse({ ...typed, subjectId: "s1" }).success).toBe(true);
+  });
+
+  it("requires an exam type for new exams, not for older ones", () => {
+    for (const kind of [undefined, "", "ORAL"]) {
+      const r = createExamSchema.safeParse({ ...valid, subjectId: "s1", kind });
+      expect(r.error?.issues.map((i) => i.message)).toEqual(["Choose the exam type"]);
+    }
+    expect(examSettingsSchema.parse({ ...valid, kind: "" }).kind).toBeUndefined();
+    expect(examSettingsSchema.parse({ ...valid, kind: "WRITTEN_MCQ" }).kind).toBe("WRITTEN_MCQ");
   });
 
   it("createExamSchema takes an optional batch, blank meaning none", () => {
     const parse = (groupId: string) =>
-      createExamSchema.parse({ ...valid, subjectId: "s1", groupId }).groupId;
+      createExamSchema.parse({ ...valid, kind: "MCQ", subjectId: "s1", groupId }).groupId;
     expect(parse("g1")).toBe("g1");
     expect(parse("")).toBeUndefined();
   });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DIFFICULTIES, QUESTION_TYPES } from "@/lib/questions/constants";
 import { EXAM_LIMITS as L, RESULTS_VISIBILITIES, REVIEW_MODES } from "@/lib/exams/constants";
+import { EXAM_KINDS } from "@/lib/exams/exam-kind";
 import { marksSchema } from "./question";
 
 /** ISO-8601 timestamp with zone (the browser converts its local datetime-local value). */
@@ -13,6 +14,8 @@ const twoDecimals = (v: number) => /^\d+(\.\d{1,2})?$/.test(String(v));
 const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 
 const settingsShape = {
+  /** Optional here only for exams made before kinds existed; creating requires it. */
+  kind: z.preprocess(blankToUndefined, z.enum(EXAM_KINDS).optional()),
   title: z.string().trim().min(3, "Give the exam a title (at least 3 characters)").max(L.titleMax),
   instructions: z
     .string()
@@ -88,6 +91,7 @@ export type ExamSettingsInput = z.input<typeof examSettingsSchema>;
 export const createExamSchema = z
   .object({
     ...settingsShape,
+    kind: z.enum(EXAM_KINDS, { message: "Choose the exam type" }),
     subjectId: z.string().min(1, "Choose a course").max(64),
     /** The batch to invite; publishing then notifies all its students. */
     groupId: z.preprocess(blankToUndefined, z.string().max(64).optional()),

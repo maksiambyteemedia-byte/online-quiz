@@ -293,3 +293,8 @@
 [data-slot="stat-card"]:nth-child(3n + 3) [data-slot="stat-value"] {
   color: var(--brand-green);
 }
+
+/* Toasts: the library's green text is just below WCAG AA on its light background. */
+html [data-sonner-toaster][data-sonner-theme="light"] {
+  --success-text: hsl(140, 100%, 22%);
+}

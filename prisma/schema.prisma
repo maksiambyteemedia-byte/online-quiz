@@ -60,6 +60,11 @@ enum ExamStatus {
   ARCHIVED
 }
 
+enum ExamKind {
+  MCQ
+  WRITTEN_MCQ
+}
+
 enum ResultsVisibility {
   IMMEDIATE
   AFTER_CLOSE
@@ -357,6 +362,8 @@ model Exam {
   createdBy           User              @relation(fields: [createdById], references: [id])
   title               String
   instructions        String?
+  /// Chosen by the teacher; null = made before kinds existed (any question type).
+  kind                ExamKind?
   status              ExamStatus        @default(DRAFT)
   durationMinutes     Int
   startsAt            DateTime

@@ -293,6 +293,8 @@ const db: SheetRow[] = [
     difficulty: "hard",
     marks: "8",
     topics: "Indexing",
+    explanation:
+      "Use a composite index on (customer_id, created_at). The equality column comes first so the index narrows to one customer; the rows are then already sorted by created_at, so no separate sort is needed. The reverse order would scan every customer's dates.",
   },
   // ── ER Modeling ──
   {
@@ -510,6 +512,8 @@ const calculus: SheetRow[] = [
     difficulty: "hard",
     marks: "6",
     topics: "Derivatives",
+    explanation:
+      "Find the critical points where f'(x) = 0 or does not exist, evaluate f there and at both end points, and take the largest value. Example: f(x) = x(4 - x) on [0, 4] has f'(x) = 4 - 2x = 0 at x = 2, so the maximum is f(2) = 4.",
   },
 ];
 

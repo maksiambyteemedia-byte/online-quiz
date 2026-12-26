@@ -107,6 +107,7 @@ export async function listTeacherExams(user: CurrentUser, now: Date) {
 export type TeacherExamListItem = Awaited<ReturnType<typeof listTeacherExams>>[number];
 
 const settingsSelect = {
+  kind: true,
   id: true,
   title: true,
   instructions: true,
@@ -259,6 +260,7 @@ export type ExamBuilderData = NonNullable<Awaited<ReturnType<typeof getExamBuild
 /** The editable settings of an exam, as plain values for the settings form. */
 export function settingsFormValues(exam: ExamBuilderData["exam"]) {
   return {
+    kind: exam.kind ?? ("" as const),
     title: exam.title,
     instructions: exam.instructions ?? "",
     durationMinutes: String(exam.durationMinutes),
@@ -482,6 +484,7 @@ export async function getExamQuestionContext(
     select: {
       id: true,
       title: true,
+      kind: true,
       status: true,
       startsAt: true,
       endsAt: true,

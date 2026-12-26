@@ -19,7 +19,7 @@ export default async function NewExamPage({ searchParams }: PageProps<"/teacher/
     <>
       <PageHeader
         title="New exam"
-        description="Step 1 of 3: batch, course and time. Then write the questions and publish."
+        description="Step 1 of 3: batch, course, type and time. Then write the questions and publish."
       />
       {choices.courses.length === 0 ? (
         <EmptyState

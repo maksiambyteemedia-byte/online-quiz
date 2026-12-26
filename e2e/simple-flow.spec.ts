@@ -55,6 +55,8 @@ test.describe("teacher", () => {
     await page.getByRole("radio", { name: /Written answer/ }).check();
     const stem = `${EXAM_QUESTION_PREFIX} ${Date.now()}: explain normalisation.`;
     await page.getByLabel("Question text").fill(stem);
+    await page.getByLabel("Model answer").fill("Splitting tables to avoid repeated data.");
+    await page.getByRole("textbox", { name: "Marks", exact: true }).fill("5");
     await expectNoSeriousA11yViolations(page, "question inside an exam");
     await page.getByRole("button", { name: "Add to exam" }).click();
 

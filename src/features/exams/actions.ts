@@ -26,7 +26,7 @@ import {
   type ExamSettings,
   type ExamSettingsInput,
 } from "@/lib/validation/exam";
-import { marksSchema } from "@/lib/validation/question";
+import { examQuestionSchema, marksSchema } from "@/lib/validation/question";
 import { notifyExamAssigned } from "@/features/notifications/notification-service";
 import { createQuestionAction, updateQuestionAction } from "@/features/questions/actions";
 import { notifyAfterResponse } from "@/features/notifications/queue";
@@ -83,6 +83,7 @@ function toSettings(
   exam: NonNullable<Awaited<ReturnType<typeof loadOwnedExam>>>["exam"],
 ): ExamSettings {
   return {
+    kind: exam.kind ?? undefined,
     title: exam.title,
     instructions: exam.instructions ?? undefined,
     durationMinutes: exam.durationMinutes,
@@ -101,6 +102,7 @@ function toSettings(
 
 function settingsData(s: ExamSettings) {
   return {
+    kind: s.kind ?? null,
     title: s.title,
     instructions: s.instructions ?? null,
     durationMinutes: s.durationMinutes,
@@ -169,7 +171,9 @@ export async function updateExamSettingsAction(
 
   const parsed = parseInput(examSettingsSchema, input);
   if (!parsed.ok) return parsed.result;
-  const next = parsed.data;
+  // The questions are frozen at publish, so the exam type can only change in a draft.
+  const kind = (exam.status === "DRAFT" ? parsed.data.kind : undefined) ?? exam.kind ?? undefined;
+  const next = { ...parsed.data, kind };
 
   if (permissions.settingsLock === "limited") {
     const problems = limitedLockViolations(toSettings(exam), next);
@@ -308,6 +312,9 @@ export async function saveExamQuestionAction(
   if (!owned) return failure(NOT_FOUND);
   if (!owned.permissions.canEditQuestions) return failure(LOCKED);
   const fields = typeof input === "object" && input !== null ? { ...input } : {};
+  // The real bank is filled in below; an exam also needs a model answer and the right type.
+  const checked = parseInput(examQuestionSchema(owned.exam.kind), { ...fields, bankId: "exam" });
+  if (!checked.ok) return checked.result;
 
   if (questionId === null) {
     const bankId = await examQuestionBank(auth.user.id, owned.exam.subjectId);

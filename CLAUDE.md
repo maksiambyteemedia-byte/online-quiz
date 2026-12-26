@@ -115,6 +115,11 @@ the ERD source is `docs/erd.mmd`.
   memberships (`src/lib/auth/login-batch.ts`, checked in `authorizeCredentials`); a student in no
   batch chooses "I am not in a batch yet". `/student` lists the courses of approved batches. Exam questions are written inside the exam (`saveExamQuestionAction`, private
   "Exam questions" bank).
+- Exam types: `Exam.kind` is MCQ or WRITTEN_MCQ (`src/lib/exams/exam-kind.ts`); null = made before
+  kinds existed, any type. It is fixed at publish. A written question's model answer is
+  `Question.explanation`. `examQuestionSchema` requires it when writing inside an exam; the bank and
+  the importer do not, so `planExam` blocks publishing without key, model answer or marks and
+  leaves such questions out of random pools.
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after

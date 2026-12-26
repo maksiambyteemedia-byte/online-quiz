@@ -215,6 +215,7 @@ async function prepare() {
         subjectId: subject.id,
         createdById: teacher.id,
         title: `E2E draft ${now.toISOString().slice(0, 16)}`,
+        kind: "WRITTEN_MCQ",
         durationMinutes: 20,
         startsAt: new Date(now.getTime() + 24 * 60 * 60_000),
         endsAt: new Date(now.getTime() + 48 * 60 * 60_000),

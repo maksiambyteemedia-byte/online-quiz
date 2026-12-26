@@ -138,6 +138,7 @@ erDiagram
         string createdById FK
         string title
         string instructions
+        ExamKind kind "MCQ | WRITTEN_MCQ, null = older exam"
         ExamStatus status "DRAFT | PUBLISHED | ARCHIVED"
         int durationMinutes
         datetime startsAt

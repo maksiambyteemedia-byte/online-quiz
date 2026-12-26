@@ -17,6 +17,8 @@ test("a teacher opens a batch, creates an exam there, and publishing invites the
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Batches" })
     .click();
+  // The overview shows the same link: wait until its page is gone.
+  await expect(page).toHaveURL(/\/teacher\/groups$/);
   await page.getByRole("link", { name: "Open batch : E2E flow batch" }).click();
   await expect(page).toHaveURL(new RegExp(`/teacher/groups/${flow.groupId}$`));
   await expect(page.getByText("E2E Batch Student")).toBeVisible();
@@ -41,12 +43,15 @@ test("a teacher opens a batch, creates an exam there, and publishing invites the
   await expect(course.locator("option:checked")).toContainText(E2E.subjectCode);
 
   await page.getByLabel("Title").fill(title);
+  await page.getByRole("radio", { name: /Written \+ MCQ/ }).check();
   await page.getByRole("button", { name: "Next: write questions" }).click();
   await expect(page).toHaveURL(/\/teacher\/exams\/[^/]+\/edit$/);
 
   await page.getByRole("link", { name: "Add question" }).click();
   await page.getByRole("radio", { name: /Written answer/ }).check();
   await page.getByLabel("Question text").fill("Explain normalisation.");
+  await page.getByLabel("Model answer").fill("Splitting tables to avoid repeated data.");
+  await page.getByRole("textbox", { name: "Marks", exact: true }).fill("5");
   await page.getByRole("button", { name: "Add to exam" }).click();
   await expect(page).toHaveURL(/\/edit$/, { timeout: 15_000 });
 
