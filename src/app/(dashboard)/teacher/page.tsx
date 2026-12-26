@@ -1,9 +1,9 @@
 import {
-  BookOpenIcon,
   CalendarClockIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
   PlusIcon,
+  UsersRoundIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -11,9 +11,9 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/stat-card";
 import { Button } from "@/components/ui/button";
-import { ClassCards } from "@/features/classes/components/class-cards";
-import { listTeacherClasses } from "@/features/classes/queries";
 import { listTeacherExams } from "@/features/exams/queries";
+import { BatchCards } from "@/features/groups/components/batch-cards";
+import { listTeacherGroups } from "@/features/groups/queries";
 import { countPendingGrading } from "@/features/results/queries";
 import { requireRole } from "@/lib/rbac/guards";
 
@@ -21,25 +21,12 @@ export const metadata: Metadata = { title: "Teacher overview" };
 
 export default async function TeacherOverviewPage() {
   const user = await requireRole("TEACHER");
-  const [classes, exams, toGrade] = await Promise.all([
-    listTeacherClasses(user.id),
+  const [batches, exams, toGrade] = await Promise.all([
+    listTeacherGroups(user),
     listTeacherExams(user, new Date()),
     countPendingGrading(user),
   ]);
   const firstName = user.name.split(" ")[0];
-
-  if (classes.length === 0) {
-    return (
-      <>
-        <PageHeader title={`Welcome, ${firstName}`} />
-        <EmptyState
-          icon={BookOpenIcon}
-          title="Waiting for your classes"
-          description="An administrator assigns the classes you teach. As soon as they do, you can create exams and invite students. You will see them here."
-        />
-      </>
-    );
-  }
 
   const upcoming = exams.filter((e) => e.phase === "SCHEDULED" || e.phase === "OPEN").length;
   const drafts = exams.filter((e) => e.phase === "DRAFT").length;
@@ -48,7 +35,7 @@ export default async function TeacherOverviewPage() {
     <>
       <PageHeader
         title={`Welcome, ${firstName}`}
-        description="Pick a class, create an exam, invite a batch. Grading is automatic."
+        description="Open a batch, choose a course and create an exam. All its students are invited."
         actions={
           <Button asChild>
             <Link href="/teacher/exams/new">
@@ -58,8 +45,11 @@ export default async function TeacherOverviewPage() {
         }
       />
 
-      <section aria-label="At a glance" className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="My classes" value={classes.length} icon={BookOpenIcon} />
+      <section
+        aria-label="At a glance"
+        className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+      >
+        <StatCard label="Batches" value={batches.length} icon={UsersRoundIcon} />
         <Link
           href="/teacher/exams"
           className="rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
@@ -97,11 +87,19 @@ export default async function TeacherOverviewPage() {
         </Link>
       </section>
 
-      <section aria-labelledby="classes-heading">
-        <h2 id="classes-heading" className="mb-3 text-lg font-medium">
-          My classes
+      <section aria-labelledby="batches-heading">
+        <h2 id="batches-heading" className="mb-3 text-lg font-medium">
+          Batches
         </h2>
-        <ClassCards classes={classes} />
+        {batches.length === 0 ? (
+          <EmptyState
+            icon={UsersRoundIcon}
+            title="No batches yet"
+            description="An administrator creates the batches and their courses. They appear here."
+          />
+        ) : (
+          <BatchCards groups={batches} />
+        )}
       </section>
     </>
   );

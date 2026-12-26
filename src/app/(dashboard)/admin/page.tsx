@@ -40,10 +40,10 @@ export default async function AdminOverviewPage() {
         description="Platform-wide overview."
       />
 
-      <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         <StatCard label="Students" value={overview.students} icon={GraduationCapIcon} />
         <StatCard label="Teachers" value={overview.teachers} icon={PresentationIcon} />
-        <StatCard label="Classes" value={overview.subjects} icon={BookOpenIcon} />
+        <StatCard label="Courses" value={overview.subjects} icon={BookOpenIcon} />
         <StatCard label="Batches" value={overview.groups} icon={UsersRoundIcon} />
         <StatCard
           label="Unverified accounts"
@@ -53,7 +53,10 @@ export default async function AdminOverviewPage() {
         />
       </section>
 
-      <section aria-label="Activity" className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <section
+        aria-label="Activity"
+        className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3"
+      >
         <StatCard label="Exams open now" value={overview.openExams} icon={ClipboardListIcon} />
         <StatCard
           label="Attempts this week"
@@ -82,7 +85,7 @@ export default async function AdminOverviewPage() {
                 <TableHead>Name</TableHead>
                 <TableHead className="hidden sm:table-cell">Email</TableHead>
                 <TableHead>Role</TableHead>
-                <TableHead className="text-right">Joined</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">Joined</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -102,7 +105,7 @@ export default async function AdminOverviewPage() {
                   <TableCell>
                     <Badge variant="secondary">{ROLE_LABEL[u.role.name]}</Badge>
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground">
+                  <TableCell className="hidden text-right text-muted-foreground sm:table-cell">
                     <LocalTime iso={u.createdAt.toISOString()} />
                   </TableCell>
                 </TableRow>

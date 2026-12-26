@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeAnswerText } from "@/lib/domain/text";
+import { kindAllows, type ExamKind } from "@/lib/exams/exam-kind";
 import { DIFFICULTIES, QUESTION_LIMITS as L, SCORING_MODES } from "@/lib/questions/constants";
 
 /**
@@ -183,6 +184,21 @@ export const questionInputSchema = z
       });
     }
   });
+/** A question written inside an exam: its type must fit, and written ones need a model answer. */
+export const examQuestionSchema = (kind: ExamKind | null) =>
+  questionInputSchema.superRefine((q, ctx) => {
+    if (!kindAllows(kind, q.type)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["type"],
+        message: "This exam is MCQ only. Change the exam type to add written questions",
+      });
+    }
+    if (q.type === "ESSAY" && !q.explanation) {
+      ctx.addIssue({ code: "custom", path: ["explanation"], message: "Write the model answer" });
+    }
+  });
+
 export type QuestionInput = z.output<typeof questionInputSchema>;
 export type QuestionInputRaw = z.input<typeof questionInputSchema>;
 

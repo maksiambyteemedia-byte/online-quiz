@@ -44,6 +44,7 @@ export default async function EditExamQuestionPage({
         banks={[]}
         subjects={[]}
         examId={examId}
+        examKind={context.exam.kind}
       />
     </>
   );

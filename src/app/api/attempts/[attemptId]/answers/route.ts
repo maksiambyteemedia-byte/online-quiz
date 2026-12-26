@@ -1,4 +1,5 @@
 import { saveAnswers } from "@/features/attempts/attempt-service";
+import { finishResultsAfterResponse } from "@/features/grading/ai-queue";
 import { NO_STORE, authorizeStudentRequest, readJson } from "@/features/attempts/route-helpers";
 import { saveBatchSchema } from "@/lib/exams/attempt-rules";
 import { db } from "@/lib/server/db";
@@ -42,6 +43,8 @@ export async function POST(
   });
   if (outcome.status !== "OK") {
     if (outcome.status === "NOT_FOUND") return jsonError(404, "Attempt not found.");
+    // A save after the deadline closes the attempt.
+    finishResultsAfterResponse({ attemptId }, { submitted: attemptId });
     return Response.json(
       { status: "CLOSED", serverNow: now.toISOString() },
       { status: 409, headers: NO_STORE },

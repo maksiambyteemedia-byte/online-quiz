@@ -85,22 +85,30 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
     return failure("Self-registration is turned off. Ask your administrator for an account.");
   }
 
-  const limit = await rateLimit(rateLimitKey("register:ip", ip), RATE_LIMITS.registerPerIp);
-  if (!limit.ok) return failure(rateLimitedMessage(limit.retryAfterSeconds));
-
+  // Validated first, so mistakes in the form do not use up the limit.
   const parsed = parseInput(registerSchema, input);
   if (!parsed.ok) return parsed.result;
-  const { name, email, password, role, batchCode } = parsed.data;
+  const { name, email, password, role, batchId } = parsed.data;
 
-  // Students type their batch number (when there are batches).
+  const limit = await rateLimitAll([
+    { key: rateLimitKey("register:ip", ip), rule: RATE_LIMITS.registerPerIp },
+    { key: rateLimitKey("register:email", email), rule: RATE_LIMITS.registerPerEmail },
+  ]);
+  if (!limit.ok) return failure(rateLimitedMessage(limit.retryAfterSeconds));
+
+  // Students choose their batch (when there are batches).
   let groupId: string | undefined;
   if (role === "STUDENT") {
-    const batch = batchCode
-      ? await db.group.findUnique({ where: { code: batchCode }, select: { id: true } })
+    const batch = batchId
+      ? await db.group.findUnique({ where: { id: batchId }, select: { id: true } })
       : null;
-    if (!batch && (batchCode || (await db.group.count()) > 0)) {
+    if (!batch && (batchId || (await db.group.count()) > 0)) {
       return failure("Please correct the highlighted fields.", {
-        batchCode: [batchCode ? "No batch has this number" : "Enter your batch number"],
+        batchId: [
+          batchId
+            ? "This batch no longer exists. Reload the page and choose again."
+            : "Choose your batch",
+        ],
       });
     }
     groupId = batch?.id;
@@ -177,11 +185,17 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
 export async function loginAction(input: LoginInput): Promise<ActionResult> {
   const parsed = parseInput(loginSchema, input);
   if (!parsed.ok) return parsed.result;
-  const { email, password, callbackUrl } = parsed.data;
+  const { email, password, batchId, callbackUrl } = parsed.data;
 
   try {
-    // Rate limiting, password check and auditing happen inside authorizeCredentials.
-    await signIn("credentials", { email, password, redirect: false });
+    // Rate limiting, password and batch checks and auditing happen inside authorizeCredentials.
+    // Auth.js form-encodes this object, so an absent batch must not be sent as "undefined".
+    await signIn("credentials", {
+      email,
+      password,
+      ...(batchId ? { batchId } : {}),
+      redirect: false,
+    });
   } catch (error) {
     if (error instanceof CredentialsSignin) {
       return { ok: false, error: loginErrorMessage(error.code), code: error.code };
@@ -225,6 +239,11 @@ export async function verifyEmailAction(rawToken: string, password: string): Pro
 
   const token = tokenSchema.safeParse(rawToken);
   if (!token.success) return failure(TOKEN_ERRORS.invalid);
+  const perToken = await rateLimit(
+    rateLimitKey("verify:token", hashToken(token.data)),
+    RATE_LIMITS.verifyPerToken,
+  );
+  if (!perToken.ok) return failure(rateLimitedMessage(perToken.retryAfterSeconds));
 
   // The link proves ownership of the inbox; the password proves that the person confirming is
   // the one who created the account. Checked before the token is used up.

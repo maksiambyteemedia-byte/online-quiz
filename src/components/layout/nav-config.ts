@@ -21,21 +21,21 @@ export type NavItem = { href: string; label: string; icon: NavIcon };
 
 /**
  * Sidebar entries per role, kept short on purpose (phase 11, "simple flow"). Question banks,
- * reports and the audit log still exist and open by URL, but are not in the menu. Admins keep
+ * a teacher's assigned courses, reports and the audit log still exist and open by URL, but are not in the menu. Admins keep
  * Settings (time zone, sign-up, emails).
- * Words: a "class" is a subject (e.g. CSE-301) taught by teachers; a "batch" is a group of students.
+ * Words: a "course" is a subject (e.g. CSE-301); a "batch" is a group of students.
  */
 export const NAV_ITEMS: Record<RoleName, NavItem[]> = {
   ADMIN: [
     { href: "/admin", label: "Overview", icon: "dashboard" },
     { href: "/admin/users", label: "Users", icon: "users" },
-    { href: "/admin/subjects", label: "Classes", icon: "subjects" },
+    { href: "/admin/subjects", label: "Courses", icon: "subjects" },
     { href: "/admin/groups", label: "Batches", icon: "groups" },
     { href: "/admin/settings", label: "Settings", icon: "settings" },
   ],
   TEACHER: [
     { href: "/teacher", label: "Overview", icon: "dashboard" },
-    { href: "/teacher/classes", label: "My classes", icon: "subjects" },
+    { href: "/teacher/groups", label: "Batches", icon: "groups" },
     { href: "/teacher/exams", label: "Exams", icon: "exams" },
     { href: "/teacher/grading", label: "Grading", icon: "grading" },
   ],

@@ -38,10 +38,12 @@ export default async function NewExamQuestionPage({
       />
       <QuestionForm
         mode="create"
-        initial={emptyDraft(AUTO_BANK)}
+        // Marks start empty: the teacher decides them for every question.
+        initial={{ ...emptyDraft(AUTO_BANK), marks: "" }}
         banks={[]}
         subjects={[]}
         examId={examId}
+        examKind={context.exam.kind}
       />
     </>
   );

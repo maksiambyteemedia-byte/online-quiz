@@ -7,8 +7,19 @@ export const E2E = {
   teacherEmail: "teacher@examflow.test",
   adminEmail: "admin@examflow.test",
   pendingTeacherEmail: "e2e-pending-teacher@examflow.test",
+  /** Approved, but no administrator gave them a course; and a student of their test batch. */
+  newTeacherEmail: "e2e-new-teacher@examflow.test",
+  batchStudentEmail: "e2e-batch-student@examflow.test",
+  /** Created by the sign-up test, removed again by prepare-db. */
+  signupStudentEmail: "e2e-signup-student@examflow.test",
   subjectCode: "CSE-201",
 } as const;
+
+/**
+ * Port of the stand-in for the Claude API (e2e/ai-marking.spec.ts starts it). The app under test
+ * must run with ANTHROPIC_BASE_URL pointing at it, so tests never send anything to the real API.
+ */
+export const AI_STUB_PORT = Number(process.env.E2E_AI_STUB_PORT ?? 3190);
 
 export const FIXTURE_PATH = path.join(__dirname, ".fixture.json");
 
@@ -37,6 +48,8 @@ export type E2EFixture = {
   questions: FixtureQuestion[];
   image: FixtureImage;
   written: FixtureWrittenExam;
+  /** The same, in an exam whose written answers are marked by the AI. */
+  ai: FixtureWrittenExam;
   /** A draft exam without questions, where the teacher writes one. */
   draftExamId: string;
   /** A one-minute exam used to lose the connection while saving. */
@@ -49,6 +62,8 @@ export type E2EFixture = {
   closedExamId: string;
   /** A batch the student is waiting to join, and an exam that batch is invited to. */
   join: { groupId: string; examId: string };
+  /** A batch with one course and one student, created by someone else than the new teacher. */
+  flow: { groupId: string; otherSubjectId: string };
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */
   invite: { examId: string; examTitle: string };
 };

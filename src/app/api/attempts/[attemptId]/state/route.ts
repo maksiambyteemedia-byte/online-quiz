@@ -1,4 +1,5 @@
 import { finalizeAttempt } from "@/features/attempts/attempt-service";
+import { finishResultsAfterResponse } from "@/features/grading/ai-queue";
 import { NO_STORE, authorizeStudentRequest } from "@/features/attempts/route-helpers";
 import { isPastGrace } from "@/lib/domain/timing";
 import { db } from "@/lib/server/db";
@@ -23,6 +24,7 @@ export async function GET(
   let status: string = attempt.status;
   if (status === "IN_PROGRESS" && isPastGrace(attempt.deadlineAt, now)) {
     status = (await finalizeAttempt(db, attemptId, "TIMEOUT", now))?.status ?? status;
+    finishResultsAfterResponse({ attemptId }, { submitted: attemptId });
   }
   return Response.json(
     {

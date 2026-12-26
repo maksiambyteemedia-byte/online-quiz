@@ -12,8 +12,8 @@ import { normalizeAnswerText } from "./text";
  *  - a wrong, non-blank answer costs `negativeMarkPercent` of the question's marks;
  *  - multiple choice in PARTIAL mode scores max(0, c/C − w/W) × marks, and a result of 0
  *    counts as wrong (so the penalty applies);
- *  - essays (written answers) wait for a teacher; the result stays provisional until they are
- *    graded. Photos of handwritten pages count as an answer even when nothing was typed;
+ *  - essays (written answers) are not decided here: the AI model or a teacher marks them, and
+ *    the result stays provisional until then. Photos of handwritten pages count as an answer even when nothing was typed;
  *  - the attempt total is floored at 0.
  */
 
@@ -148,7 +148,7 @@ export function gradeResponse(
  */
 export function outcomeFor(input: {
   answered: boolean;
-  gradingStatus: "UNGRADED" | "AUTO" | "PENDING_MANUAL" | "MANUAL";
+  gradingStatus: "UNGRADED" | "AUTO" | "PENDING_MANUAL" | "MANUAL" | "AI";
   awardedCents: number | null;
   marksCents: number;
 }): GradeOutcome {

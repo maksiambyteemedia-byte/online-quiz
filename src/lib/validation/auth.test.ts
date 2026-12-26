@@ -50,17 +50,17 @@ describe("registerSchema", () => {
   it("rejects a one-letter name", () => {
     expect(registerSchema.safeParse({ ...base, name: "A" }).success).toBe(false);
   });
-  it("signs up a student by default, with an optional batch number", () => {
+  it("signs up a student by default, with an optional batch", () => {
     const student = registerSchema.parse(base);
     expect(student.role).toBe("STUDENT");
-    expect(student.batchCode).toBeUndefined();
-    expect(registerSchema.parse({ ...base, batchCode: " cse-3a " }).batchCode).toBe("CSE-3A");
-    expect(registerSchema.parse({ ...base, batchCode: "" }).batchCode).toBeUndefined();
+    expect(student.batchId).toBeUndefined();
+    expect(registerSchema.parse({ ...base, batchId: "g1" }).batchId).toBe("g1");
+    expect(registerSchema.parse({ ...base, batchId: "" }).batchId).toBeUndefined();
   });
   it("lets teachers sign up, never with a batch", () => {
-    const teacher = registerSchema.parse({ ...base, role: "TEACHER", batchCode: "52" });
+    const teacher = registerSchema.parse({ ...base, role: "TEACHER", batchId: "g1" });
     expect(teacher.role).toBe("TEACHER");
-    expect(teacher.batchCode).toBeUndefined();
+    expect(teacher.batchId).toBeUndefined();
   });
   it("never lets anyone sign up as an admin", () => {
     const result = registerSchema.safeParse({ ...base, role: "ADMIN" });
@@ -70,6 +70,11 @@ describe("registerSchema", () => {
 });
 
 describe("loginSchema", () => {
+  it("treats an unchosen batch as none", () => {
+    const login = { email: "a@b.co", password: "x" };
+    expect(loginSchema.parse({ ...login, batchId: "" }).batchId).toBeUndefined();
+    expect(loginSchema.parse({ ...login, batchId: "g1" }).batchId).toBe("g1");
+  });
   it("does not apply the new-password policy to existing passwords", () => {
     expect(loginSchema.safeParse({ email: "a@b.co", password: "short" }).success).toBe(true);
   });

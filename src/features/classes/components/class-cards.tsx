@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/card";
 import type { TeacherClass } from "../queries";
 
-/** One card per class the teacher teaches, with "details" and "new exam" shortcuts. */
+/** One card per course assigned to the teacher, with "details" and "new exam" shortcuts. */
 export function ClassCards({ classes }: { classes: TeacherClass[] }) {
   return (
     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -37,12 +37,12 @@ export function ClassCards({ classes }: { classes: TeacherClass[] }) {
             <CardFooter className="mt-auto flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm">
                 <Link href={`/teacher/classes/${c.id}`}>
-                  Class details <ArrowRightIcon aria-hidden />
+                  Course details <ArrowRightIcon aria-hidden />
                   <span className="sr-only">: {c.name}</span>
                 </Link>
               </Button>
               <Button asChild size="sm">
-                <Link href={`/teacher/exams/new?class=${c.id}`}>
+                <Link href={`/teacher/exams/new?course=${c.id}`}>
                   <PlusIcon aria-hidden /> New exam
                   <span className="sr-only"> for {c.name}</span>
                 </Link>

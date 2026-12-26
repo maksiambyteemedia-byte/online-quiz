@@ -13,7 +13,7 @@ import {
 import { getSubjectDetail } from "@/features/admin/queries";
 import { requireRole } from "@/lib/rbac/guards";
 
-export const metadata: Metadata = { title: "Class" };
+export const metadata: Metadata = { title: "Course" };
 
 function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -38,7 +38,7 @@ export default async function AdminSubjectPage({
               href="/admin/subjects"
               className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
             >
-              <ArrowLeftIcon className="size-3.5" aria-hidden /> Classes
+              <ArrowLeftIcon className="size-3.5" aria-hidden /> Courses
             </Link>
             {subject.archived ? <Badge variant="outline">Archived</Badge> : null}
             <span>
@@ -57,7 +57,7 @@ export default async function AdminSubjectPage({
               <h2>Teachers</h2>
             </CardTitle>
             <CardDescription>
-              Assigned teachers can create exams for this class and reuse its shared banks.
+              Assigned teachers can create exams for this course and reuse its shared banks.
             </CardDescription>
           </CardHeader>
           <CardContent>

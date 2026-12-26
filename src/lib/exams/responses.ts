@@ -33,6 +33,11 @@ export function isAnswered(response: StoredResponse | null): boolean {
   }
 }
 
+/** Bangla digits (০-৯) typed in a numeric answer become 0-9; everything else is kept. */
+export function toAsciiDigits(text: string): string {
+  return text.replace(/[\u09E6-\u09EF]/g, (ch) => String(ch.charCodeAt(0) - 0x09e6));
+}
+
 type QuestionShape = { type: QuestionType; optionIds: readonly string[] };
 export type ResponseCheck =
   { ok: true; value: StoredResponse | null } | { ok: false; error: string };
@@ -77,13 +82,13 @@ export function validateResponse(question: QuestionShape, raw: unknown): Respons
     }
     case "NUMERIC": {
       if (response.kind !== "number") return { ok: false, error: "Expected a number." };
-      if (!/^[\d\s.,eE+\-]*$/.test(response.value))
-        return { ok: false, error: "Only digits, sign and decimal point are allowed." };
-      return {
-        ok: true,
-        value:
-          response.value.trim() === "" ? null : { kind: "number", value: response.value.trim() },
-      };
+      const value = toAsciiDigits(response.value).trim();
+      if (!/^[\d\s.,eE+\-]*$/.test(value))
+        return {
+          ok: false,
+          error: "Write only a number, such as 3.14, without letters, units or fractions.",
+        };
+      return { ok: true, value: value === "" ? null : { kind: "number", value } };
     }
   }
 }

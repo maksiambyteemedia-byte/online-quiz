@@ -70,7 +70,8 @@ the ERD source is `docs/erd.mmd`.
   delivery in `src/features/notifications/notification-service.ts`. Actions call
   `notifyAfterResponse` (Next `after()`) and never send inline. `/api/cron/daily` (Bearer
   `CRON_SECRET`) closes expired attempts, grades, sends reminders and retries emails.
-  Marking an attempt's last answer sends "Marked"; the teacher results page sends
+  When an attempt's last answer is marked (on submit, by the AI or a teacher) `notifyResultMarked`
+  sends "Result ready", and "Result updated" when a mark changes later; the teacher results page sends
   "Results available" for AFTER_CLOSE exams that have closed (dedupe keys make repeats silent).
 - Admin: account rules in `src/lib/admin/user-policy.ts`; invitations use a 7-day password-reset
   token. Shared views (`exam-results-view.tsx`, `attempt-review-view.tsx`) take `canManage` /
@@ -102,11 +103,38 @@ the ERD source is `docs/erd.mmd`.
   (`src/lib/questions/image-access.ts`): students only for questions in their own attempts.
   Publishing freezes the picture into the snapshot and `ExamQuestion.imageId`; the daily job
   deletes unused pictures after a day. A picture always needs `imageAlt` (CHECK + Zod).
-- Simple flow (Phase 11): menus (`nav-config.ts`) show only classes, exams, grading, results and
-  admin Settings; hidden pages still exist by URL. UI words: "class" = `Subject`, "batch" = `Group`. Teachers sign
-  up themselves but see no batch or student until an admin gives them a class
-  (`src/features/classes/queries.ts`); students pick a batch at sign-up. Exam questions are
-  written inside the exam (`saveExamQuestionAction`, private "Exam questions" bank).
+- Simple flow (Phases 11-15): menus (`nav-config.ts`) show only batches, exams, grading, results and
+  admin Settings; hidden pages still exist by URL. UI words: "course" = `Subject`, "batch" =
+  `Group`. A batch's courses are `GroupSubject` rows (`Group.subjectId` is unused); admins move
+  students with `src/features/groups/move-student.ts`. Teachers sign up themselves and can do
+  nothing until an admin approves them (`User.approvedAt`). An approved teacher opens every batch
+  and creates exams in any of its courses (`src/lib/exams/course-access.ts`), but changes only
+  batches they created (`/teacher/groups/[groupId]/manage`). `SubjectTeacher` only matters for
+  shared question banks and the courses a teacher may add to their own batch. An exam created for a
+  batch gets its `ExamAssignment` at once, so publishing notifies the batch. Students choose
+  their batch from a list at sign-up and again at sign-in, where it must match one of their
+  memberships (`src/lib/auth/login-batch.ts`, checked in `authorizeCredentials`); a student in no
+  batch chooses "I am not in a batch yet". `/student` lists the courses of approved batches. Exam questions are written inside the exam (`saveExamQuestionAction`, private
+  "Exam questions" bank).
+- Exam types: `Exam.kind` is MCQ or WRITTEN_MCQ (`src/lib/exams/exam-kind.ts`); null = made before
+  kinds existed, any type. It is fixed at publish. A written question's model answer is
+  `Question.explanation`. `examQuestionSchema` requires it when writing inside an exam; the bank and
+  the importer do not, so `planExam` blocks publishing without key, model answer or marks and
+  leaves such questions out of random pools.
+- AI marking: written answers of WRITTEN_MCQ exams are marked by Claude after submitting. Pure rules
+  and prompt: `src/lib/domain/ai-marking.ts`; storing: `src/features/grading/ai-grading-service.ts`
+  (marker passed in; claims each answer, calls the API outside transactions, never overwrites a
+  teacher); API call: `ai-client.ts` (shared client: `src/lib/server/anthropic.ts`, the only file that uses
+  `ANTHROPIC_API_KEY`); trigger:
+  `finishResultsAfterResponse` (`ai-queue.ts`). Unreadable, unsure or failed = `Answer.aiFlag`,
+  status stays PENDING_MANUAL, never 0. Never send the student's name or email. Students see
+  `aiReason` only with the answer key. Tests use a local stand-in (`e2e/ai-marking.spec.ts`;
+  `ANTHROPIC_BASE_URL`), never the real API.
+- Question paper photos: `/teacher/exams/[examId]/questions/paper` uploads pages through
+  `/api/question-images`, `POST /api/exams/[examId]/paper-draft` lets Claude copy the questions
+  (rules and prompt: `src/lib/domain/question-paper.ts`), and the teacher checks each draft in
+  `QuestionForm` (`review`). Drafts are never stored or saved unchecked. Key, model answer and marks
+  are filled only when the paper shows them. Test: `e2e/question-paper.spec.ts` (stand-in).
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after
@@ -114,6 +142,9 @@ the ERD source is `docs/erd.mmd`.
 - Exam runner hooks (`src/features/attempts/client/`) must return stable identities
   (`useMemo`/`useCallback`): effects depend on them, and an unstable object re-runs effects on
   every timer tick.
+- Exam runner state: refused answers are in `useAutosave().invalid` (`src/lib/exams/autosave-ack.ts`);
+  photo uploads live in `use-answer-photos.ts` so they survive moving between questions, and
+  submitting checks `pending`. Camera use is excused by `src/lib/domain/photo-break.ts`.
 - Form field ids come from `useFieldId` (`src/hooks/use-field-id.ts`; `TextField` does it itself):
   after a client navigation Next keeps the previous page hidden in the DOM, so fixed ids clash.
 

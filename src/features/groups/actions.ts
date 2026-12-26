@@ -1,12 +1,12 @@
 "use server";
 
 import { Prisma } from "@/generated/prisma/client";
-import { teachesAnyClass } from "@/features/classes/queries";
 import {
   notifyExamAssigned,
   notifyStudentOfOpenExams,
 } from "@/features/notifications/notification-service";
 import { notifyAfterResponse } from "@/features/notifications/queue";
+import { planCourseChange } from "@/lib/groups/courses";
 import { parseEmailList } from "@/lib/groups/emails";
 import type { CurrentUser } from "@/lib/rbac/access";
 import { authorizeRequest } from "@/lib/rbac/guards";
@@ -14,23 +14,17 @@ import { failure, parseInput, success, type ActionResult } from "@/lib/server/ac
 import { audit, type AuditAction } from "@/lib/server/audit";
 import { db } from "@/lib/server/db";
 import { getRequestContext } from "@/lib/server/request-context";
-import { groupInputSchema, type GroupInput } from "@/lib/validation/group";
+import { groupInputSchema, moveStudentSchema, type GroupInput } from "@/lib/validation/group";
+import { moveStudent } from "./move-student";
 
 const NOT_FOUND = "This batch no longer exists or you do not manage it.";
-const NO_CLASS_YET = "An administrator has not given you a class yet.";
 
-/**
- * Teachers manage the batches they created; admins manage every batch. A teacher with no class
- * yet (self-registered, waiting for an admin) cannot manage batches or look up students.
- */
+/** Teachers change the batches they created (they can open every batch); admins change them all. */
 async function authorizeTeacher(): Promise<
   { ok: true; user: CurrentUser } | { ok: false; result: ActionResult<never> }
 > {
   const authz = await authorizeRequest({ permission: "group:manage" });
   if (!authz.ok) return { ok: false, result: failure(authz.error) };
-  if (authz.user.role === "TEACHER" && !(await teachesAnyClass(authz.user.id))) {
-    return { ok: false, result: failure(NO_CLASS_YET) };
-  }
   return { ok: true, user: authz.user };
 }
 
@@ -56,22 +50,32 @@ async function log(
   });
 }
 
-async function checkSubject(user: CurrentUser, subjectId: string | undefined) {
-  if (!subjectId) return null;
-  if (user.role === "ADMIN") {
-    const exists = await db.subject.findUnique({ where: { id: subjectId }, select: { id: true } });
-    return exists
-      ? null
-      : failure("Please correct the highlighted fields.", { subjectId: ["Unknown subject"] });
-  }
-  const teaches = await db.subjectTeacher.findUnique({
-    where: { subjectId_teacherId: { subjectId, teacherId: user.id } },
+/** Checks the chosen courses against what this user may choose, and says what to change. */
+async function planCourses(user: CurrentUser, selected: string[], groupId?: string) {
+  const [editable, current] = await Promise.all([
+    db.subject.findMany({
+      where: {
+        archived: false,
+        ...(user.role === "ADMIN" ? {} : { teachers: { some: { teacherId: user.id } } }),
+      },
+      select: { id: true },
+    }),
+    groupId
+      ? db.groupSubject.findMany({ where: { groupId }, select: { subjectId: true } })
+      : Promise.resolve([]),
+  ]);
+  const plan = planCourseChange({
+    current: current.map((c) => c.subjectId),
+    editable: editable.map((s) => s.id),
+    selected,
   });
-  return teaches
-    ? null
-    : failure("Please correct the highlighted fields.", {
-        subjectId: ["You do not teach this subject"],
-      });
+  if (plan.unknown.length === 0) return { ok: true as const, plan };
+  return {
+    ok: false as const,
+    result: failure("Please correct the highlighted fields.", {
+      subjectIds: ["A chosen course is no longer available to you. Reload the page and try again."],
+    }),
+  };
 }
 
 function duplicateCode(error: unknown) {
@@ -87,15 +91,15 @@ export async function createGroupAction(input: GroupInput): Promise<ActionResult
   if (!auth.ok) return auth.result;
   const parsed = parseInput(groupInputSchema, input);
   if (!parsed.ok) return parsed.result;
-  const problem = await checkSubject(auth.user, parsed.data.subjectId);
-  if (problem) return problem;
+  const courses = await planCourses(auth.user, parsed.data.subjectIds);
+  if (!courses.ok) return courses.result;
   try {
     const group = await db.group.create({
       data: {
         name: parsed.data.name,
         code: parsed.data.code,
         description: parsed.data.description ?? null,
-        subjectId: parsed.data.subjectId ?? null,
+        subjects: { create: courses.plan.add.map((subjectId) => ({ subjectId })) },
         createdById: auth.user.id,
       },
       select: { id: true },
@@ -119,8 +123,9 @@ export async function updateGroupAction(groupId: string, input: GroupInput): Pro
     select: { id: true },
   });
   if (!group) return failure(NOT_FOUND);
-  const problem = await checkSubject(auth.user, parsed.data.subjectId);
-  if (problem) return problem;
+  const courses = await planCourses(auth.user, parsed.data.subjectIds, groupId);
+  if (!courses.ok) return courses.result;
+  const { add, remove } = courses.plan;
   try {
     await db.group.update({
       where: { id: groupId },
@@ -128,7 +133,10 @@ export async function updateGroupAction(groupId: string, input: GroupInput): Pro
         name: parsed.data.name,
         code: parsed.data.code,
         description: parsed.data.description ?? null,
-        subjectId: parsed.data.subjectId ?? null,
+        subjects: {
+          deleteMany: { subjectId: { in: remove } },
+          createMany: { data: add.map((subjectId) => ({ subjectId })), skipDuplicates: true },
+        },
       },
     });
   } catch (error) {
@@ -136,7 +144,7 @@ export async function updateGroupAction(groupId: string, input: GroupInput): Pro
     if (dup) return dup;
     throw error;
   }
-  await log(auth.user, "group.update", groupId);
+  await log(auth.user, "group.update", groupId, { coursesAdded: add, coursesRemoved: remove });
   return success(null, "Batch saved.");
 }
 
@@ -262,4 +270,35 @@ export async function removeGroupMemberAction(
   await db.groupMember.deleteMany({ where: { groupId, studentId } });
   await log(auth.user, "group.members_remove", groupId, { studentId });
   return success(null, "Student removed from the batch.");
+}
+
+const MOVE_PROBLEMS = {
+  NOT_MEMBER: "This student is no longer in this batch. Reload the page.",
+  NO_TARGET: "The new batch no longer exists. Reload the page.",
+  SAME: "Choose a different batch.",
+  IN_EXAM: "This student is taking an exam of this batch right now. Move them when it is finished.",
+} as const;
+
+/** Admin only: corrects a student's batch. */
+export async function moveStudentAction(
+  fromGroupId: string,
+  studentId: string,
+  toGroupId: string,
+): Promise<ActionResult> {
+  const auth = await authorizeTeacher();
+  if (!auth.ok) return auth.result;
+  if (auth.user.role !== "ADMIN") return failure("Only an administrator can move students.");
+  const ids = moveStudentSchema.safeParse({ fromGroupId, studentId, toGroupId });
+  if (!ids.success) return failure("Choose a batch.");
+  const outcome = await moveStudent(db, { ...ids.data, now: new Date() });
+  if (outcome.status !== "OK") return failure(MOVE_PROBLEMS[outcome.status]);
+  await log(auth.user, "group.member_move", ids.data.fromGroupId, {
+    studentId: ids.data.studentId,
+    toGroupId: ids.data.toGroupId,
+  });
+  // The new batch's open exams, like for anyone else who joins it.
+  notifyAfterResponse("student moved", (now) =>
+    notifyStudentOfOpenExams(db, ids.data.studentId, now),
+  );
+  return success(null, `${outcome.studentName} is now in ${outcome.targetName}.`);
 }

@@ -5,7 +5,8 @@ import {
   notifyResultsPublished,
 } from "@/features/notifications/notification-service";
 import { notifyAfterResponse } from "@/features/notifications/queue";
-import { setManualGrade } from "@/features/grading/grading-service";
+import { finishResultsAfterResponse } from "@/features/grading/ai-queue";
+import { setManualGrade, type ManualGradeOutcome } from "@/features/grading/grading-service";
 import { centsToMarks, marksToCents } from "@/lib/domain/marks";
 import { ownedExamWhere } from "@/lib/exams/access";
 import { authorizeRequest } from "@/lib/rbac/guards";
@@ -40,6 +41,14 @@ async function logGrade(
   });
 }
 
+/** The result is complete with this mark: "Result ready", or "Result updated" if it changed. */
+function tellStudent(outcome: Extract<ManualGradeOutcome, { ok: true }>) {
+  if (outcome.summary.status !== "FINAL") return;
+  notifyAfterResponse("result marked", (at) =>
+    notifyResultMarked(db, outcome.attemptId, at, outcome.change),
+  );
+}
+
 /** A teacher's mark and feedback for one answer of their own exam. */
 export async function gradeAnswerAction(
   answerId: string,
@@ -67,10 +76,7 @@ export async function gradeAnswerAction(
     marks: parsed.data.marks,
     previous: outcome.previous,
   });
-  if (outcome.summary.status === "FINAL") {
-    const attemptId = outcome.attemptId;
-    notifyAfterResponse("result marked", (at) => notifyResultMarked(db, attemptId, at));
-  }
+  tellStudent(outcome);
   return success(
     {
       score: centsToMarks(outcome.summary.scoreCents),
@@ -105,6 +111,8 @@ export async function revertAnswerGradeAction(answerId: string): Promise<ActionR
     marks: null,
     previous: outcome.previous,
   });
+  tellStudent(outcome);
+  finishResultsAfterResponse({ answerId: id.data });
   return success(
     {
       score: centsToMarks(outcome.summary.scoreCents),

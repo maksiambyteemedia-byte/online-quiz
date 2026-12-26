@@ -23,6 +23,7 @@
     "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@hookform/resolvers": "7.0.8",
     "@neondatabase/serverless": "1.2.1",
     "@node-rs/argon2": "2.2.2",

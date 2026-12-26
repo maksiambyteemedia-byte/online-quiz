@@ -22,17 +22,22 @@ import {
   removeGroupMemberAction,
 } from "../actions";
 import type { ManagedGroup } from "../queries";
+import { MoveStudentDialog, type BatchOption } from "./move-student-dialog";
 
 export function MembersPanel({
   group,
   canApprove = false,
+  moveTargets = [],
 }: {
   group: ManagedGroup;
   canApprove?: boolean;
+  /** Admins only: the other batches a student can be moved to. */
+  moveTargets?: BatchOption[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [emails, setEmails] = useState("");
+  const [moving, setMoving] = useState<{ id: string; name: string } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const waiting = group.members.filter((m) => !m.approvedAt).length;
@@ -112,7 +117,7 @@ export function MembersPanel({
                 <TableHead>Name</TableHead>
                 <TableHead className="hidden sm:table-cell">Email</TableHead>
                 <TableHead className="w-12">
-                  <span className="sr-only">Remove</span>
+                  <span className="sr-only">Actions</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -151,7 +156,18 @@ export function MembersPanel({
                   <TableCell className="hidden text-muted-foreground sm:table-cell">
                     {student.email}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    {moveTargets.length > 0 ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={pending}
+                        aria-label={`Move ${student.name} to another batch`}
+                        onClick={() => setMoving({ id: student.id, name: student.name })}
+                      >
+                        Move
+                      </Button>
+                    ) : null}
                     <Button
                       variant="ghost"
                       size="icon"
@@ -175,6 +191,15 @@ export function MembersPanel({
           </Table>
         </div>
       )}
+      {moving ? (
+        <MoveStudentDialog
+          key={moving.id}
+          groupId={group.id}
+          student={moving}
+          batches={moveTargets}
+          onClose={() => setMoving(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, LockIcon, PlusIcon, UsersRoundIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, LockIcon, PlusIcon, UsersRoundIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,10 +12,12 @@ import { FixedQuestionsPanel } from "@/features/exams/components/fixed-questions
 import { PlanSummary } from "@/features/exams/components/plan-summary";
 import { RulesPanel } from "@/features/exams/components/rules-panel";
 import { getExamBuilder, settingsFormValues } from "@/features/exams/queries";
+import { audienceText } from "@/lib/exams/audience";
 import { centsToMarks } from "@/lib/domain/marks";
 import { decimalString } from "@/lib/questions/persist";
 import { requireRole } from "@/lib/rbac/guards";
 import { isResultReleased } from "@/lib/results/visibility";
+import { isAiConfigured } from "@/lib/server/anthropic";
 
 export const metadata: Metadata = { title: "Exam builder" };
 
@@ -26,7 +28,7 @@ export default async function ExamBuilderPage({
   const { examId } = await params;
   const data = await getExamBuilder(user, examId, new Date());
   if (!data) notFound();
-  const { exam, phase, permissions, fixed, rules, banks, topics, plan } = data;
+  const { exam, phase, permissions, fixed, rules, banks, topics, plan, audience } = data;
   const editable = permissions.canEditQuestions;
 
   return (
@@ -73,16 +75,28 @@ export default async function ExamBuilderPage({
                   <h2>Questions</h2>
                 </CardTitle>
                 <CardDescription>
-                  MCQ, true/false, short answer and number questions are graded automatically;
-                  written answers (typed or photos of handwriting) you mark under Grading.
+                  {exam.kind === "MCQ"
+                    ? "MCQ only: graded automatically from your answer key."
+                    : isAiConfigured()
+                      ? "MCQs are graded automatically from your answer key. The AI marks written answers with your model answer; what it cannot mark waits under Grading."
+                      : "MCQs are graded automatically from your answer key. Written answers wait for you under Grading."}
                 </CardDescription>
               </div>
               {editable ? (
-                <Button asChild>
-                  <Link href={`/teacher/exams/${exam.id}/questions/new`}>
-                    <PlusIcon aria-hidden /> Add question
-                  </Link>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild>
+                    <Link href={`/teacher/exams/${exam.id}/questions/new`}>
+                      <PlusIcon aria-hidden /> Add question
+                    </Link>
+                  </Button>
+                  {isAiConfigured() ? (
+                    <Button asChild variant="outline">
+                      <Link href={`/teacher/exams/${exam.id}/questions/paper`}>
+                        <CameraIcon aria-hidden /> Upload question paper
+                      </Link>
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </CardHeader>
             <CardContent>
@@ -126,6 +140,7 @@ export default async function ExamBuilderPage({
                 examId={exam.id}
                 initial={settingsFormValues(exam)}
                 lock={permissions.settingsLock}
+                kindFixed={exam.status !== "DRAFT"}
                 answersShown={
                   // Closed with attempts is the only state that can still be archived or unpublished.
                   permissions.canArchive &&
@@ -156,11 +171,15 @@ export default async function ExamBuilderPage({
                 passMarks={decimalString(exam.passMarks)}
                 isDraft={exam.status === "DRAFT"}
               />
+              {exam.status === "DRAFT" ? (
+                <p className="text-sm text-muted-foreground">{audienceText(audience)}</p>
+              ) : null}
               <ExamLifecycleActions
                 examId={exam.id}
                 title={exam.title}
                 permissions={permissions}
                 ready={plan.problems.length === 0}
+                audience={audience}
               />
             </CardContent>
           </Card>

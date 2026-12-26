@@ -82,13 +82,36 @@ export async function getStudentOverview(studentId: string) {
           id: true,
           name: true,
           code: true,
-          subject: { select: { code: true, name: true } },
+          subjects: {
+            where: { subject: { archived: false } },
+            select: { subject: { select: { id: true, code: true, name: true } } },
+          },
         },
       },
     },
   });
+  const approved = memberships.filter((m) => m.approvedAt).map((m) => m.group);
+  // A course two batches share is listed once.
+  const courses = new Map(
+    approved.flatMap((g) => g.subjects.map((s) => [s.subject.id, s.subject])),
+  );
   return {
-    groups: memberships.filter((m) => m.approvedAt).map((m) => m.group),
+    groups: approved,
+    courses: [...courses.values()].sort((a, b) => a.code.localeCompare(b.code)),
     waiting: memberships.filter((m) => !m.approvedAt).map((m) => m.group),
   };
+}
+
+/** A course of one of the student's (approved) batches, or null. */
+export function getStudentCourse(studentId: string, subjectId: string) {
+  return db.subject.findFirst({
+    where: {
+      id: subjectId,
+      archived: false,
+      groups: {
+        some: { group: { members: { some: { studentId, approvedAt: { not: null } } } } },
+      },
+    },
+    select: { id: true, code: true, name: true, description: true },
+  });
 }

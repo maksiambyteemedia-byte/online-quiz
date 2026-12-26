@@ -97,6 +97,7 @@ export const LIMITED_EDITABLE_FIELDS = [
 ] as const satisfies readonly (keyof ExamSettings)[];
 
 export const SETTING_LABEL: Record<keyof ExamSettings, string> = {
+  kind: "Exam type",
   title: "Title",
   instructions: "Instructions",
   durationMinutes: "Duration",

@@ -4,7 +4,9 @@ import {
   dedupeKeys,
   examAssignedMessage,
   examStartingMessage,
+  resultChangedMessage,
   resultMarkedMessage,
+  resultNotice,
   resultsPublishedMessage,
   startsWithin,
   teacherSignedUpMessage,
@@ -54,19 +56,39 @@ describe("notification messages", () => {
     expect(dedupeKeys.resultMarked("a9")).toBe("result-marked:a9");
   });
 
-  it("tells a student their written answers are marked", () => {
+  it("tells a student their result is ready", () => {
     expect(resultMarkedMessage(exam, "a9")).toEqual({
-      title: "Marked: SQL quiz",
-      body: "Your teacher finished marking SQL quiz (CSE301). Your final result is ready to view.",
+      title: "Result ready: SQL quiz",
+      body: "Every answer of SQL quiz (CSE301) is marked. Your result is ready to view.",
       link: "/student/results/a9",
     });
   });
 
-  it("asks admins to give a new teacher their classes", () => {
+  it("tells a student about a changed mark, once an hour at most", () => {
+    expect(resultChangedMessage(exam, "a9").title).toBe("Result updated: SQL quiz");
+    const at = (time: string) => dedupeKeys.resultChanged("a9", new Date(`2026-12-01T${time}Z`));
+    expect(at("10:01:00")).toBe(at("10:59:00"));
+    expect(at("10:59:00")).not.toBe(at("11:00:00"));
+  });
+
+  it("chooses between ready, changed and nothing", () => {
+    const base = { readySent: false, publishedSent: false, wasFinal: false, scoreChanged: false };
+    expect(resultNotice(base)).toBe("ready");
+    expect(resultNotice({ ...base, readySent: true })).toBeNull();
+    expect(resultNotice({ ...base, readySent: true, scoreChanged: true })).toBe("changed");
+    // "Results available" went out while this attempt still waited: it is only ready now.
+    expect(resultNotice({ ...base, publishedSent: true, scoreChanged: true })).toBe("ready");
+    expect(resultNotice({ ...base, publishedSent: true, wasFinal: true, scoreChanged: true })).toBe(
+      "changed",
+    );
+    expect(resultNotice({ ...base, publishedSent: true, wasFinal: true })).toBeNull();
+  });
+
+  it("asks admins to approve a new teacher", () => {
     const m = teacherSignedUpMessage({ id: "t1", name: "Rahim Uddin", email: "rahim@uni.edu" });
     expect(m.title).toBe("New teacher: Rahim Uddin");
     expect(m.body).toContain("rahim@uni.edu");
-    expect(m.body).toContain("Tick the classes they teach");
+    expect(m.body).toContain("Approve the account");
     expect(m.link).toBe("/admin/users/t1");
   });
 

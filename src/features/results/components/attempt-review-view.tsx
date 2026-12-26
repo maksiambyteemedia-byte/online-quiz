@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDuration } from "@/lib/domain/timing";
 import type { TeacherAttemptReview } from "../queries";
+import { AiNote } from "./ai-note";
 import { GradeAnswerForm } from "./grade-answer-form";
 import { ReviewQuestion } from "./review-question";
 import { countOutcomes } from "@/lib/results/outcome";
@@ -110,20 +111,24 @@ export function AttemptReviewView({
                         {item.gradingStatus === "MANUAL" && item.gradedBy ? (
                           <span>Graded by {item.gradedBy}</span>
                         ) : null}
+                        {item.gradingStatus === "AI" ? <span>Marked by AI</span> : null}
                       </span>
                     }
                     footer={
-                      finished && canGrade ? (
-                        <GradeAnswerForm
-                          answerId={item.answerId}
-                          maxMarks={item.marks}
-                          awarded={item.awarded}
-                          feedback={item.feedback}
-                          gradingStatus={item.gradingStatus}
-                          isEssay={item.type === "ESSAY"}
-                          collapsible={item.gradingStatus !== "PENDING_MANUAL"}
-                        />
-                      ) : null
+                      <>
+                        <AiNote ai={item.ai} maxMarks={item.marks} />
+                        {finished && canGrade ? (
+                          <GradeAnswerForm
+                            answerId={item.answerId}
+                            maxMarks={item.marks}
+                            awarded={item.awarded}
+                            feedback={item.feedback}
+                            gradingStatus={item.gradingStatus}
+                            isEssay={item.type === "ESSAY"}
+                            collapsible={item.gradingStatus !== "PENDING_MANUAL"}
+                          />
+                        ) : null}
+                      </>
                     }
                   />
                 </li>

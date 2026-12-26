@@ -17,7 +17,7 @@ import { SubjectForm } from "@/features/admin/components/subject-forms";
 import { listSubjects } from "@/features/admin/queries";
 import { requireRole } from "@/lib/rbac/guards";
 
-export const metadata: Metadata = { title: "Classes" };
+export const metadata: Metadata = { title: "Courses" };
 
 export default async function AdminSubjectsPage() {
   await requireRole("ADMIN");
@@ -26,21 +26,21 @@ export default async function AdminSubjectsPage() {
   return (
     <>
       <PageHeader
-        title="Classes"
-        description="A class is a subject such as CSE-301. Assign its teachers; they create exams for it."
+        title="Courses"
+        description="A course is a subject such as CSE-301. Assign its teachers; they create exams for it."
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         {subjects.length === 0 ? (
           <EmptyState
             icon={BookOpenIcon}
-            title="No classes yet"
-            description="Create the first class with the form."
+            title="No courses yet"
+            description="Create the first course with the form."
           />
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Class</TableHead>
+                <TableHead>Course</TableHead>
                 <TableHead className="text-right">Teachers</TableHead>
                 <TableHead className="hidden text-right sm:table-cell">Exams</TableHead>
                 <TableHead className="hidden text-right md:table-cell">Banks</TableHead>
@@ -81,7 +81,7 @@ export default async function AdminSubjectsPage() {
         <Card className="self-start">
           <CardHeader>
             <CardTitle>
-              <h2>New class</h2>
+              <h2>New course</h2>
             </CardTitle>
           </CardHeader>
           <CardContent>

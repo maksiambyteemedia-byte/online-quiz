@@ -1,6 +1,8 @@
 import "server-only";
 import { finalizeExpiredAttempts } from "@/features/attempts/attempt-service";
 import { ensureResults, gradeAttemptSafely } from "@/features/grading/grading-service";
+import { isAiConfigured } from "@/lib/server/anthropic";
+import { aiNotice, isAiMarkable, type AiFlag } from "@/lib/domain/ai-marking";
 import { assignedToStudentWhere, readableExamWhere } from "@/lib/exams/access";
 import { examPhase } from "@/lib/exams/phase";
 import { parseStoredResponse } from "@/lib/exams/responses";
@@ -60,6 +62,43 @@ export type ResultView = ReturnType<typeof resultView>;
 
 /** Answer photos as shown on result and grading pages (no bytes: they load by id). */
 const PHOTO_SELECT = { id: true, width: true, height: true } as const;
+
+const AI_SELECT = {
+  aiMarks: true,
+  aiReason: true,
+  aiFlag: true,
+  aiAttempts: true,
+  aiStartedAt: true,
+} as const;
+
+/** What teachers see about the AI's work on one answer. */
+function aiView(
+  answer: {
+    aiMarks: DecimalLike | null;
+    aiReason: string | null;
+    aiFlag: AiFlag | null;
+    aiAttempts: number;
+    aiStartedAt: Date | null;
+  },
+  waiting: boolean,
+  question: { examKind: string | null; questionType: string; modelAnswer: string | null },
+  now: Date,
+) {
+  return {
+    marks: answer.aiMarks === null ? null : decimalString(answer.aiMarks),
+    reason: answer.aiReason,
+    notice: waiting
+      ? aiNotice({
+          markable: isAiMarkable(question),
+          configured: isAiConfigured(),
+          flag: answer.aiFlag,
+          attempts: answer.aiAttempts,
+          startedAt: answer.aiStartedAt,
+          now,
+        })
+      : null,
+  };
+}
 
 // ─────────────────────────────── Students ───────────────────────────────
 
@@ -225,6 +264,7 @@ function loadStudentAttempt(attemptId: string) {
           gradingStatus: true,
           awardedMarks: true,
           feedback: true,
+          aiReason: true,
           photos: { orderBy: { createdAt: "asc" }, select: PHOTO_SELECT },
           examQuestion: { select: { marks: true, snapshot: true } },
         },
@@ -370,7 +410,7 @@ export async function getAttemptReviewForTeacher(
       flagCount: true,
       userAgent: true,
       student: { select: { id: true, name: true, email: true } },
-      exam: { select: { id: true, title: true, passMarks: true } },
+      exam: { select: { id: true, title: true, passMarks: true, kind: true } },
       result: { select: RESULT_SELECT },
       proctorEvents: {
         orderBy: { receivedAt: "asc" },
@@ -389,6 +429,7 @@ export async function getAttemptReviewForTeacher(
           gradingStatus: true,
           awardedMarks: true,
           feedback: true,
+          ...AI_SELECT,
           gradedAt: true,
           gradedBy: { select: { name: true } },
           photos: { orderBy: { createdAt: "asc" }, select: PHOTO_SELECT },
@@ -418,19 +459,33 @@ export async function getAttemptReviewForTeacher(
     },
     result: attempt.result ? resultView(attempt.result) : null,
     events: attempt.proctorEvents,
-    items: attempt.answers.map((a) => ({
-      ...toReviewItem(
-        parseQuestionSnapshot(a.examQuestion.snapshot),
-        { ...a, awardedMarks: a.awardedMarks === null ? null : decimalString(a.awardedMarks) },
-        decimalString(a.examQuestion.marks),
-        { answerKey: true },
-      ),
-      gradingStatus: a.gradingStatus,
-      flagged: a.flagged,
-      timeSpentMs: a.timeSpentMs,
-      gradedAt: a.gradedAt,
-      gradedBy: a.gradedBy?.name ?? null,
-    })),
+    items: attempt.answers.map((a) => {
+      const snapshot = parseQuestionSnapshot(a.examQuestion.snapshot);
+      const waiting = attempt.status !== "IN_PROGRESS" && a.gradingStatus === "PENDING_MANUAL";
+      return {
+        ...toReviewItem(
+          snapshot,
+          { ...a, awardedMarks: a.awardedMarks === null ? null : decimalString(a.awardedMarks) },
+          decimalString(a.examQuestion.marks),
+          { answerKey: true },
+        ),
+        gradingStatus: a.gradingStatus,
+        flagged: a.flagged,
+        timeSpentMs: a.timeSpentMs,
+        gradedAt: a.gradedAt,
+        gradedBy: a.gradedBy?.name ?? null,
+        ai: aiView(
+          a,
+          waiting,
+          {
+            examKind: attempt.exam.kind,
+            questionType: snapshot.type,
+            modelAnswer: snapshot.explanation,
+          },
+          now,
+        ),
+      };
+    }),
   };
 }
 
@@ -439,7 +494,12 @@ export type TeacherAttemptReview = NonNullable<
 >;
 
 /** Essays (and anything else) waiting for the teacher, oldest submission first. */
-export async function getGradingQueue(user: CurrentUser, examId: string | null, take = 20) {
+export async function getGradingQueue(
+  user: CurrentUser,
+  examId: string | null,
+  now: Date,
+  take = 20,
+) {
   const where = {
     gradingStatus: "PENDING_MANUAL" as const,
     attempt: {
@@ -468,13 +528,14 @@ export async function getGradingQueue(user: CurrentUser, examId: string | null, 
         position: true,
         response: true,
         feedback: true,
+        ...AI_SELECT,
         attempt: {
           select: {
             id: true,
             attemptNo: true,
             submittedAt: true,
             student: { select: { name: true, email: true } },
-            exam: { select: { id: true, title: true } },
+            exam: { select: { id: true, title: true, kind: true } },
           },
         },
         examQuestion: { select: { marks: true, snapshot: true } },
@@ -514,6 +575,16 @@ export async function getGradingQueue(user: CurrentUser, examId: string | null, 
               : null,
         photos: a.photos.map(toAnswerPhotoView),
         feedback: a.feedback,
+        ai: aiView(
+          a,
+          true,
+          {
+            examKind: a.attempt.exam.kind,
+            questionType: snapshot.type,
+            modelAnswer: snapshot.explanation,
+          },
+          now,
+        ),
       };
     }),
   };

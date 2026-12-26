@@ -36,7 +36,10 @@ export default async function AdminReportsPage() {
         description="Activity and results across the platform. Class figures use each student's best attempt."
       />
 
-      <section aria-label="Key figures" className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="Key figures"
+        className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+      >
         <StatCard
           label="Exams"
           value={totals.exams}

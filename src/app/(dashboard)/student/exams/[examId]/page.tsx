@@ -26,7 +26,7 @@ import { firstParam } from "@/lib/search-params";
 export const metadata: Metadata = { title: "Exam" };
 
 const RESULTS_NOTE = {
-  IMMEDIATE: "You see your result right after submitting.",
+  IMMEDIATE: "You get your result as soon as every answer is marked.",
   AFTER_CLOSE: "Results are released when the exam window closes.",
   MANUAL: "Results are released by your teacher.",
 } as const;
@@ -141,7 +141,7 @@ export default async function StudentExamPage({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">
+              <dl className="grid grid-cols-[6rem_1fr] gap-3 text-sm sm:grid-cols-[10rem_1fr]">
                 <dt className="text-muted-foreground">Window</dt>
                 <dd>
                   <LocalTime
@@ -196,7 +196,7 @@ export default async function StudentExamPage({
                     <TableRow>
                       <TableHead>#</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Started</TableHead>
+                      <TableHead className="hidden sm:table-cell">Started</TableHead>
                       <TableHead className="hidden sm:table-cell">Submitted</TableHead>
                       <TableHead>Result</TableHead>
                     </TableRow>
@@ -210,7 +210,7 @@ export default async function StudentExamPage({
                             {STATUS_LABEL[a.status]}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
+                        <TableCell className="hidden text-muted-foreground sm:table-cell">
                           <LocalTime
                             iso={a.startedAt.toISOString()}
                             dateStyle="medium"

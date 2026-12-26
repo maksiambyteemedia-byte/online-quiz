@@ -2,7 +2,7 @@
 
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   get,
   set,
@@ -41,7 +41,8 @@ import {
   SCORING_MODE_LABEL,
   SCORING_MODES,
 } from "@/lib/questions/constants";
-import { questionInputSchema } from "@/lib/validation/question";
+import { offeredQuestionTypes, type ExamKind } from "@/lib/exams/exam-kind";
+import { examQuestionSchema, questionInputSchema } from "@/lib/validation/question";
 import { cn } from "@/lib/utils";
 import { saveExamQuestionAction } from "@/features/exams/actions";
 import { createQuestionAction, createTopicAction, updateQuestionAction } from "../actions";
@@ -50,16 +51,18 @@ import { QuestionImageField } from "./question-image-field";
 import type { OwnBank, TaughtSubject } from "../queries";
 
 /** Validates the draft with the same schema the server uses, reporting errors on form fields. */
-const questionResolver: Resolver<QuestionDraft> = async (values) => {
-  const result = questionInputSchema.safeParse(draftToInput(values));
-  if (result.success) return { values, errors: {} };
-  const errors: FieldErrors<QuestionDraft> = {};
-  for (const issue of result.error.issues) {
-    const path = inputPathToDraftPath(issue.path);
-    if (!get(errors, path)) set(errors, path, { type: issue.code, message: issue.message });
-  }
-  return { values: {}, errors };
-};
+const resolverFor =
+  (schema: Pick<typeof questionInputSchema, "safeParse">): Resolver<QuestionDraft> =>
+  async (values) => {
+    const result = schema.safeParse(draftToInput(values));
+    if (result.success) return { values, errors: {} };
+    const errors: FieldErrors<QuestionDraft> = {};
+    for (const issue of result.error.issues) {
+      const path = inputPathToDraftPath(issue.path);
+      if (!get(errors, path)) set(errors, path, { type: issue.code, message: issue.message });
+    }
+    return { values: {}, errors };
+  };
 
 const LETTERS = "ABCDEFGH";
 
@@ -70,6 +73,8 @@ export function QuestionForm({
   banks,
   subjects,
   examId,
+  examKind = null,
+  review,
 }: {
   mode: "create" | "edit";
   questionId?: string;
@@ -78,6 +83,9 @@ export function QuestionForm({
   subjects: TaughtSubject[];
   /** Set when the question is written inside an exam: no bank or topics, saves into the exam. */
   examId?: string;
+  examKind?: ExamKind | null;
+  /** Set when checking drafts one after another: saving or skipping goes on to the next one. */
+  review?: { onSaved: () => void; onSkip: () => void };
 }) {
   const router = useRouter();
   const fid = useFieldId();
@@ -89,7 +97,14 @@ export function QuestionForm({
   const [newTopic, setNewTopic] = useState("");
   const [topicPending, startTopicTransition] = useTransition();
 
-  const form = useForm<QuestionDraft>({ defaultValues: initial, resolver: questionResolver });
+  const resolver = useMemo(
+    () => resolverFor(examId ? examQuestionSchema(examKind) : questionInputSchema),
+    [examId, examKind],
+  );
+  const types = examId
+    ? offeredQuestionTypes(examKind, mode === "edit" ? initial.type : undefined)
+    : QUESTION_TYPES;
+  const form = useForm<QuestionDraft>({ defaultValues: initial, resolver });
   const { register, control, setValue, getValues, formState } = form;
   const { errors, isSubmitted } = formState;
   const options = useFieldArray({ control, name: "options" });
@@ -168,6 +183,11 @@ export function QuestionForm({
           }
           return;
         }
+        // No toast here: on a phone it would cover the buttons of the next draft.
+        if (review) {
+          review.onSaved();
+          return;
+        }
         toast.success(result.message ?? "Saved.");
         if (addAnother) {
           form.reset({
@@ -209,7 +229,7 @@ export function QuestionForm({
             <FieldSet>
               <FieldLegend className="sr-only">Question type</FieldLegend>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {QUESTION_TYPES.map((t) => (
+                {types.map((t) => (
                   <label
                     key={t}
                     className="flex cursor-pointer gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
@@ -223,11 +243,7 @@ export function QuestionForm({
                           // A single-choice question may keep only one correct option.
                           if (event.target.value === "SINGLE_CHOICE") {
                             const opts = getValues("options");
-                            const first = Math.max(
-                              0,
-                              opts.findIndex((o) => o.isCorrect),
-                            );
-                            markOnlyCorrect(first);
+                            markOnlyCorrect(opts.findIndex((o) => o.isCorrect));
                           }
                         },
                       })}
@@ -241,6 +257,7 @@ export function QuestionForm({
                   </label>
                 ))}
               </div>
+              {errors.type?.message ? <FieldError>{errors.type.message}</FieldError> : null}
             </FieldSet>
           </CardContent>
         </Card>
@@ -469,25 +486,30 @@ export function QuestionForm({
 
               {type === "ESSAY" ? (
                 <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-                  Written answers are not auto-graded: students type their answer or upload photos
-                  of their handwritten pages, and you mark them under Grading.
+                  Students type their answer or upload photos of their handwritten pages. It is
+                  marked against your model answer, and you can change any mark.
                 </p>
               ) : null}
 
               <Field data-invalid={errors.explanation ? true : undefined}>
                 <FieldLabel htmlFor={fid("explanation")}>
                   {type === "ESSAY"
-                    ? "Model answer / grading notes (optional)"
+                    ? examId
+                      ? "Model answer"
+                      : "Model answer (needed before an exam can use this question)"
                     : "Explanation (optional)"}
                 </FieldLabel>
                 <Textarea
                   id={fid("explanation")}
-                  rows={3}
+                  rows={type === "ESSAY" ? 6 : 3}
                   maxLength={QUESTION_LIMITS.explanationMax}
+                  aria-invalid={errors.explanation ? true : undefined}
                   {...register("explanation")}
                 />
                 <FieldDescription>
-                  Shown to students only when the exam allows full review.
+                  {type === "ESSAY"
+                    ? "What a full-mark answer says. Answers are marked against it. Students see it only when the exam allows full review."
+                    : "Shown to students only when the exam allows full review."}
                 </FieldDescription>
                 {errors.explanation?.message ? (
                   <FieldError>{errors.explanation.message}</FieldError>
@@ -666,14 +688,20 @@ export function QuestionForm({
           <SubmitButton pending={pending} pendingLabel="Saving…">
             {mode === "edit" ? "Save changes" : examId ? "Add to exam" : "Save question"}
           </SubmitButton>
-          {mode === "create" ? (
+          {mode === "create" && !review ? (
             <Button type="button" variant="outline" disabled={pending} onClick={submit(true)}>
               Save and add another
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" onClick={() => router.back()}>
-            Cancel
-          </Button>
+          {review ? (
+            <Button type="button" variant="outline" disabled={pending} onClick={review.onSkip}>
+              Skip this question
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" onClick={() => router.back()}>
+              Cancel
+            </Button>
+          )}
         </div>
       </div>
     </form>

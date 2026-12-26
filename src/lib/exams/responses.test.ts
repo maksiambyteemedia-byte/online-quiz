@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAnswered, parseStoredResponse, validateResponse } from "./responses";
+import { isAnswered, parseStoredResponse, toAsciiDigits, validateResponse } from "./responses";
 
 const single = { type: "SINGLE_CHOICE" as const, optionIds: ["a", "b", "c"] };
 const multi = { type: "MULTIPLE_CHOICE" as const, optionIds: ["a", "b", "c"] };
@@ -71,6 +71,16 @@ describe("validateResponse", () => {
     });
     expect(validateResponse(numeric, { kind: "number", value: "1e3" }).ok).toBe(true);
     expect(validateResponse(numeric, { kind: "number", value: "ten" }).ok).toBe(false);
+  });
+
+  it("accepts Bangla digits as a number, but not units or fractions", () => {
+    expect(toAsciiDigits("-১২.৫")).toBe("-12.5");
+    expect(validateResponse(numeric, { kind: "number", value: "৫" })).toEqual({
+      ok: true,
+      value: { kind: "number", value: "5" },
+    });
+    expect(validateResponse(numeric, { kind: "number", value: "5 cm" }).ok).toBe(false);
+    expect(validateResponse(numeric, { kind: "number", value: "1/2" }).ok).toBe(false);
   });
 
   it("rejects garbage", () => {

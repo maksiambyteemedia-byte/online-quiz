@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { examPermissions, limitedLockViolations, type ExamPermissions } from "@/lib/exams/phase";
 import { marksToCents } from "@/lib/domain/marks";
+import { examCourseWhere } from "@/lib/exams/course-access";
 import { parseEmailList } from "@/lib/groups/emails";
 import { visibleBanksWhere } from "@/lib/questions/access";
 import { DIFFICULTIES, QUESTION_TYPES } from "@/lib/questions/constants";
@@ -25,7 +26,7 @@ import {
   type ExamSettings,
   type ExamSettingsInput,
 } from "@/lib/validation/exam";
-import { marksSchema } from "@/lib/validation/question";
+import { examQuestionSchema, marksSchema } from "@/lib/validation/question";
 import { notifyExamAssigned } from "@/features/notifications/notification-service";
 import { createQuestionAction, updateQuestionAction } from "@/features/questions/actions";
 import { notifyAfterResponse } from "@/features/notifications/queue";
@@ -82,6 +83,7 @@ function toSettings(
   exam: NonNullable<Awaited<ReturnType<typeof loadOwnedExam>>>["exam"],
 ): ExamSettings {
   return {
+    kind: exam.kind ?? undefined,
     title: exam.title,
     instructions: exam.instructions ?? undefined,
     durationMinutes: exam.durationMinutes,
@@ -100,6 +102,7 @@ function toSettings(
 
 function settingsData(s: ExamSettings) {
   return {
+    kind: s.kind ?? null,
     title: s.title,
     instructions: s.instructions ?? null,
     durationMinutes: s.durationMinutes,
@@ -125,21 +128,32 @@ export async function createExamAction(
   if (!auth.ok) return auth.result;
   const parsed = parseInput(createExamSchema, input);
   if (!parsed.ok) return parsed.result;
-  const { subjectId, ...settings } = parsed.data;
+  const { subjectId, groupId, ...settings } = parsed.data;
 
-  const teaches = await db.subjectTeacher.findUnique({
-    where: { subjectId_teacherId: { subjectId, teacherId: auth.user.id } },
-  });
-  if (!teaches) {
-    return failure("Please correct the highlighted fields.", {
-      subjectId: ["You do not teach this subject"],
-    });
-  }
-  const exam = await db.exam.create({
-    data: { ...settingsData(settings), subjectId, createdById: auth.user.id, status: "DRAFT" },
+  const course = await db.subject.findFirst({
+    where: { id: subjectId, ...examCourseWhere(auth.user.id, groupId) },
     select: { id: true },
   });
-  await log(auth.user, "exam.create", exam.id, { title: settings.title });
+  if (!course) {
+    return failure("Please correct the highlighted fields.", {
+      subjectId: [groupId ? "Choose a course of this batch" : "Choose a course from the list"],
+    });
+  }
+  // Inviting the batch now means publishing notifies all its students. Nobody sees a draft.
+  const exam = await db.exam.create({
+    data: {
+      ...settingsData(settings),
+      subjectId,
+      createdById: auth.user.id,
+      status: "DRAFT",
+      assignments: groupId ? { create: { groupId, assignedById: auth.user.id } } : undefined,
+    },
+    select: { id: true },
+  });
+  await log(auth.user, "exam.create", exam.id, {
+    title: settings.title,
+    ...(groupId ? { groupId } : {}),
+  });
   return success({ id: exam.id }, "Draft exam created. Now add questions.");
 }
 
@@ -157,7 +171,9 @@ export async function updateExamSettingsAction(
 
   const parsed = parseInput(examSettingsSchema, input);
   if (!parsed.ok) return parsed.result;
-  const next = parsed.data;
+  // The questions are frozen at publish, so the exam type can only change in a draft.
+  const kind = (exam.status === "DRAFT" ? parsed.data.kind : undefined) ?? exam.kind ?? undefined;
+  const next = { ...parsed.data, kind };
 
   if (permissions.settingsLock === "limited") {
     const problems = limitedLockViolations(toSettings(exam), next);
@@ -296,6 +312,9 @@ export async function saveExamQuestionAction(
   if (!owned) return failure(NOT_FOUND);
   if (!owned.permissions.canEditQuestions) return failure(LOCKED);
   const fields = typeof input === "object" && input !== null ? { ...input } : {};
+  // The real bank is filled in below; an exam also needs a model answer and the right type.
+  const checked = parseInput(examQuestionSchema(owned.exam.kind), { ...fields, bankId: "exam" });
+  if (!checked.ok) return checked.result;
 
   if (questionId === null) {
     const bankId = await examQuestionBank(auth.user.id, owned.exam.subjectId);

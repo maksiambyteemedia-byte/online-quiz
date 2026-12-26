@@ -18,10 +18,11 @@ An online examination and quiz system for a university course, with three roles:
   exam's release and review policy.
 
 Grading is automatic for single and multiple choice, true/false, short answer and numeric
-questions (with partial credit and optional negative marking); essays are graded by teachers.
+questions (with partial credit and optional negative marking); written answers are marked by an AI
+model (Claude) against the teacher's model answer; what it cannot read or judge goes to the teacher.
 Any question can carry a picture (diagram, graph or photo) with a written description for
 screen readers; students can enlarge it during the exam. Written answers may be typed or
-handwritten on paper and photographed (up to six pages); the teacher marks them.
+handwritten on paper and photographed (up to six pages).
 
 ## 2. Architecture
 

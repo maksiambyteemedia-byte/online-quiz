@@ -209,12 +209,39 @@ async function prepare() {
       data: { startsAt: new Date(now.getTime() - 60_000) },
     });
 
+    // A "Written + MCQ" exam, whose written answers the AI marks (a stand-in for it in tests).
+    const ai = await db.exam.create({
+      data: {
+        subjectId: subject.id,
+        createdById: teacher.id,
+        title: `E2E AI marking ${now.toISOString().slice(0, 16)}`,
+        kind: "WRITTEN_MCQ",
+        durationMinutes: 30,
+        maxAttempts: 5,
+        startsAt: new Date(now.getTime() + 60_000),
+        endsAt: new Date(now.getTime() + 3 * 60 * 60_000),
+        resultsVisibility: "IMMEDIATE",
+        reviewMode: "FULL",
+        questions: { create: { questionId: essay.id, position: 0, marks: "5" } },
+        assignments: { create: { studentId: student.id, assignedById: teacher.id } },
+      },
+    });
+    const aiOutcome = await publishExam(db, ai.id, now);
+    if (!aiOutcome.ok) {
+      throw new Error(`Could not publish the AI exam: ${aiOutcome.problems.join(" ")}`);
+    }
+    await db.exam.update({
+      where: { id: ai.id },
+      data: { startsAt: new Date(now.getTime() - 60_000) },
+    });
+
     // A draft without questions: the teacher writes one inside it.
     const draft = await db.exam.create({
       data: {
         subjectId: subject.id,
         createdById: teacher.id,
         title: `E2E draft ${now.toISOString().slice(0, 16)}`,
+        kind: "WRITTEN_MCQ",
         durationMinutes: 20,
         startsAt: new Date(now.getTime() + 24 * 60 * 60_000),
         endsAt: new Date(now.getTime() + 48 * 60 * 60_000),
@@ -348,6 +375,49 @@ async function prepare() {
       },
     });
 
+    // An approved teacher without any course, and a batch (not theirs) with one course.
+    const newTeacher = await db.user.upsert({
+      where: { email: E2E.newTeacherEmail },
+      update: { approvedAt: now, status: "ACTIVE" },
+      create: {
+        email: E2E.newTeacherEmail,
+        name: "E2E New Teacher",
+        passwordHash: await hashPassword(password),
+        roleId: teacherRole.id,
+        emailVerifiedAt: now,
+        approvedAt: now,
+      },
+    });
+    await db.exam.deleteMany({ where: { createdById: newTeacher.id } });
+    await db.question.deleteMany({ where: { bank: { ownerId: newTeacher.id } } });
+    await db.questionBank.deleteMany({ where: { ownerId: newTeacher.id } });
+    const batchStudent = await db.user.upsert({
+      where: { email: E2E.batchStudentEmail },
+      update: { status: "ACTIVE", emailVerifiedAt: now },
+      create: {
+        email: E2E.batchStudentEmail,
+        name: "E2E Batch Student",
+        passwordHash: await hashPassword(password),
+        roleId: studentRole.id,
+        emailVerifiedAt: now,
+      },
+    });
+    await db.notification.deleteMany({ where: { userId: batchStudent.id } });
+    await db.user.deleteMany({ where: { email: E2E.signupStudentEmail } });
+    await db.group.deleteMany({ where: { code: "E2E-FLOW" } });
+    const flowBatch = await db.group.create({
+      data: {
+        name: "E2E flow batch",
+        code: "E2E-FLOW",
+        createdById: teacher.id,
+        subjects: { create: { subjectId: subject.id } },
+        members: { create: { studentId: batchStudent.id, approvedAt: now } },
+      },
+    });
+    const otherSubject = await db.subject.findFirstOrThrow({
+      where: { id: { not: subject.id }, archived: false },
+    });
+
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
       stem: q.stem,
@@ -360,12 +430,14 @@ async function prepare() {
       questions,
       image: { id: picture.id, stem: picked[0]!.stem, alt: PICTURE_ALT },
       written: { examId: written.id, examTitle: written.title, stem: essay.stem },
+      ai: { examId: ai.id, examTitle: ai.title, stem: essay.stem },
       draftExamId: draft.id,
       offlineExamId: offline.id,
       extendExamId,
       tabsExamId,
       closedExamId,
       join: { groupId: batch.id, examId: batchExamId },
+      flow: { groupId: flowBatch.id, otherSubjectId: otherSubject.id },
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
     writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 2));

@@ -1,11 +1,14 @@
 import "dotenv/config";
 import { defineConfig, devices } from "@playwright/test";
+import { AI_STUB_PORT } from "./e2e/fixture";
 
 /**
  * End-to-end tests (`npm run test:e2e`). They need a seeded development or test database
  * (`npm run db:seed`) and an app to talk to:
  * - by default Playwright starts `npm run start` on port 3100 (run `npm run build` first);
  * - or point E2E_BASE_URL at a running server, e.g. E2E_BASE_URL=http://localhost:3000.
+ *   Start that server with ANTHROPIC_API_KEY=e2e-not-a-real-key and
+ *   ANTHROPIC_BASE_URL=http://127.0.0.1:3190, or the AI marking tests fail.
  * Browsers: `npx playwright install chromium`, or PW_CHANNEL=chrome / msedge to use an
  * installed browser instead.
  */
@@ -45,6 +48,11 @@ export default defineConfig({
         url: `${baseURL}/api/health`,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
-        env: { APP_URL: baseURL, AUTH_URL: baseURL },
+        env: {
+          APP_URL: baseURL,
+          AUTH_URL: baseURL,
+          ANTHROPIC_API_KEY: "e2e-not-a-real-key",
+          ANTHROPIC_BASE_URL: `http://127.0.0.1:${AI_STUB_PORT}`,
+        },
       },
 });

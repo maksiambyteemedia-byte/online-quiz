@@ -171,6 +171,13 @@ export function ReviewQuestion({
           </div>
         ) : null}
 
+        {item.aiReason && perspective === "student" ? (
+          <div className="rounded-lg border px-3 py-2 text-sm">
+            <p className="mb-1 text-xs font-medium text-muted-foreground">Why this mark (by AI)</p>
+            <p className="break-words whitespace-pre-wrap">{item.aiReason}</p>
+          </div>
+        ) : null}
+
         {item.feedback ? (
           <div className="flex gap-2 rounded-lg border border-sky-600/30 bg-sky-600/5 px-3 py-2 text-sm">
             <MessageSquareTextIcon

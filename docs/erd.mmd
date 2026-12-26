@@ -7,7 +7,8 @@ erDiagram
     User ||--o{ SubjectTeacher : "teaches"
     Subject ||--o{ Topic : "contains"
     Subject ||--o{ QuestionBank : "groups"
-    Subject |o--o{ Group : "has classes"
+    Group ||--o{ GroupSubject : "has courses"
+    Subject ||--o{ GroupSubject : "taught to"
     Subject ||--o{ Exam : "has"
     User ||--o{ QuestionBank : "owns"
     QuestionBank ||--o{ Question : "contains"
@@ -86,6 +87,11 @@ erDiagram
         string subjectId FK "optional"
         string createdById FK
     }
+    GroupSubject {
+        string groupId PK, FK
+        string subjectId PK, FK
+        datetime addedAt
+    }
     GroupMember {
         string groupId PK, FK
         string studentId PK, FK
@@ -132,6 +138,7 @@ erDiagram
         string createdById FK
         string title
         string instructions
+        ExamKind kind "MCQ | WRITTEN_MCQ, null = older exam"
         ExamStatus status "DRAFT | PUBLISHED | ARCHIVED"
         int durationMinutes
         datetime startsAt
@@ -202,10 +209,15 @@ erDiagram
         int revision "rejects out-of-order autosaves"
         int timeSpentMs
         decimal awardedMarks
-        GradingStatus gradingStatus "UNGRADED | AUTO | PENDING_MANUAL | MANUAL"
+        GradingStatus gradingStatus "UNGRADED | AUTO | PENDING_MANUAL | MANUAL | AI"
         string feedback
         string gradedById FK
         datetime gradedAt
+        decimal aiMarks "the AI's mark, or its suggestion when UNSURE"
+        string aiReason
+        AiFlag aiFlag "UNREADABLE | UNSURE | FAILED: the teacher must mark"
+        int aiAttempts
+        datetime aiStartedAt "claims the answer for one run"
     }
     AnswerPhoto {
         string id PK

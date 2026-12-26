@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GroupForm } from "@/features/groups/components/group-form";
 import { MembersPanel } from "@/features/groups/components/members-panel";
-import { getGroupForManage } from "@/features/groups/queries";
+import { getGroupForManage, listMoveTargets } from "@/features/groups/queries";
 import { listAllSubjectsForForms } from "@/features/admin/queries";
 import { requireRole } from "@/lib/rbac/guards";
 
@@ -15,11 +15,14 @@ export const metadata: Metadata = { title: "Batch" };
 export default async function AdminGroupPage({ params }: PageProps<"/admin/groups/[groupId]">) {
   const user = await requireRole("ADMIN");
   const { groupId } = await params;
-  const [group, subjects] = await Promise.all([
+  const [group, subjects, moveTargets] = await Promise.all([
     getGroupForManage(user, groupId),
     listAllSubjectsForForms(),
+    listMoveTargets(groupId),
   ]);
   if (!group) notFound();
+  const courses = group.subjects.map((s) => s.subject);
+  const editable = new Set(subjects.map((s) => s.id));
 
   return (
     <>
@@ -30,7 +33,7 @@ export default async function AdminGroupPage({ params }: PageProps<"/admin/group
             href="/admin/groups"
             className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
           >
-            <ArrowLeftIcon className="size-3.5" aria-hidden /> All classes
+            <ArrowLeftIcon className="size-3.5" aria-hidden /> All batches
           </Link>
         }
       />
@@ -42,7 +45,7 @@ export default async function AdminGroupPage({ params }: PageProps<"/admin/group
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <MembersPanel group={group} canApprove />
+            <MembersPanel group={group} canApprove moveTargets={moveTargets} />
           </CardContent>
         </Card>
         <Card className="self-start">
@@ -60,8 +63,9 @@ export default async function AdminGroupPage({ params }: PageProps<"/admin/group
                 name: group.name,
                 code: group.code,
                 description: group.description ?? "",
-                subjectId: group.subjectId ?? "",
+                subjectIds: courses.filter((c) => editable.has(c.id)).map((c) => c.id),
               }}
+              keptCourses={courses.filter((c) => !editable.has(c.id))}
             />
           </CardContent>
         </Card>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { applyRejections } from "@/lib/exams/autosave-ack";
 import type { StoredResponse } from "@/lib/exams/responses";
 import type { StudentQuestion } from "@/lib/exams/student-view";
 
 export type LocalAnswer = { response: StoredResponse | null; flagged: boolean; revision: number };
-export type SaveStatus = "saved" | "saving" | "offline" | "error";
+export type SaveStatus = "saved" | "saving" | "offline" | "error" | "signedout";
 
 type BatchItem = {
   answerId: string;
@@ -18,6 +19,8 @@ type BatchItem = {
 const DEBOUNCE_MS = 800;
 const HEARTBEAT_MS = 30_000;
 const MAX_RETRY_MS = 30_000;
+
+class SignedOutError extends Error {}
 
 function readStorage(key: string): Record<string, LocalAnswer> {
   try {
@@ -71,6 +74,18 @@ export function useAutosave(opts: {
   const [initial] = useState(() => initialAnswers(storageKey, questions));
   const [answers, setAnswers] = useState(initial);
   const [status, setStatus] = useState<SaveStatus>("saved");
+
+  // Answers the server refused, with the reason. The ref lets a submit check it at once.
+  const [invalid, setInvalid] = useState<Record<string, string>>({});
+  const invalidRef = useRef(invalid);
+  const updateInvalid = useCallback((clear: readonly string[], add: Record<string, string>) => {
+    const next = { ...invalidRef.current };
+    for (const id of clear) delete next[id];
+    Object.assign(next, add);
+    invalidRef.current = next;
+    setInvalid(next);
+  }, []);
+  const invalidIds = useCallback(() => Object.keys(invalidRef.current), []);
 
   const latest = useRef(initial);
   // Server-acknowledged revision and reported time, per answer.
@@ -156,6 +171,7 @@ export function useAutosave(opts: {
         onClosed();
         return false;
       }
+      if (res.status === 401) throw new SignedOutError();
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as {
         serverNow: string;
@@ -182,10 +198,18 @@ export function useAutosave(opts: {
       }
       for (const s of json.saved)
         acked.current[s.answerId] = Math.max(acked.current[s.answerId] ?? 0, s.revision);
-      for (const r of json.rejected) {
-        // Drop rejected changes instead of retrying them forever.
-        acked.current[r.answerId] = latest.current[r.answerId]?.revision ?? 0;
-      }
+      const refused = applyRejections({
+        rejected: json.rejected,
+        sent: Object.fromEntries(batch.map((item) => [item.answerId, item.revision])),
+        latest: Object.fromEntries(
+          Object.entries(latest.current).map(([id, a]) => [id, a.revision]),
+        ),
+        acked: acked.current,
+      });
+      acked.current = refused.acked;
+      const settled = [...json.saved, ...json.conflicts].map((s) => s.answerId);
+      if (settled.some((id) => id in invalidRef.current) || json.rejected.length > 0)
+        updateInvalid(settled, refused.errors);
       for (const item of batch) {
         reportedTime.current[item.answerId] = Math.max(
           reportedTime.current[item.answerId] ?? 0,
@@ -197,8 +221,10 @@ export function useAutosave(opts: {
       const clean = dirtyIds().length === 0;
       setStatus(clean ? "saved" : "saving");
       return clean;
-    } catch {
-      setStatus(navigator.onLine ? "error" : "offline");
+    } catch (error) {
+      setStatus(
+        error instanceof SignedOutError ? "signedout" : navigator.onLine ? "error" : "offline",
+      );
       schedule(retryDelay.current);
       retryDelay.current = Math.min(retryDelay.current * 2, MAX_RETRY_MS);
       return false;
@@ -219,6 +245,7 @@ export function useAutosave(opts: {
     onServerTime,
     persist,
     schedule,
+    updateInvalid,
   ]);
 
   useEffect(() => {
@@ -236,11 +263,12 @@ export function useAutosave(opts: {
       };
       latest.current = { ...latest.current, [answerId]: next };
       setAnswers(latest.current);
+      if ("response" in patch && answerId in invalidRef.current) updateInvalid([answerId], {});
       persist();
       setStatus("saving");
       schedule(DEBOUNCE_MS);
     },
-    [persist, schedule],
+    [persist, schedule, updateInvalid],
   );
 
   /** Sends what is unsaved even while the page is being closed. */
@@ -266,6 +294,9 @@ export function useAutosave(opts: {
     },
     [dirtyIds],
   );
+
+  /** The server closed the attempt (deadline passed, or submitted in another tab). */
+  const isClosed = useCallback(() => closed.current, []);
 
   /** Stop sending while a submission is in flight; resume if it fails. */
   const pause = useCallback(() => {
@@ -294,6 +325,8 @@ export function useAutosave(opts: {
     const onOffline = () => setStatus("offline");
     const onHidden = () => {
       if (document.visibilityState === "hidden") beacon();
+      // Back from signing in again, for example: do not wait for the next retry.
+      else if (dirtyIds().length > 0) schedule(0);
     };
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -309,5 +342,16 @@ export function useAutosave(opts: {
     };
   }, [beacon, dirtyIds, schedule]);
 
-  return { answers, status, setAnswer, flushAll, pause, resume, clearLocal };
+  return {
+    answers,
+    status,
+    invalid,
+    invalidIds,
+    isClosed,
+    setAnswer,
+    flushAll,
+    pause,
+    resume,
+    clearLocal,
+  };
 }

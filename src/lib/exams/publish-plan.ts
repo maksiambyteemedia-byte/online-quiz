@@ -1,5 +1,6 @@
 import type { Difficulty, QuestionType } from "@/lib/questions/constants";
 import { centsToMarks } from "@/lib/domain/marks";
+import { kindAllows, type ExamKind } from "@/lib/exams/exam-kind";
 
 /**
  * Pure planning step behind "Publish". It decides which bank questions form each random
@@ -15,6 +16,8 @@ export type CandidateQuestion = {
   difficulty: Difficulty;
   topicIds: readonly string[];
   archived: boolean;
+  /** No answer key, or no model answer for a written question: it cannot be graded. */
+  incomplete: boolean;
 };
 
 export type RuleSpec = {
@@ -30,6 +33,8 @@ export type RuleSpec = {
 
 export type FixedSpec = {
   questionId: string;
+  type: QuestionType;
+  incomplete: boolean;
   position: number;
   marksCents: number;
   archived: boolean;
@@ -60,6 +65,7 @@ export function planExam(
   rules: readonly RuleSpec[],
   candidates: readonly CandidateQuestion[],
   passMarksCents: number,
+  kind: ExamKind | null = null,
 ): PublishPlan {
   const problems: string[] = [];
   if (fixed.length === 0 && rules.length === 0) {
@@ -72,11 +78,31 @@ export function planExam(
       problems.push(
         `Question ${i + 1} in the fixed list has been archived. Remove it or restore it in the bank.`,
       );
+    if (!kindAllows(kind, f.type))
+      problems.push(
+        `Question ${i + 1} is a written question, but this exam is MCQ only. Remove it or change the exam type.`,
+      );
+    if (f.incomplete)
+      problems.push(
+        `Question ${i + 1} needs ${f.type === "ESSAY" ? "a model answer" : "an answer key"}.`,
+      );
+    if (f.marksCents <= 0) problems.push(`Question ${i + 1} needs marks.`);
   });
+
+  if (
+    kind === "WRITTEN_MCQ" &&
+    fixed.length + rules.length > 0 &&
+    !fixed.some((f) => f.type === "ESSAY") &&
+    !rules.some((r) => r.type === "ESSAY")
+  ) {
+    problems.push("Add at least one written question, or change the exam type to MCQ only.");
+  }
 
   // A question that is fixed can never also be drawn at random.
   const fixedIds = new Set(fixed.map((f) => f.questionId));
-  const available = candidates.filter((c) => !c.archived && !fixedIds.has(c.id));
+  const unused = candidates.filter((c) => !c.archived && !fixedIds.has(c.id));
+  // Any pooled question can reach a student, so ungradable or wrong-type ones are left out.
+  const available = unused.filter((c) => !c.incomplete && kindAllows(kind, c.type));
 
   // Pools must be disjoint (a question can appear at most once per attempt). The most specific
   // rule — the one with the fewest matching questions — claims its questions first, so a rule
@@ -110,8 +136,11 @@ export function planExam(
         stat.matching > poolSize
           ? ` (${stat.matching - poolSize} matching questions are used by other rules or the fixed list)`
           : "";
+      const left = unused.filter((c) => matchesRule(c, rule)).length - stat.matching;
+      const unusable =
+        left > 0 ? ` (${left} left out: no answer key or model answer, or not allowed here)` : "";
       problems.push(
-        `Random rule ${i + 1} needs ${rule.count} questions but its pool has only ${poolSize}${shared}.`,
+        `Random rule ${i + 1} needs ${rule.count} questions but its pool has only ${poolSize}${shared}${unusable}.`,
       );
     }
     return stat;

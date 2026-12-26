@@ -13,6 +13,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { audienceText, type ExamAudience } from "@/lib/exams/audience";
 import type { ExamPermissions } from "@/lib/exams/phase";
 import type { ActionResult } from "@/lib/server/action-result";
 import {
@@ -27,12 +28,14 @@ export function ExamLifecycleActions({
   title,
   permissions,
   ready,
+  audience,
 }: {
   examId: string;
   title: string;
   permissions: ExamPermissions;
   /** False while the builder checklist still shows problems. */
   ready: boolean;
+  audience: ExamAudience;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -119,7 +122,7 @@ export function ExamLifecycleActions({
         open={confirm === "publish"}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={`Publish “${title}”?`}
-        description="Questions are frozen at this moment: later edits elsewhere will not change this exam. Assigned students will see it on their dashboard. You can unpublish until the first student starts."
+        description={`${audienceText(audience)} The questions are locked. You can unpublish until the first student starts.`}
         confirmLabel="Publish exam"
         onConfirm={() => run(() => publishExamAction(examId))}
       />

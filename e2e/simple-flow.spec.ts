@@ -30,24 +30,24 @@ let photoSrc = "";
 test("sign-up asks students, not teachers, for their batch", async ({ page }) => {
   await page.goto("/register");
   await expect(page.getByRole("radio", { name: /I am a student/ })).toBeChecked();
-  await expect(page.getByLabel("Batch number")).toBeVisible();
+  await expect(page.getByLabel("Batch", { exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /I am a teacher/ }).check();
-  await expect(page.getByLabel("Batch number")).toBeHidden();
+  await expect(page.getByLabel("Batch", { exact: true })).toBeHidden();
   await expect(page.getByRole("button", { name: "Create teacher account" })).toBeVisible();
 });
 
 test.describe("teacher", () => {
   test.use({ storageState: AUTH_FILE.teacher });
 
-  test("sees their class and writes a question inside an exam", async ({ page }) => {
+  test("sees their course and writes a question inside an exam", async ({ page }) => {
     const { draftExamId } = readFixture();
 
     await page.goto("/teacher/classes");
     const card = page.getByRole("listitem").filter({ hasText: E2E.subjectCode });
-    await card.getByRole("link", { name: "Class details" }).click();
+    await card.getByRole("link", { name: "Course details" }).click();
     await expect(page).toHaveURL(/\/teacher\/classes\/[^/]+$/);
-    await expect(page.getByText("About this class")).toBeVisible();
-    await expectNoSeriousA11yViolations(page, "class details");
+    await expect(page.getByText("About this course")).toBeVisible();
+    await expectNoSeriousA11yViolations(page, "course details");
 
     await page.goto(`/teacher/exams/${draftExamId}/edit`);
     await page.getByRole("link", { name: "Add question" }).click();
@@ -55,6 +55,8 @@ test.describe("teacher", () => {
     await page.getByRole("radio", { name: /Written answer/ }).check();
     const stem = `${EXAM_QUESTION_PREFIX} ${Date.now()}: explain normalisation.`;
     await page.getByLabel("Question text").fill(stem);
+    await page.getByLabel("Model answer").fill("Splitting tables to avoid repeated data.");
+    await page.getByRole("textbox", { name: "Marks", exact: true }).fill("5");
     await expectNoSeriousA11yViolations(page, "question inside an exam");
     await page.getByRole("button", { name: "Add to exam" }).click();
 

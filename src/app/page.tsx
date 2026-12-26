@@ -12,7 +12,7 @@ const FEATURES = [
   {
     emoji: "magic-wand",
     title: "Instant auto-grading",
-    body: "Choice, true/false, short-answer and numeric questions are graded on the server the moment you submit, including partial credit and negative marking.",
+    body: "MCQs are graded the moment you submit. Written answers are marked against the teacher's model answer, and the teacher can change any mark.",
   },
   {
     emoji: "stopwatch",
@@ -40,7 +40,8 @@ async function selfRegistrationOpen(): Promise<boolean> {
 async function HeaderSignUp() {
   if (!(await selfRegistrationOpen())) return null;
   return (
-    <Button asChild>
+    // Phones have no room for it; the same button is right below.
+    <Button asChild className="max-sm:hidden">
       <Link href="/register">Get started</Link>
     </Button>
   );
@@ -94,7 +95,7 @@ export default function LandingPage() {
       </header>
 
       <main id="main" className="flex-1">
-        <section className="mx-auto max-w-5xl px-4 pt-20 pb-16 text-center sm:px-6 sm:pt-28">
+        <section className="mx-auto max-w-5xl px-4 pt-12 pb-12 text-center sm:px-6 sm:pt-28">
           <p className="mb-6 inline-flex items-center gap-1.5 rounded-lg bg-(--area-tint) px-3 py-1.5 text-sm font-medium text-primary">
             Online Examination &amp; Quiz System
           </p>
@@ -102,8 +103,8 @@ export default function LandingPage() {
             Run exams online. Get grades in seconds.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-muted-foreground">
-            {APP_TAGLINE} Teachers create exams for their classes and invite a batch; students take
-            them and see their auto-graded result.
+            {APP_TAGLINE} Teachers create an exam for a batch and all its students are invited;
+            students take it and see their auto-graded result.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Suspense fallback={<SignInButton />}>

@@ -16,6 +16,12 @@ export class AccountSuspendedError extends CredentialsSignin {
 export class AccountPendingError extends CredentialsSignin {
   override code = "account_pending";
 }
+export class BatchRequiredError extends CredentialsSignin {
+  override code = "batch_required";
+}
+export class BatchMismatchError extends CredentialsSignin {
+  override code = "batch_mismatch";
+}
 export class LoginRateLimitedError extends CredentialsSignin {
   override code = "rate_limited";
 }
@@ -26,6 +32,9 @@ export const LOGIN_ERROR_MESSAGES: Record<string, string> = {
   account_suspended: "This account has been suspended. Contact your administrator.",
   account_pending:
     "Your teacher account is waiting for an administrator to approve it. You will get an email.",
+  batch_required: "Choose your batch, then sign in again.",
+  batch_mismatch:
+    "This is not your batch. Choose the batch you signed up with. If an administrator moved you, choose the new one.",
   rate_limited: "Too many sign-in attempts. Please wait a few minutes and try again.",
 };
 

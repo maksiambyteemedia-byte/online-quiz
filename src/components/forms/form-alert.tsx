@@ -1,4 +1,4 @@
-import { CircleCheckIcon, OctagonAlertIcon } from "lucide-react";
+import { CircleCheckIcon, InfoIcon, OctagonAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
@@ -7,7 +7,7 @@ export function FormAlert({
   variant,
   children,
 }: {
-  variant: "error" | "success";
+  variant: "error" | "success" | "info";
   children: ReactNode;
 }) {
   const isError = variant === "error";
@@ -17,7 +17,7 @@ export function FormAlert({
       role={isError ? "alert" : "status"}
       aria-live={isError ? "assertive" : "polite"}
     >
-      {isError ? <OctagonAlertIcon /> : <CircleCheckIcon />}
+      {isError ? <OctagonAlertIcon /> : variant === "info" ? <InfoIcon /> : <CircleCheckIcon />}
       <AlertDescription>{children}</AlertDescription>
     </Alert>
   );

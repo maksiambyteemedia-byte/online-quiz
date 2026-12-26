@@ -8,7 +8,9 @@ import {
   examAssignedMessage,
   examStartingMessage,
   NOTIFICATION_CTA,
+  resultChangedMessage,
   resultMarkedMessage,
+  resultNotice,
   resultsPublishedMessage,
   teacherSignedUpMessage,
   teacherApprovedMessage,
@@ -214,7 +216,11 @@ export async function notifyTeacherApproved(db: Db, teacherId: string): Promise<
   ]);
 }
 
-/** "Results available" for every student with a finished attempt, once results are visible. */
+/**
+ * "Results available" for every student with a completely marked attempt, once results are
+ * visible. A student who still waits for a mark, or was already told "Result ready", is left out:
+ * the first gets "Result ready" when marking is done.
+ */
 export async function notifyResultsPublished(db: Db, examId: string, now: Date): Promise<string[]> {
   const exam = await db.exam.findUnique({ where: { id: examId }, select: EXAM_INFO });
   if (!exam || exam.status === "DRAFT" || !isResultReleased(exam, now)) return [];
@@ -222,13 +228,23 @@ export async function notifyResultsPublished(db: Db, examId: string, now: Date):
   const students = await db.user.findMany({
     where: {
       status: "ACTIVE",
-      attempts: { some: { examId, status: { not: "IN_PROGRESS" } } },
+      attempts: { some: { examId, result: { status: "FINAL" } } },
     },
-    select: { id: true },
+    select: {
+      id: true,
+      attempts: { where: { examId, result: { status: "FINAL" } }, select: { id: true } },
+    },
   });
+  const told = await sentKeys(
+    db,
+    students.flatMap((s) => s.attempts.map((a) => dedupeKeys.resultMarked(a.id))),
+  );
+  const waiting = students.filter(
+    (s) => !s.attempts.every((a) => told.has(dedupeKeys.resultMarked(a.id))),
+  );
   return createNotifications(
     db,
-    students.map((s) => ({
+    waiting.map((s) => ({
       ...message,
       userId: s.id,
       type: "RESULT_PUBLISHED",
@@ -237,11 +253,26 @@ export async function notifyResultsPublished(db: Db, examId: string, now: Date):
   );
 }
 
+/** Which of these notices exist already. */
+async function sentKeys(db: Db, keys: readonly string[]): Promise<Set<string>> {
+  if (keys.length === 0) return new Set();
+  const rows = await db.notification.findMany({
+    where: { dedupeKey: { in: [...keys] } },
+    select: { dedupeKey: true },
+  });
+  return new Set(rows.map((r) => r.dedupeKey));
+}
+
 /**
- * "Marked" for the student once the teacher has marked every answer of an attempt, if the
- * student may already see the result (otherwise "Results available" tells them later).
+ * Tells the student that an attempt is completely marked, or that its marks changed since they
+ * were told. Nothing is sent while results are hidden: "Results available" tells them later.
  */
-export async function notifyResultMarked(db: Db, attemptId: string, now: Date): Promise<string[]> {
+export async function notifyResultMarked(
+  db: Db,
+  attemptId: string,
+  now: Date,
+  change: { wasFinal: boolean; scoreChanged: boolean } = { wasFinal: false, scoreChanged: false },
+): Promise<string[]> {
   const attempt = await db.attempt.findUnique({
     where: { id: attemptId },
     select: {
@@ -259,15 +290,63 @@ export async function notifyResultMarked(db: Db, attemptId: string, now: Date): 
   ) {
     return [];
   }
-  const { exam } = attempt;
+  const exam = { ...attempt.exam, subjectCode: attempt.exam.subject.code };
+  const readyKey = dedupeKeys.resultMarked(attemptId);
+  const publishedKey = dedupeKeys.resultsPublished(exam.id, attempt.studentId);
+  const sent = await sentKeys(db, [readyKey, publishedKey]);
+  const notice = resultNotice({
+    readySent: sent.has(readyKey),
+    publishedSent: sent.has(publishedKey),
+    ...change,
+  });
+  if (notice === null) return [];
   return createNotifications(db, [
     {
-      ...resultMarkedMessage({ ...exam, subjectCode: exam.subject.code }, attemptId),
+      ...(notice === "ready"
+        ? resultMarkedMessage(exam, attemptId)
+        : resultChangedMessage(exam, attemptId)),
       userId: attempt.studentId,
       type: "RESULT_PUBLISHED",
-      dedupeKey: dedupeKeys.resultMarked(attemptId),
+      dedupeKey: notice === "ready" ? readyKey : dedupeKeys.resultChanged(attemptId, now),
     },
   ]);
+}
+
+/**
+ * "Result ready" for complete results nobody was told about, in exams that publish on their own:
+ * attempts that ran out of time and were closed by a page view or the daily job. Only exams with
+ * a kind, so results students have long seen in older exams stay quiet.
+ */
+export async function notifyUnannouncedResults(
+  db: Db,
+  where: { examId?: string; attemptId?: string },
+  now: Date,
+): Promise<string[]> {
+  const attempts = await db.attempt.findMany({
+    where: {
+      ...(where.attemptId ? { id: where.attemptId } : {}),
+      submittedAt: { gt: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) },
+      result: { status: "FINAL" },
+      exam: {
+        kind: { not: null },
+        resultsVisibility: "IMMEDIATE",
+        ...(where.examId ? { id: where.examId } : {}),
+      },
+    },
+    select: { id: true },
+    orderBy: { submittedAt: "desc" },
+    take: 2000,
+  });
+  const sent = await sentKeys(
+    db,
+    attempts.map((a) => dedupeKeys.resultMarked(a.id)),
+  );
+  const ids: string[] = [];
+  for (const { id } of attempts) {
+    if (!sent.has(dedupeKeys.resultMarked(id)))
+      ids.push(...(await notifyResultMarked(db, id, now)));
+  }
+  return ids;
 }
 
 /** Daily: exams opening within 24 hours, for assigned students (cron). */

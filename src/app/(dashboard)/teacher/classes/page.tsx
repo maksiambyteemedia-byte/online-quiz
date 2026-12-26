@@ -6,7 +6,7 @@ import { ClassCards } from "@/features/classes/components/class-cards";
 import { listTeacherClasses } from "@/features/classes/queries";
 import { requireRole } from "@/lib/rbac/guards";
 
-export const metadata: Metadata = { title: "My classes" };
+export const metadata: Metadata = { title: "My courses" };
 
 export default async function MyClassesPage() {
   const user = await requireRole("TEACHER");
@@ -14,14 +14,14 @@ export default async function MyClassesPage() {
   return (
     <>
       <PageHeader
-        title="My classes"
-        description="The classes an administrator assigned to you. Open one for its details and exams."
+        title="My courses"
+        description="The courses an administrator assigned to you. You can also create exams for the courses of any batch."
       />
       {classes.length === 0 ? (
         <EmptyState
           icon={BookOpenIcon}
-          title="No classes yet"
-          description="An administrator assigns the classes you teach. Ask them to add you."
+          title="No courses assigned to you"
+          description="You do not need this to work: open a batch and create an exam in any of its courses."
         />
       ) : (
         <ClassCards classes={classes} />
