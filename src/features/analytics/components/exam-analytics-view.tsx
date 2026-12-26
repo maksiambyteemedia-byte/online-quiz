@@ -80,7 +80,7 @@ export function ExamAnalyticsView({ data }: { data: ExamAnalytics }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-label="Summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Students finished"
           value={participation.finished}

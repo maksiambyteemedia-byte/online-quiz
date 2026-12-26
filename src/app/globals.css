@@ -298,3 +298,25 @@
 html [data-sonner-toaster][data-sonner-theme="light"] {
   --success-text: hsl(140, 100%, 22%);
 }
+
+/* Wide content (tables, long words) must scroll or wrap inside a grid column, not widen the page. */
+@layer base {
+  .grid > * {
+    min-width: 0;
+  }
+}
+
+/* Fingers need bigger targets than a mouse pointer. */
+@media (pointer: coarse) {
+  [data-slot="button"]:is([data-size="default"], [data-size="lg"], [data-size="icon"]),
+  [data-slot="input"],
+  select[data-slot="native-select"][data-size="default"] {
+    min-height: 2.75rem;
+  }
+  [data-slot="button"][data-size="icon"] {
+    min-width: 2.75rem;
+  }
+  [data-slot="button"][data-size="sm"] {
+    min-height: 2.5rem;
+  }
+}

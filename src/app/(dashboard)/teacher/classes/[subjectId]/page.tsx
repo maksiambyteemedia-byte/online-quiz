@@ -79,15 +79,15 @@ export default async function ClassDetailsPage({
                     <TableRow>
                       <TableHead>Exam</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Opens</TableHead>
-                      <TableHead className="text-right">Questions</TableHead>
-                      <TableHead className="text-right">Finished</TableHead>
+                      <TableHead className="hidden sm:table-cell">Opens</TableHead>
+                      <TableHead className="hidden text-right sm:table-cell">Questions</TableHead>
+                      <TableHead className="hidden text-right sm:table-cell">Finished</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {data.exams.map((e) => (
                       <TableRow key={e.id}>
-                        <TableCell>
+                        <TableCell className="whitespace-normal">
                           <Link
                             href={`/teacher/exams/${e.id}`}
                             className="font-medium underline-offset-4 hover:underline"
@@ -98,13 +98,13 @@ export default async function ClassDetailsPage({
                         <TableCell>
                           <ExamPhaseBadge phase={e.phase} />
                         </TableCell>
-                        <TableCell className="whitespace-nowrap">
+                        <TableCell className="hidden whitespace-nowrap sm:table-cell">
                           <LocalTime iso={e.startsAt.toISOString()} timeStyle="short" />
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell className="hidden text-right tabular-nums sm:table-cell">
                           {e._count.questions}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell className="hidden text-right tabular-nums sm:table-cell">
                           {e._count.attempts}
                         </TableCell>
                       </TableRow>

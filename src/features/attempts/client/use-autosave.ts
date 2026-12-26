@@ -6,7 +6,7 @@ import type { StoredResponse } from "@/lib/exams/responses";
 import type { StudentQuestion } from "@/lib/exams/student-view";
 
 export type LocalAnswer = { response: StoredResponse | null; flagged: boolean; revision: number };
-export type SaveStatus = "saved" | "saving" | "offline" | "error";
+export type SaveStatus = "saved" | "saving" | "offline" | "error" | "signedout";
 
 type BatchItem = {
   answerId: string;
@@ -19,6 +19,8 @@ type BatchItem = {
 const DEBOUNCE_MS = 800;
 const HEARTBEAT_MS = 30_000;
 const MAX_RETRY_MS = 30_000;
+
+class SignedOutError extends Error {}
 
 function readStorage(key: string): Record<string, LocalAnswer> {
   try {
@@ -169,6 +171,7 @@ export function useAutosave(opts: {
         onClosed();
         return false;
       }
+      if (res.status === 401) throw new SignedOutError();
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as {
         serverNow: string;
@@ -218,8 +221,10 @@ export function useAutosave(opts: {
       const clean = dirtyIds().length === 0;
       setStatus(clean ? "saved" : "saving");
       return clean;
-    } catch {
-      setStatus(navigator.onLine ? "error" : "offline");
+    } catch (error) {
+      setStatus(
+        error instanceof SignedOutError ? "signedout" : navigator.onLine ? "error" : "offline",
+      );
       schedule(retryDelay.current);
       retryDelay.current = Math.min(retryDelay.current * 2, MAX_RETRY_MS);
       return false;
@@ -290,6 +295,9 @@ export function useAutosave(opts: {
     [dirtyIds],
   );
 
+  /** The server closed the attempt (deadline passed, or submitted in another tab). */
+  const isClosed = useCallback(() => closed.current, []);
+
   /** Stop sending while a submission is in flight; resume if it fails. */
   const pause = useCallback(() => {
     paused.current = true;
@@ -317,6 +325,8 @@ export function useAutosave(opts: {
     const onOffline = () => setStatus("offline");
     const onHidden = () => {
       if (document.visibilityState === "hidden") beacon();
+      // Back from signing in again, for example: do not wait for the next retry.
+      else if (dirtyIds().length > 0) schedule(0);
     };
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -332,5 +342,16 @@ export function useAutosave(opts: {
     };
   }, [beacon, dirtyIds, schedule]);
 
-  return { answers, status, invalid, invalidIds, setAnswer, flushAll, pause, resume, clearLocal };
+  return {
+    answers,
+    status,
+    invalid,
+    invalidIds,
+    isClosed,
+    setAnswer,
+    flushAll,
+    pause,
+    resume,
+    clearLocal,
+  };
 }

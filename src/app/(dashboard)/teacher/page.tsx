@@ -45,7 +45,10 @@ export default async function TeacherOverviewPage() {
         }
       />
 
-      <section aria-label="At a glance" className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="At a glance"
+        className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+      >
         <StatCard label="Batches" value={batches.length} icon={UsersRoundIcon} />
         <Link
           href="/teacher/exams"

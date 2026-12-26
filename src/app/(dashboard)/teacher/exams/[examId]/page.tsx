@@ -70,7 +70,10 @@ export default async function ExamOverviewPage({ params }: PageProps<"/teacher/e
         }
       />
 
-      <section aria-label="Key figures" className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="Key figures"
+        className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+      >
         <StatCard label="Questions per attempt" value={plan.questionsPerAttempt} />
         <StatCard
           label="Total marks"
@@ -93,7 +96,7 @@ export default async function ExamOverviewPage({ params }: PageProps<"/teacher/e
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <dl className="grid gap-3 text-sm sm:grid-cols-[11rem_1fr]">
+            <dl className="grid grid-cols-[7rem_1fr] gap-3 text-sm sm:grid-cols-[11rem_1fr]">
               <dt className="text-muted-foreground">Opens</dt>
               <dd>
                 <LocalTime iso={exam.startsAt.toISOString()} dateStyle="full" timeStyle="short" />
