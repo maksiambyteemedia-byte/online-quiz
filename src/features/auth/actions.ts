@@ -85,12 +85,16 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
     return failure("Self-registration is turned off. Ask your administrator for an account.");
   }
 
-  const limit = await rateLimit(rateLimitKey("register:ip", ip), RATE_LIMITS.registerPerIp);
-  if (!limit.ok) return failure(rateLimitedMessage(limit.retryAfterSeconds));
-
+  // Validated first, so mistakes in the form do not use up the limit.
   const parsed = parseInput(registerSchema, input);
   if (!parsed.ok) return parsed.result;
   const { name, email, password, role, batchCode } = parsed.data;
+
+  const limit = await rateLimitAll([
+    { key: rateLimitKey("register:ip", ip), rule: RATE_LIMITS.registerPerIp },
+    { key: rateLimitKey("register:email", email), rule: RATE_LIMITS.registerPerEmail },
+  ]);
+  if (!limit.ok) return failure(rateLimitedMessage(limit.retryAfterSeconds));
 
   // Students type their batch number (when there are batches).
   let groupId: string | undefined;
@@ -225,6 +229,11 @@ export async function verifyEmailAction(rawToken: string, password: string): Pro
 
   const token = tokenSchema.safeParse(rawToken);
   if (!token.success) return failure(TOKEN_ERRORS.invalid);
+  const perToken = await rateLimit(
+    rateLimitKey("verify:token", hashToken(token.data)),
+    RATE_LIMITS.verifyPerToken,
+  );
+  if (!perToken.ok) return failure(rateLimitedMessage(perToken.retryAfterSeconds));
 
   // The link proves ownership of the inbox; the password proves that the person confirming is
   // the one who created the account. Checked before the token is used up.

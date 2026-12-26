@@ -2,10 +2,10 @@
 
 import { CameraIcon, Loader2Icon, Trash2Icon } from "lucide-react";
 import Image from "next/image";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { MAX_PHOTOS_PER_ANSWER, type AnswerPhotoView } from "@/lib/images/answer-photo-view";
-import { shrinkIfLarge } from "@/lib/images/shrink-in-browser";
+import type { PhotoStatus } from "./use-answer-photos";
 
 /**
  * Written answers: the student writes on paper, takes a photo of each page (phone camera or a
@@ -13,71 +13,32 @@ import { shrinkIfLarge } from "@/lib/images/shrink-in-browser";
  * batch), so they survive a reload; they can be removed until the attempt ends.
  */
 export function AnswerPhotoUpload({
-  attemptId,
-  answerId,
   photos,
-  onPhotosChange,
+  status,
+  onUpload,
+  onRemove,
+  onPickerOpen,
+  onPickerClose,
 }: {
-  attemptId: string;
-  answerId: string;
   photos: AnswerPhotoView[];
-  onPhotosChange: (photos: AnswerPhotoView[]) => void;
+  status: PhotoStatus;
+  onUpload: (files: File[]) => void;
+  onRemove: (photoId: string) => void;
+  /** The camera or file picker opens: leaving the page for it is expected. */
+  onPickerOpen: () => void;
+  onPickerClose: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
-  // "upload" while uploading, or the id of the photo being removed.
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const base = `/api/attempts/${encodeURIComponent(attemptId)}/answers/${encodeURIComponent(answerId)}/photos`;
+  const { busy, error } = status;
   const full = photos.length >= MAX_PHOTOS_PER_ANSWER;
 
-  const upload = async (files: File[]) => {
-    setError(null);
-    setBusy("upload");
-    let current = photos;
-    try {
-      for (const file of files.slice(0, MAX_PHOTOS_PER_ANSWER - current.length)) {
-        const body = new FormData();
-        body.append("file", await shrinkIfLarge(file), file.name || "page.jpg");
-        const response = await fetch(base, { method: "POST", body });
-        const json = (await response.json().catch(() => null)) as {
-          photo?: AnswerPhotoView;
-          error?: string;
-        } | null;
-        if (!response.ok || !json?.photo) {
-          setError(json?.error ?? "The photo could not be uploaded. Please try again.");
-          break;
-        }
-        current = [...current, json.photo];
-        onPhotosChange(current);
-      }
-    } catch {
-      setError("The photo could not be uploaded. Check your connection and try again.");
-    } finally {
-      setBusy(null);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  };
-
-  const remove = async (photo: AnswerPhotoView) => {
-    setError(null);
-    setBusy(photo.id);
-    try {
-      const response = await fetch(`${base}/${encodeURIComponent(photo.id)}`, {
-        method: "DELETE",
-      });
-      if (!response.ok) {
-        const json = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(json?.error ?? "The photo could not be removed. Please try again.");
-        return;
-      }
-      onPhotosChange(photos.filter((p) => p.id !== photo.id));
-    } catch {
-      setError("The photo could not be removed. Check your connection and try again.");
-    } finally {
-      setBusy(null);
-    }
-  };
+  // React has no typed onCancel for file inputs, so listen to the element itself.
+  useEffect(() => {
+    const input = inputRef.current;
+    input?.addEventListener("cancel", onPickerClose);
+    return () => input?.removeEventListener("cancel", onPickerClose);
+  }, [onPickerClose]);
 
   return (
     <section aria-label="Photos of your written answer" className="flex flex-col gap-3">
@@ -90,9 +51,13 @@ export function AnswerPhotoUpload({
           className="sr-only"
           aria-label="Take or choose photos of your written answer"
           aria-describedby={hintId}
+          disabled={busy !== null || full}
+          onClick={onPickerOpen}
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
-            if (files.length > 0) void upload(files);
+            event.target.value = ""; // so the same file can be chosen again
+            onPickerClose();
+            if (files.length > 0) onUpload(files);
           }}
         />
         <Button
@@ -144,7 +109,7 @@ export function AnswerPhotoUpload({
                 variant="ghost"
                 size="sm"
                 disabled={busy !== null}
-                onClick={() => void remove(photo)}
+                onClick={() => onRemove(photo.id)}
                 aria-label={`Remove page ${index + 1}`}
               >
                 {busy === photo.id ? (

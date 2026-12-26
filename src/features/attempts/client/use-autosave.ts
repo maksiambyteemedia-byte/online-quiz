@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { applyRejections } from "@/lib/exams/autosave-ack";
 import type { StoredResponse } from "@/lib/exams/responses";
 import type { StudentQuestion } from "@/lib/exams/student-view";
 
@@ -71,6 +72,18 @@ export function useAutosave(opts: {
   const [initial] = useState(() => initialAnswers(storageKey, questions));
   const [answers, setAnswers] = useState(initial);
   const [status, setStatus] = useState<SaveStatus>("saved");
+
+  // Answers the server refused, with the reason. The ref lets a submit check it at once.
+  const [invalid, setInvalid] = useState<Record<string, string>>({});
+  const invalidRef = useRef(invalid);
+  const updateInvalid = useCallback((clear: readonly string[], add: Record<string, string>) => {
+    const next = { ...invalidRef.current };
+    for (const id of clear) delete next[id];
+    Object.assign(next, add);
+    invalidRef.current = next;
+    setInvalid(next);
+  }, []);
+  const invalidIds = useCallback(() => Object.keys(invalidRef.current), []);
 
   const latest = useRef(initial);
   // Server-acknowledged revision and reported time, per answer.
@@ -182,10 +195,18 @@ export function useAutosave(opts: {
       }
       for (const s of json.saved)
         acked.current[s.answerId] = Math.max(acked.current[s.answerId] ?? 0, s.revision);
-      for (const r of json.rejected) {
-        // Drop rejected changes instead of retrying them forever.
-        acked.current[r.answerId] = latest.current[r.answerId]?.revision ?? 0;
-      }
+      const refused = applyRejections({
+        rejected: json.rejected,
+        sent: Object.fromEntries(batch.map((item) => [item.answerId, item.revision])),
+        latest: Object.fromEntries(
+          Object.entries(latest.current).map(([id, a]) => [id, a.revision]),
+        ),
+        acked: acked.current,
+      });
+      acked.current = refused.acked;
+      const settled = [...json.saved, ...json.conflicts].map((s) => s.answerId);
+      if (settled.some((id) => id in invalidRef.current) || json.rejected.length > 0)
+        updateInvalid(settled, refused.errors);
       for (const item of batch) {
         reportedTime.current[item.answerId] = Math.max(
           reportedTime.current[item.answerId] ?? 0,
@@ -219,6 +240,7 @@ export function useAutosave(opts: {
     onServerTime,
     persist,
     schedule,
+    updateInvalid,
   ]);
 
   useEffect(() => {
@@ -236,11 +258,12 @@ export function useAutosave(opts: {
       };
       latest.current = { ...latest.current, [answerId]: next };
       setAnswers(latest.current);
+      if ("response" in patch && answerId in invalidRef.current) updateInvalid([answerId], {});
       persist();
       setStatus("saving");
       schedule(DEBOUNCE_MS);
     },
-    [persist, schedule],
+    [persist, schedule, updateInvalid],
   );
 
   /** Sends what is unsaved even while the page is being closed. */
@@ -309,5 +332,5 @@ export function useAutosave(opts: {
     };
   }, [beacon, dirtyIds, schedule]);
 
-  return { answers, status, setAnswer, flushAll, pause, resume, clearLocal };
+  return { answers, status, invalid, invalidIds, setAnswer, flushAll, pause, resume, clearLocal };
 }

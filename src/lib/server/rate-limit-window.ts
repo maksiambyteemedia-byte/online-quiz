@@ -42,10 +42,16 @@ export const RATE_LIMITS = {
   loginPerEmailIp: { limit: 5, windowSeconds: 15 * 60 },
   // A looser ceiling against guessing one account from many addresses.
   loginPerEmail: { limit: 50, windowSeconds: 15 * 60 },
-  registerPerIp: { limit: 5, windowSeconds: 60 * 60 },
-  emailLinkPerIp: { limit: 5, windowSeconds: 15 * 60 },
+  // A whole class signs up, asks for links and confirms from one address too. The strict limits
+  // are per email, so nobody's inbox can be flooded.
+  registerPerIp: { limit: 200, windowSeconds: 60 * 60 },
+  registerPerEmail: { limit: 5, windowSeconds: 60 * 60 },
+  emailLinkPerIp: { limit: 60, windowSeconds: 15 * 60 },
   emailLinkPerEmail: { limit: 3, windowSeconds: 15 * 60 },
-  tokenConsumePerIp: { limit: 20, windowSeconds: 15 * 60 },
+  // Tokens are long and random, so guessing is hopeless; this only stops runaway clients.
+  tokenConsumePerIp: { limit: 200, windowSeconds: 15 * 60 },
+  // Confirming an email also asks for the password: few guesses per link.
+  verifyPerToken: { limit: 10, windowSeconds: 15 * 60 },
   changePasswordPerUser: { limit: 5, windowSeconds: 15 * 60 },
   // Autosave is debounced (~1 request per answer change); this only stops runaway clients.
   answersPerAttempt: { limit: 900, windowSeconds: 10 * 60 },

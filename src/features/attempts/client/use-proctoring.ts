@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isPhotoBreak } from "@/lib/domain/photo-break";
 
 type EventType = "TAB_HIDDEN" | "WINDOW_BLUR" | "FULLSCREEN_EXIT";
 type ProctorEvent = {
@@ -12,6 +13,8 @@ type ProctorEvent = {
 
 /** Ignore very short focus losses (OS notifications, permission prompts). */
 const MIN_BLUR_MS = 2000;
+/** Browsers differ in whether the page regains focus before or after a photo is chosen. */
+const PICKER_SETTLE_MS = 1500;
 
 /**
  * Integrity signals, transparently: the student is told about every recorded event, the
@@ -32,6 +35,9 @@ export function useProctoring(opts: {
 
   const hiddenAt = useRef<number | null>(null);
   const blurAt = useRef<number | null>(null);
+  // When the camera or file picker for an answer photo was opened (null = not open).
+  const pickerAt = useRef<number | null>(null);
+  const pickerTimer = useRef<number | undefined>(undefined);
   const [isFullscreen, setIsFullscreen] = useState(
     () => typeof document !== "undefined" && !!document.fullscreenElement,
   );
@@ -62,6 +68,10 @@ export function useProctoring(opts: {
         blurAt.current = null;
       } else if (hiddenAt.current !== null) {
         const awayMs = Date.now() - hiddenAt.current;
+        if (isPhotoBreak(pickerAt.current, Date.now())) {
+          hiddenAt.current = null;
+          return;
+        }
         send({
           type: "TAB_HIDDEN",
           occurredAt: new Date(hiddenAt.current).toISOString(),
@@ -80,7 +90,7 @@ export function useProctoring(opts: {
       const awayMs = Date.now() - blurAt.current;
       const startedAt = blurAt.current;
       blurAt.current = null;
-      if (awayMs >= MIN_BLUR_MS) {
+      if (awayMs >= MIN_BLUR_MS && !isPhotoBreak(pickerAt.current, Date.now())) {
         send({
           type: "WINDOW_BLUR",
           occurredAt: new Date(startedAt).toISOString(),
@@ -93,7 +103,8 @@ export function useProctoring(opts: {
     const onFullscreen = () => {
       const active = !!document.fullscreenElement;
       setIsFullscreen(active);
-      if (!active && requireFullscreen) {
+      // Some browsers leave fullscreen to show the file picker.
+      if (!active && requireFullscreen && !isPhotoBreak(pickerAt.current, Date.now())) {
         send({
           type: "FULLSCREEN_EXIT",
           occurredAt: new Date().toISOString(),
@@ -104,7 +115,7 @@ export function useProctoring(opts: {
     };
     // If the page is closed while hidden, record the departure anyway.
     const onPageHide = () => {
-      if (hiddenAt.current !== null) {
+      if (hiddenAt.current !== null && !isPhotoBreak(pickerAt.current, Date.now())) {
         send(
           {
             type: "TAB_HIDDEN",
@@ -136,5 +147,16 @@ export function useProctoring(opts: {
     }
   }, []);
 
-  return { isFullscreen, enterFullscreen };
+  const onPickerOpen = useCallback(() => {
+    window.clearTimeout(pickerTimer.current);
+    pickerAt.current = Date.now();
+  }, []);
+  const onPickerClose = useCallback(() => {
+    window.clearTimeout(pickerTimer.current);
+    pickerTimer.current = window.setTimeout(() => {
+      pickerAt.current = null;
+    }, PICKER_SETTLE_MS);
+  }, []);
+
+  return { isFullscreen, enterFullscreen, onPickerOpen, onPickerClose };
 }

@@ -114,6 +114,9 @@ the ERD source is `docs/erd.mmd`.
 - Exam runner hooks (`src/features/attempts/client/`) must return stable identities
   (`useMemo`/`useCallback`): effects depend on them, and an unstable object re-runs effects on
   every timer tick.
+- Exam runner state: refused answers are in `useAutosave().invalid` (`src/lib/exams/autosave-ack.ts`);
+  photo uploads live in `use-answer-photos.ts` so they survive moving between questions, and
+  submitting checks `pending`. Camera use is excused by `src/lib/domain/photo-break.ts`.
 - Form field ids come from `useFieldId` (`src/hooks/use-field-id.ts`; `TextField` does it itself):
   after a client navigation Next keeps the previous page hidden in the DOM, so fixed ids clash.
 

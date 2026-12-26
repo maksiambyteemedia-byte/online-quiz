@@ -33,12 +33,12 @@ import { useIsClient } from "@/hooks/use-is-client";
 import { formatCountdown, SAVE_GRACE_MS } from "@/lib/domain/timing";
 import { isAnswered } from "@/lib/exams/responses";
 import type { StudentQuestion } from "@/lib/exams/student-view";
-import type { AnswerPhotoView } from "@/lib/images/answer-photo-view";
 import { QUESTION_TYPE_LABEL } from "@/lib/questions/constants";
 import { cn } from "@/lib/utils";
 import { AnswerPhotoUpload } from "./answer-photo-upload";
 import { QuestionInput } from "./question-input";
 import { QuestionNavigator } from "./question-navigator";
+import { useAnswerPhotos } from "./use-answer-photos";
 import { useAutosave, type SaveStatus } from "./use-autosave";
 import { useProctoring } from "./use-proctoring";
 import { useServerClock } from "./use-server-clock";
@@ -147,18 +147,29 @@ function Runner({
     onDeadline,
     onConflict,
   });
-  const { answers, setAnswer, flushAll, pause, resume, clearLocal } = autosave;
+  const { answers, invalid, invalidIds, setAnswer, flushAll, pause, resume, clearLocal } = autosave;
 
   // Photos of handwritten pages are stored by their own requests; kept here for "answered".
-  const [photos, setPhotos] = useState<Record<string, AnswerPhotoView[]>>(() =>
-    Object.fromEntries(questions.map((q) => [q.answerId, q.photos])),
-  );
+  const {
+    photos,
+    status: photoStatus,
+    upload: uploadPhotos,
+    remove: removePhoto,
+    pending: pendingPhotos,
+  } = useAnswerPhotos(attemptId, questions);
+  const photosBusy = Object.values(photoStatus).some((s) => s.busy !== null);
+  const photosFailed = Object.values(photoStatus).some((s) => s.error !== null);
   const withPhotos = new Set(answerIds.filter((id) => (photos[id]?.length ?? 0) > 0));
 
   // ── Submission ─────────────────────────────────────────────────────────
   const submit = useCallback(
     async (auto: boolean) => {
       if (finished.current || submitting.current) return;
+      // A photo that arrives after submitting is refused, so let it finish first.
+      if (!auto && pendingPhotos.busy) {
+        toast.info("A photo is still uploading. Submit again when it is done.");
+        return;
+      }
       submitting.current = true;
       // At time-up, ask once whether the exam was extended.
       if (auto) {
@@ -184,6 +195,22 @@ function Runner({
       while (auto && !saved && clock.now() < deadline + SAVE_GRACE_MS) {
         await new Promise((r) => setTimeout(r, 500));
         saved = await flushAll(1000);
+      }
+      if (auto) await pendingPhotos.idle(deadline + SAVE_GRACE_MS - clock.now());
+      // The server refused an answer (e.g. letters in a number): show it instead of losing it.
+      const refused = invalidIds();
+      if (!auto && saved && refused.length > 0) {
+        submitting.current = false;
+        setPhase("running");
+        setConfirmSubmit(false);
+        setIndex(
+          Math.max(
+            0,
+            questions.findIndex((q) => refused.includes(q.answerId)),
+          ),
+        );
+        toast.error("Not submitted: correct or clear the answer that could not be saved.");
+        return;
       }
       // Never submit by hand over unsaved answers: submitting closes the attempt for good.
       if (!saved && !auto) {
@@ -231,7 +258,20 @@ function Runner({
         toast.error("Could not reach the server to submit. Check your connection and try again.");
       }
     },
-    [attemptId, clearLocal, clock, deadline, flushAll, onDeadline, pause, resume, router],
+    [
+      attemptId,
+      clearLocal,
+      clock,
+      deadline,
+      flushAll,
+      invalidIds,
+      onDeadline,
+      pause,
+      pendingPhotos,
+      questions,
+      resume,
+      router,
+    ],
   );
 
   // ── Timer ──────────────────────────────────────────────────────────────
@@ -303,7 +343,7 @@ function Runner({
     },
     [setAway],
   );
-  const { isFullscreen, enterFullscreen } = useProctoring({
+  const { isFullscreen, enterFullscreen, onPickerOpen, onPickerClose } = useProctoring({
     attemptId,
     requireFullscreen,
     currentPosition: index,
@@ -346,7 +386,7 @@ function Runner({
           <p className="min-w-0 flex-1 truncate font-medium" title={examTitle}>
             {examTitle}
           </p>
-          <SaveIndicator status={autosave.status} />
+          <SaveIndicator status={Object.keys(invalid).length > 0 ? "invalid" : autosave.status} />
           <div
             className={cn(
               "flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-base font-semibold tabular-nums",
@@ -423,18 +463,19 @@ function Runner({
               key={current.answerId}
               question={current}
               response={local.response}
+              error={invalid[current.answerId]}
               onChange={(response) => setAnswer(current.answerId, { response })}
             />
             {current.type === "ESSAY" ? (
               <div className="mt-4 border-t pt-4">
                 <AnswerPhotoUpload
                   key={current.answerId}
-                  attemptId={attemptId}
-                  answerId={current.answerId}
                   photos={photos[current.answerId] ?? []}
-                  onPhotosChange={(list) =>
-                    setPhotos((prev) => ({ ...prev, [current.answerId]: list }))
-                  }
+                  status={photoStatus[current.answerId] ?? { busy: null, error: null }}
+                  onUpload={(files) => void uploadPhotos(current.answerId, files)}
+                  onRemove={(photoId) => void removePhoto(current.answerId, photoId)}
+                  onPickerOpen={onPickerOpen}
+                  onPickerClose={onPickerClose}
                 />
               </div>
             ) : null}
@@ -502,6 +543,15 @@ function Runner({
                 {flagged} still flagged for review.
               </li>
             ) : null}
+            {photosBusy ? (
+              <li role="status" className="text-amber-800 dark:text-amber-300">
+                A photo is still uploading. You can submit when it is done.
+              </li>
+            ) : photosFailed ? (
+              <li className="text-amber-800 dark:text-amber-300">
+                A photo could not be uploaded. Check your written answers before submitting.
+              </li>
+            ) : null}
             <li className="text-muted-foreground">Time left: {timeText}</li>
           </ul>
           <AlertDialogFooter>
@@ -512,7 +562,7 @@ function Runner({
             >
               Keep working
             </Button>
-            <Button onClick={() => void submit(false)} disabled={phase !== "running"}>
+            <Button onClick={() => void submit(false)} disabled={phase !== "running" || photosBusy}>
               {phase === "submitting" ? (
                 <Loader2Icon className="animate-spin" aria-hidden />
               ) : (
@@ -582,8 +632,13 @@ function Runner({
   );
 }
 
-function SaveIndicator({ status }: { status: SaveStatus }) {
+function SaveIndicator({ status }: { status: SaveStatus | "invalid" }) {
   const map = {
+    invalid: {
+      icon: AlertTriangleIcon,
+      text: "An answer is not saved",
+      className: "text-destructive",
+    },
     saved: { icon: CheckIcon, text: "Saved", className: "text-muted-foreground" },
     saving: { icon: CloudUploadIcon, text: "Saving…", className: "text-muted-foreground" },
     offline: {

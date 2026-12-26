@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RESPONSE_LIMITS, type StoredResponse } from "@/lib/exams/responses";
+import { RESPONSE_LIMITS, toAsciiDigits, type StoredResponse } from "@/lib/exams/responses";
 import type { StudentQuestion } from "@/lib/exams/student-view";
 import { cn } from "@/lib/utils";
 
@@ -15,13 +15,23 @@ const LETTERS = "ABCDEFGH";
 export function QuestionInput({
   question,
   response,
+  error,
   onChange,
 }: {
   question: StudentQuestion;
   response: StoredResponse | null;
+  /** Why the server could not save this answer, if it refused it. */
+  error?: string;
   onChange: (response: StoredResponse | null) => void;
 }) {
   const id = `q-${question.answerId}`;
+  const errorId = `${id}-error`;
+  const problem = error ? (
+    <p id={errorId} role="alert" className="text-sm text-destructive">
+      Not saved. {error}
+    </p>
+  ) : null;
+  const invalidProps = error ? { "aria-invalid": true, "aria-describedby": errorId } : {};
 
   if (
     question.type === "SINGLE_CHOICE" ||
@@ -99,9 +109,15 @@ export function QuestionInput({
           maxLength={RESPONSE_LIMITS.number}
           value={value}
           onChange={(e) =>
-            onChange(e.target.value.trim() ? { kind: "number", value: e.target.value } : null)
+            onChange(
+              e.target.value.trim()
+                ? { kind: "number", value: toAsciiDigits(e.target.value) }
+                : null,
+            )
           }
+          {...invalidProps}
         />
+        {problem}
         <p className="text-xs text-muted-foreground">Use a dot for decimals, e.g. 3.14.</p>
       </div>
     );
@@ -139,6 +155,7 @@ export function QuestionInput({
           {text.trim() ? text.trim().split(/\s+/).length : 0} words · {text.length}/{max} characters
         </p>
       ) : null}
+      {problem}
     </div>
   );
 }

@@ -53,4 +53,13 @@ describe("RATE_LIMITS catalogue", () => {
   it("is stricter per account than per IP for logins (shared campus IPs)", () => {
     expect(RATE_LIMITS.loginPerEmail.limit).toBeLessThan(RATE_LIMITS.loginPerIp.limit);
   });
+
+  it("lets a whole class sign up and confirm from one address, but protects each inbox", () => {
+    const classSize = 60;
+    expect(RATE_LIMITS.registerPerIp.limit).toBeGreaterThanOrEqual(classSize);
+    expect(RATE_LIMITS.tokenConsumePerIp.limit).toBeGreaterThanOrEqual(classSize);
+    expect(RATE_LIMITS.emailLinkPerIp.limit).toBeGreaterThanOrEqual(classSize);
+    expect(RATE_LIMITS.registerPerEmail.limit).toBeLessThanOrEqual(5);
+    expect(RATE_LIMITS.emailLinkPerEmail.limit).toBeLessThanOrEqual(5);
+  });
 });
