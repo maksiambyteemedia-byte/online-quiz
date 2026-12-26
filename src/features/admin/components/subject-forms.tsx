@@ -86,7 +86,7 @@ export function SubjectForm({
       </FieldGroup>
       <div>
         <SubmitButton pending={pending} pendingLabel="Saving…">
-          {subjectId ? "Save class" : "Create class"}
+          {subjectId ? "Save course" : "Create course"}
         </SubmitButton>
       </div>
     </form>
@@ -116,12 +116,12 @@ export function SubjectArchiveButton({
   return (
     <>
       <Button variant="outline" disabled={pending} onClick={() => setOpen(true)}>
-        {archived ? "Restore class" : "Archive class"}
+        {archived ? "Restore course" : "Archive course"}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={archived ? "Restore this class?" : "Archive this class?"}
+        title={archived ? "Restore this course?" : "Archive this course?"}
         description={
           archived
             ? "Teachers can create new exams for it again."

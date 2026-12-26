@@ -82,7 +82,6 @@ export async function getStudentOverview(studentId: string) {
           id: true,
           name: true,
           code: true,
-          subject: { select: { code: true, name: true } },
         },
       },
     },

@@ -59,12 +59,16 @@ export async function getTeacherClass(teacherId: string, subjectId: string, now:
         select: { teacher: { select: { id: true, name: true, email: true } } },
       },
       groups: {
-        orderBy: { name: "asc" },
+        orderBy: { group: { name: "asc" } },
         select: {
-          id: true,
-          name: true,
-          code: true,
-          _count: { select: { members: { where: { approvedAt: { not: null } } } } },
+          group: {
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              _count: { select: { members: { where: { approvedAt: { not: null } } } } },
+            },
+          },
         },
       },
       exams: {
@@ -87,6 +91,7 @@ export async function getTeacherClass(teacherId: string, subjectId: string, now:
   return {
     ...subject,
     teachers: subject.teachers.map((t) => t.teacher),
+    groups: subject.groups.map((g) => g.group),
     exams: subject.exams.map((e) => ({
       ...e,
       phase: examPhase(e, now),

@@ -30,7 +30,7 @@ export default async function GroupsPage() {
         actions={
           <Button asChild>
             <Link href="/teacher/groups/new">
-              <PlusIcon aria-hidden /> New class
+              <PlusIcon aria-hidden /> New batch
             </Link>
           </Button>
         }
@@ -54,13 +54,17 @@ export default async function GroupsPage() {
                 <CardHeader>
                   <div className="flex flex-wrap gap-2">
                     <Badge variant="outline">{g.code}</Badge>
-                    {g.subject ? <Badge variant="secondary">{g.subject.code}</Badge> : null}
+                    {g.subjects.map(({ subject }) => (
+                      <Badge key={subject.id} variant="secondary">
+                        {subject.code}
+                      </Badge>
+                    ))}
                   </div>
                   <CardTitle className="mt-2">
                     <h2>{g.name}</h2>
                   </CardTitle>
                   <CardDescription>
-                    {g.description ?? (g.subject ? g.subject.name : "No subject")}
+                    {g.description ?? (g.subjects.length === 0 ? "No courses yet" : null)}
                     {!g.isMine ? (
                       <span className="block">Managed by {g.createdBy.name}</span>
                     ) : null}

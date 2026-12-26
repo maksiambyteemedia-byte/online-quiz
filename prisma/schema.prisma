@@ -137,7 +137,7 @@ model User {
   /// null until the user clicks the verification link.
   emailVerifiedAt DateTime?
   /// Null while a self-registered teacher waits for an admin; such an account cannot sign in.
-  approvedAt DateTime? @default(now())
+  approvedAt      DateTime?  @default(now())
   status          UserStatus @default(ACTIVE)
   /// Embedded in the JWT; bumping it signs the user out everywhere.
   sessionVersion  Int        @default(0)
@@ -191,7 +191,8 @@ model Subject {
   teachers      SubjectTeacher[]
   topics        Topic[]
   questionBanks QuestionBank[]
-  groups        Group[]
+  groups        GroupSubject[]
+  legacyGroups  Group[]
   exams         Exam[]
 }
 
@@ -219,17 +220,19 @@ model Topic {
 }
 
 model Group {
-  id          String   @id @default(cuid())
-  name        String
+  id            String   @id @default(cuid())
+  name          String
   /// Short human-friendly code, e.g. "CSE-3A".
-  code        String   @unique
-  description String?
-  subjectId   String?
-  subject     Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
-  createdById String
-  createdBy   User     @relation("GroupCreator", fields: [createdById], references: [id])
-  createdAt   DateTime @default(now())
+  code          String   @unique
+  description   String?
+  /// Unused since batches have several courses (`subjects`); kept so no data is dropped.
+  subjectId     String?
+  legacySubject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  createdById   String
+  createdBy     User     @relation("GroupCreator", fields: [createdById], references: [id])
+  createdAt     DateTime @default(now())
 
+  subjects    GroupSubject[]
   members     GroupMember[]
   assignments ExamAssignment[]
 
@@ -237,12 +240,24 @@ model Group {
   @@index([subjectId])
 }
 
-model GroupMember {
+/// The courses of a batch.
+model GroupSubject {
   groupId   String
   group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  studentId String
-  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  joinedAt  DateTime @default(now())
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  addedAt   DateTime @default(now())
+
+  @@id([groupId, subjectId])
+  @@index([subjectId])
+}
+
+model GroupMember {
+  groupId    String
+  group      Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  studentId  String
+  student    User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  joinedAt   DateTime  @default(now())
   /// Null while a batch picked at sign-up waits for an admin; such a member has no access.
   approvedAt DateTime? @default(now())
 

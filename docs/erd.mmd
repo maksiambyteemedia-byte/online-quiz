@@ -7,7 +7,8 @@ erDiagram
     User ||--o{ SubjectTeacher : "teaches"
     Subject ||--o{ Topic : "contains"
     Subject ||--o{ QuestionBank : "groups"
-    Subject |o--o{ Group : "has classes"
+    Group ||--o{ GroupSubject : "has courses"
+    Subject ||--o{ GroupSubject : "taught to"
     Subject ||--o{ Exam : "has"
     User ||--o{ QuestionBank : "owns"
     QuestionBank ||--o{ Question : "contains"
@@ -85,6 +86,11 @@ erDiagram
         string code UK
         string subjectId FK "optional"
         string createdById FK
+    }
+    GroupSubject {
+        string groupId PK, FK
+        string subjectId PK, FK
+        datetime addedAt
     }
     GroupMember {
         string groupId PK, FK

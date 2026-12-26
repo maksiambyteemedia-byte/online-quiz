@@ -136,11 +136,11 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
           <Card>
             <CardHeader>
               <CardTitle>
-                <h2>Classes taught</h2>
+                <h2>Courses taught</h2>
               </CardTitle>
               <CardDescription>
-                A teacher can work only after you tick at least one class here; they create exams
-                only for these classes.
+                A teacher can work only after you tick at least one course here; they create exams
+                only for these courses.
               </CardDescription>
             </CardHeader>
             <CardContent>

@@ -20,6 +20,8 @@ export default async function GroupPage({ params }: PageProps<"/teacher/groups/[
     getTaughtSubjects(user.id),
   ]);
   if (!group) notFound();
+  const courses = group.subjects.map((s) => s.subject);
+  const editable = new Set(subjects.map((s) => s.id));
 
   return (
     <>
@@ -30,7 +32,7 @@ export default async function GroupPage({ params }: PageProps<"/teacher/groups/[
             href="/teacher/groups"
             className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
           >
-            <ArrowLeftIcon className="size-3.5" aria-hidden /> All classes
+            <ArrowLeftIcon className="size-3.5" aria-hidden /> All batches
           </Link>
         }
       />
@@ -59,8 +61,9 @@ export default async function GroupPage({ params }: PageProps<"/teacher/groups/[
                 name: group.name,
                 code: group.code,
                 description: group.description ?? "",
-                subjectId: group.subjectId ?? "",
+                subjectIds: courses.filter((c) => editable.has(c.id)).map((c) => c.id),
               }}
+              keptCourses={courses.filter((c) => !editable.has(c.id))}
             />
           </CardContent>
         </Card>

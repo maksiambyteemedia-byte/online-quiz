@@ -29,7 +29,7 @@ export const NAV_ITEMS: Record<RoleName, NavItem[]> = {
   ADMIN: [
     { href: "/admin", label: "Overview", icon: "dashboard" },
     { href: "/admin/users", label: "Users", icon: "users" },
-    { href: "/admin/subjects", label: "Classes", icon: "subjects" },
+    { href: "/admin/subjects", label: "Courses", icon: "subjects" },
     { href: "/admin/groups", label: "Batches", icon: "groups" },
     { href: "/admin/settings", label: "Settings", icon: "settings" },
   ],

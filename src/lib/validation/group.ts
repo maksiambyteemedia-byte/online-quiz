@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const groupInputSchema = z.object({
-  name: z.string().trim().min(2, "Name the class (at least 2 characters)").max(100),
+  name: z.string().trim().min(2, "Name the batch (at least 2 characters)").max(100),
   code: z
     .string()
     .trim()
@@ -13,7 +13,11 @@ export const groupInputSchema = z.object({
     .max(500)
     .optional()
     .transform((v) => (v ? v : undefined)),
-  subjectId: z.preprocess((v) => (v === "" ? undefined : v), z.string().max(64).optional()),
+  /** The batch's courses (Subject ids). */
+  subjectIds: z.array(z.string().min(1).max(64)).max(200),
 });
 
 export type GroupInput = z.input<typeof groupInputSchema>;
+
+const id = z.string().min(1).max(64);
+export const moveStudentSchema = z.object({ fromGroupId: id, studentId: id, toGroupId: id });

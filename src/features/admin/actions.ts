@@ -147,7 +147,7 @@ export async function approveTeacherAction(userId: string): Promise<ActionResult
   if (count === 0) return failure("This account is not waiting for approval.");
   await log(auth.user, "user.approve", "User", id.data);
   notifyAfterResponse("teacher approved", () => notifyTeacherApproved(db, id.data));
-  return success(null, "Teacher approved. Now tick their classes.");
+  return success(null, "Teacher approved. Now tick their courses.");
 }
 
 export async function sendUserLinkAction(userId: string): Promise<ActionResult> {

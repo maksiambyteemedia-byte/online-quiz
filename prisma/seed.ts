@@ -81,14 +81,14 @@ const GROUPS = [
   {
     code: "CSE-3A",
     name: "CSE 3rd Year — Section A",
-    subjectCode: "CSE-201",
+    subjectCodes: ["CSE-201", "MAT-101"],
     ownerEmail: "teacher@examflow.test",
     memberIndexes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
   },
   {
     code: "MATH-1B",
     name: "Calculus Foundations — Group B",
-    subjectCode: "MAT-101",
+    subjectCodes: ["MAT-101"],
     ownerEmail: "teacher2@examflow.test",
     memberIndexes: [0, 4, 5, 6, 7, 8, 9, 10, 11],
   },
@@ -180,13 +180,19 @@ async function main() {
   for (const group of GROUPS) {
     const row = await db.group.upsert({
       where: { code: group.code },
-      update: { name: group.name, subjectId: subjectIds.get(group.subjectCode) },
+      update: { name: group.name },
       create: {
         code: group.code,
         name: group.name,
-        subjectId: subjectIds.get(group.subjectCode),
         createdById: userIds.get(group.ownerEmail)!,
       },
+    });
+    await db.groupSubject.createMany({
+      data: group.subjectCodes.map((code) => ({
+        groupId: row.id,
+        subjectId: subjectIds.get(code)!,
+      })),
+      skipDuplicates: true,
     });
     for (const index of group.memberIndexes) {
       const studentId = userIds.get(STUDENTS[index]!.email)!;

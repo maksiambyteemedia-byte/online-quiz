@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { useFieldId } from "@/hooks/use-field-id";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -12,8 +12,9 @@ import { applyFieldErrors } from "@/components/forms/server-errors";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldGroup } from "@/components/ui/field";
+import { Label } from "@/components/ui/label";
 import { groupInputSchema, type GroupInput } from "@/lib/validation/group";
 import { createGroupAction, deleteGroupAction, updateGroupAction } from "../actions";
 
@@ -22,12 +23,16 @@ export function GroupForm({
   groupId,
   initial,
   subjects,
+  keptCourses = [],
 }: {
   groupId?: string;
   initial?: GroupInput;
-  /** Where the class pages live: /teacher/groups or /admin/groups. */
+  /** Where the batch pages live: /teacher/groups or /admin/groups. */
   basePath?: string;
+  /** Courses this user may tick. */
   subjects: { id: string; code: string; name: string }[];
+  /** Courses the batch also has but this user cannot change (archived, or not theirs). */
+  keptCourses?: { id: string; code: string }[];
 }) {
   const router = useRouter();
   const fid = useFieldId();
@@ -40,7 +45,7 @@ export function GroupForm({
       name: "",
       code: "",
       description: "",
-      subjectId: subjects[0]?.id ?? "",
+      subjectIds: subjects.length === 1 ? [subjects[0]!.id] : [],
     },
   });
   const { errors } = form.formState;
@@ -85,20 +90,52 @@ export function GroupForm({
             error={errors.code?.message}
           />
         </div>
-        <Field>
-          <FieldLabel htmlFor={fid("subjectId")}>Class (optional)</FieldLabel>
-          <NativeSelect id={fid("subjectId")} className="w-full" {...form.register("subjectId")}>
-            <NativeSelectOption value="">No specific class</NativeSelectOption>
-            {subjects.map((s) => (
-              <NativeSelectOption key={s.id} value={s.id}>
-                {s.code} — {s.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <FieldDescription>
-            Teachers of this class can also invite the batch to exams.
-          </FieldDescription>
-        </Field>
+        <Controller
+          control={form.control}
+          name="subjectIds"
+          render={({ field }) => (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-medium">Courses of this batch</legend>
+              {subjects.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No courses exist yet.</p>
+              ) : (
+                <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+                  {subjects.map((s) => (
+                    <li key={s.id}>
+                      <Label
+                        htmlFor={fid(`course-${s.id}`)}
+                        className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 font-normal hover:bg-muted/50"
+                      >
+                        <Checkbox
+                          id={fid(`course-${s.id}`)}
+                          checked={field.value.includes(s.id)}
+                          onCheckedChange={(checked) =>
+                            field.onChange(
+                              checked === true
+                                ? [...field.value, s.id]
+                                : field.value.filter((id) => id !== s.id),
+                            )
+                          }
+                        />
+                        {s.code} — {s.name}
+                      </Label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {keptCourses.length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Also in this batch: {keptCourses.map((c) => c.code).join(", ")}
+                </p>
+              ) : null}
+              {errors.subjectIds?.message ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {errors.subjectIds.message}
+                </p>
+              ) : null}
+            </fieldset>
+          )}
+        />
         <TextField
           id="description"
           label="Description (optional)"
@@ -117,7 +154,7 @@ export function GroupForm({
             className="ml-auto text-destructive"
             onClick={() => setConfirmDelete(true)}
           >
-            Delete class
+            Delete batch
           </Button>
         ) : null}
       </div>

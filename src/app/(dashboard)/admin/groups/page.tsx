@@ -45,7 +45,7 @@ export default async function AdminGroupsPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Batch</TableHead>
-              <TableHead className="hidden sm:table-cell">Class</TableHead>
+              <TableHead className="hidden sm:table-cell">Courses</TableHead>
               <TableHead className="hidden md:table-cell">Created by</TableHead>
               <TableHead className="text-right">Students</TableHead>
               <TableHead className="hidden text-right sm:table-cell">Exams</TableHead>
@@ -68,8 +68,8 @@ export default async function AdminGroupsPage() {
                     </span>
                   ) : null}
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">
-                  {g.subject ? g.subject.code : "—"}
+                <TableCell className="hidden whitespace-normal text-muted-foreground sm:table-cell">
+                  {g.subjects.map((s) => s.subject.code).join(", ") || "—"}
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground md:table-cell">
                   {g.createdBy.name}
