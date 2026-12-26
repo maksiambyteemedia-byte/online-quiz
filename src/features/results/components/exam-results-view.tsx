@@ -36,6 +36,9 @@ const STATUS: Record<ExamResults["rows"][number]["status"], string> = {
 
 function ReleaseLine({ data }: { data: ExamResults }) {
   const { release, exam } = data;
+  if (exam.resultsVisibility === "IMMEDIATE") {
+    return <span>students are told when their result is ready.</span>;
+  }
   if (release.released) {
     return <span>Students can see their results.</span>;
   }

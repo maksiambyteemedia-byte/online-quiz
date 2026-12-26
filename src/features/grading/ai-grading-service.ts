@@ -54,7 +54,14 @@ function waitingWhere(scope: AiScope, now: Date): Prisma.AnswerWhereInput {
   };
 }
 
-export type AiRunSummary = { marked: number; flagged: number };
+export type AiRunSummary = {
+  marked: number;
+  flagged: number;
+  /** Attempts whose last missing mark was given in this run. */
+  completed: string[];
+};
+
+type Stored = { status: "flagged" } | { status: "marked"; completed: string | null };
 
 export async function markWaitingAnswers(
   db: PrismaClient,
@@ -71,7 +78,7 @@ export async function markWaitingAnswers(
     select: { id: true },
   });
 
-  const summary: AiRunSummary = { marked: 0, flagged: 0 };
+  const summary: AiRunSummary = { marked: 0, flagged: 0, completed: [] };
   const worker = async () => {
     // Start nothing new once the time is used up: a later run takes the rest.
     while (clock().getTime() - started.getTime() < options.budgetMs) {
@@ -79,7 +86,11 @@ export async function markWaitingAnswers(
       if (!next) return;
       try {
         const outcome = await markOne(db, marker, next.id, scope, clock);
-        if (outcome) summary[outcome]++;
+        if (outcome?.status === "flagged") summary.flagged++;
+        if (outcome?.status === "marked") {
+          summary.marked++;
+          if (outcome.completed) summary.completed.push(outcome.completed);
+        }
       } catch (error) {
         console.error("[ai-grading] could not store a mark for answer", next.id, error);
       }
@@ -95,7 +106,7 @@ async function markOne(
   answerId: string,
   scope: AiScope,
   clock: () => Date,
-): Promise<"marked" | "flagged" | null> {
+): Promise<Stored | null> {
   // Claim it in one statement: two runs can never pay for the same answer.
   const claimedAt = clock();
   const claim = await db.answer.updateMany({
@@ -162,7 +173,7 @@ async function storeVerdict(
   claimedAt: Date,
   verdict: AiVerdict,
   now: Date,
-): Promise<"marked" | "flagged" | null> {
+): Promise<Stored | null> {
   return db.$transaction(
     async (tx) => {
       const { attemptId } = await tx.answer.findUniqueOrThrow({
@@ -190,8 +201,8 @@ async function storeVerdict(
             },
       });
       if (stored.count === 0) return null;
-      if (!verdict.ok) return "flagged";
-      await gradeLocked(tx, attemptId);
+      if (!verdict.ok) return { status: "flagged" };
+      const result = await gradeLocked(tx, attemptId);
       await tx.auditLog.create({
         data: {
           action: "answer.ai_grade",
@@ -200,7 +211,7 @@ async function storeVerdict(
           metadata: { attemptId, marks: centsToMarks(verdict.cents) },
         },
       });
-      return "marked";
+      return { status: "marked", completed: result.status === "FINAL" ? attemptId : null };
     },
     { timeout: 20_000, maxWait: 10_000 },
   );

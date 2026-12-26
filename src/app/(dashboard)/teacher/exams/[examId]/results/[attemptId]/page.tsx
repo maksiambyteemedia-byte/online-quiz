@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { markWrittenAnswersAfterResponse } from "@/features/grading/ai-queue";
+import { finishResultsAfterResponse } from "@/features/grading/ai-queue";
 import { AttemptReviewView } from "@/features/results/components/attempt-review-view";
 import { getAttemptReviewForTeacher } from "@/features/results/queries";
 import { requireRole } from "@/lib/rbac/guards";
@@ -14,6 +14,6 @@ export default async function AttemptReviewPage({
   const { examId, attemptId } = await params;
   const data = await getAttemptReviewForTeacher(user, examId, attemptId, new Date());
   if (!data) notFound();
-  markWrittenAnswersAfterResponse({ attemptId });
+  finishResultsAfterResponse({ attemptId });
   return <AttemptReviewView data={data} backHref={`/teacher/exams/${examId}/results`} canGrade />;
 }

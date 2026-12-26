@@ -70,7 +70,8 @@ the ERD source is `docs/erd.mmd`.
   delivery in `src/features/notifications/notification-service.ts`. Actions call
   `notifyAfterResponse` (Next `after()`) and never send inline. `/api/cron/daily` (Bearer
   `CRON_SECRET`) closes expired attempts, grades, sends reminders and retries emails.
-  Marking an attempt's last answer sends "Marked"; the teacher results page sends
+  When an attempt's last answer is marked (on submit, by the AI or a teacher) `notifyResultMarked`
+  sends "Result ready", and "Result updated" when a mark changes later; the teacher results page sends
   "Results available" for AFTER_CLOSE exams that have closed (dedupe keys make repeats silent).
 - Admin: account rules in `src/lib/admin/user-policy.ts`; invitations use a 7-day password-reset
   token. Shared views (`exam-results-view.tsx`, `attempt-review-view.tsx`) take `canManage` /
@@ -124,7 +125,7 @@ the ERD source is `docs/erd.mmd`.
   and prompt: `src/lib/domain/ai-marking.ts`; storing: `src/features/grading/ai-grading-service.ts`
   (marker passed in; claims each answer, calls the API outside transactions, never overwrites a
   teacher); API call: `ai-client.ts` (only file that uses `ANTHROPIC_API_KEY`); trigger:
-  `markWrittenAnswersAfterResponse` (`ai-queue.ts`). Unreadable, unsure or failed = `Answer.aiFlag`,
+  `finishResultsAfterResponse` (`ai-queue.ts`). Unreadable, unsure or failed = `Answer.aiFlag`,
   status stays PENDING_MANUAL, never 0. Never send the student's name or email. Students see
   `aiReason` only with the answer key. Tests use a local stand-in (`e2e/ai-marking.spec.ts`;
   `ANTHROPIC_BASE_URL`), never the real API.

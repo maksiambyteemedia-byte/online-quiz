@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { markWrittenAnswersAfterResponse } from "@/features/grading/ai-queue";
+import { finishResultsAfterResponse } from "@/features/grading/ai-queue";
 import { notifyResultsPublished } from "@/features/notifications/notification-service";
 import { notifyAfterResponse } from "@/features/notifications/queue";
 import { ExamResultsView } from "@/features/results/components/exam-results-view";
@@ -18,7 +18,7 @@ export default async function ExamResultsPage({
   const data = await getExamResults(user, examId, new Date());
   if (!data) notFound();
   // Attempts that ran out of time are closed by opening this page: have the AI mark them too.
-  markWrittenAnswersAfterResponse({ examId });
+  finishResultsAfterResponse({ examId });
   // Results that opened when the window closed: tell the students now rather than at the daily
   // job. Repeated visits notify nobody twice (dedupe keys).
   if (data.release.released && data.exam.resultsVisibility === "AFTER_CLOSE") {

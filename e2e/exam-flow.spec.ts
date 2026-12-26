@@ -111,6 +111,16 @@ test.describe("student takes an exam", () => {
     await expect(page.getByText("100%").first()).toBeVisible();
     await expectNoSeriousA11yViolations(page, "result page");
 
+    // The student is also told: an MCQ exam is completely marked on submitting.
+    const resultPage = page.url();
+    await expect(async () => {
+      await page.goto("/notifications");
+      await expect(page.getByText(`Result ready: ${fixture.examTitle}`).first()).toBeVisible({
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 20_000 });
+    await page.goto(resultPage);
+
     // The result slip is a real PDF.
     const resultId = page.url().split("/").pop()!;
     const pdf = await page.request.get(`/api/results/${resultId}/pdf`);

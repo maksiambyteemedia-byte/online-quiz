@@ -160,6 +160,8 @@ export type ManualGradeOutcome =
       attemptId: string;
       examId: string;
       previous: { awarded: string | null; status: string };
+      /** How the attempt's result changed, for telling the student. */
+      change: { wasFinal: boolean; scoreChanged: boolean };
       summary: AttemptSummary;
     }
   | { ok: false; error: string };
@@ -234,7 +236,12 @@ export async function setManualGrade(
               gradedAt: input.now,
             },
     });
+    const before = await tx.result.findUnique({
+      where: { attemptId: attempt.id },
+      select: { status: true, score: true },
+    });
     const summary = await gradeLocked(tx, attempt.id);
+    const wasFinal = before?.status === "FINAL";
     return {
       ok: true,
       attemptId: attempt.id,
@@ -242,6 +249,11 @@ export async function setManualGrade(
       previous: {
         awarded: answer.awardedMarks === null ? null : answer.awardedMarks.toString(),
         status: answer.gradingStatus,
+      },
+      change: {
+        wasFinal,
+        // Coming back from an unfinished state, the student may have seen another score before.
+        scoreChanged: !wasFinal || marksToCents(before.score) !== summary.scoreCents,
       },
       summary,
     };

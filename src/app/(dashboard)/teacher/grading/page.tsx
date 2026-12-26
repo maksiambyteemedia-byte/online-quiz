@@ -8,7 +8,7 @@ import { LocalTime } from "@/components/local-time";
 import { PageHeader } from "@/components/page-header";
 import { QuestionImage } from "@/components/question-image";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { markWrittenAnswersAfterResponse } from "@/features/grading/ai-queue";
+import { finishResultsAfterResponse } from "@/features/grading/ai-queue";
 import { AiNote } from "@/features/results/components/ai-note";
 import { GradeAnswerForm } from "@/features/results/components/grade-answer-form";
 import { getGradingQueue } from "@/features/results/queries";
@@ -49,7 +49,7 @@ export default async function GradingPage({ searchParams }: PageProps<"/teacher/
   const examId = firstParam(await searchParams, "exam") ?? null;
   const queue = await getGradingQueue(user, examId, new Date(), PAGE_SIZE);
   // Picks up answers an earlier run did not reach. Only this teacher's exams.
-  for (const exam of queue.exams) markWrittenAnswersAfterResponse({ examId: exam.id });
+  for (const exam of queue.exams) finishResultsAfterResponse({ examId: exam.id });
   const allPending = queue.exams.reduce((n, e) => n + e.pending, 0);
 
   return (

@@ -82,8 +82,8 @@ export function defaultSettings(now: Date): SettingsValues {
     shuffleOptions: true,
     requireFullscreen: false,
     maxAttempts: "1",
-    resultsVisibility: "AFTER_CLOSE",
-    reviewMode: "RESPONSES",
+    resultsVisibility: "IMMEDIATE",
+    reviewMode: "FULL",
   };
 }
 

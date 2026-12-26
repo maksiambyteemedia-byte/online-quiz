@@ -46,6 +46,11 @@ test("an MCQ exam needs a type, an answer key and marks", async ({ page }) => {
   await addToExam(page);
   await expect(page).toHaveURL(/\/edit$/, { timeout: 15_000 });
   await expect(page.getByText("Ready to publish.")).toBeVisible();
+  // Results publish on their own unless the teacher chooses otherwise.
+  await page.locator("summary").filter({ visible: true, hasText: "More settings" }).click();
+  await expect(
+    page.getByRole("radio", { name: /Automatically, as soon as every answer is marked/ }),
+  ).toBeChecked();
 
   // Changing the type brings the missing written question up again.
   await page.getByRole("radio", { name: /Written \+ MCQ/ }).check();

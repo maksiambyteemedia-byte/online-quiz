@@ -10,7 +10,7 @@ export const RESULTS_VISIBILITIES = [
 export const REVIEW_MODES = ["NONE", "RESPONSES", "FULL"] as const satisfies readonly ReviewMode[];
 
 export const RESULTS_VISIBILITY_LABEL: Record<ResultsVisibility, string> = {
-  IMMEDIATE: "Immediately after submitting",
+  IMMEDIATE: "Automatically, as soon as every answer is marked",
   AFTER_CLOSE: "When the exam window closes",
   MANUAL: "When I release them",
 };

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { finalizeExpiredAttempts } from "@/features/attempts/attempt-service";
 import { getAiMarker } from "@/features/grading/ai-client";
+import { notifyCompleted } from "@/features/grading/ai-queue";
 import { markWaitingAnswers } from "@/features/grading/ai-grading-service";
 import { ensureResults } from "@/features/grading/grading-service";
 import { deleteUnusedQuestionImages } from "@/features/questions/image-service";
@@ -8,6 +9,7 @@ import {
   deliverNotificationEmails,
   notifyAutomaticReleases,
   notifyExamsStartingSoon,
+  notifyUnannouncedResults,
 } from "@/features/notifications/notification-service";
 import { getEnv } from "@/lib/env";
 import { audit } from "@/lib/server/audit";
@@ -59,6 +61,14 @@ export async function GET(request: Request): Promise<Response> {
         return ids.length;
       },
     },
+    {
+      name: "resultReadyNotices",
+      run: async () => {
+        const ids = await notifyUnannouncedResults(db, {}, now);
+        created.push(...ids);
+        return ids.length;
+      },
+    },
     // Today's new notices first, then the retry of older pending or failed emails.
     { name: "emails", run: () => deliverNotificationEmails(db, { ids: created, now }) },
     { name: "emailRetries", run: () => deliverNotificationEmails(db, { now, limit: 1000 }) },
@@ -78,7 +88,11 @@ export async function GET(request: Request): Promise<Response> {
       name: "aiMarkedAnswers",
       run: async () => {
         const marker = getAiMarker();
-        return marker ? markWaitingAnswers(db, marker, {}, { limit: 5, budgetMs: 5_000 }) : null;
+        if (!marker) return null;
+        const run = await markWaitingAnswers(db, marker, {}, { limit: 5, budgetMs: 5_000 });
+        const ids = await notifyCompleted(run, now);
+        if (ids.length > 0) await deliverNotificationEmails(db, { ids });
+        return run;
       },
     },
   ];

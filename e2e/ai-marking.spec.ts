@@ -123,6 +123,17 @@ async function openReview(page: Page, attemptId: string, text: string | RegExp) 
   }).toPass({ timeout: 30_000 });
 }
 
+/** How often the student was told this. Notices are made after the response, so callers poll. */
+async function notices(browser: Browser, title: string): Promise<number> {
+  const context = await browser.newContext({ storageState: AUTH_FILE.student });
+  const page = await context.newPage();
+  await page.goto("/notifications");
+  await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+  const count = await page.getByText(`${title}: ${readFixture().ai.examTitle}`).count();
+  await context.close();
+  return count;
+}
+
 test("the AI marks a clear answer, says why, and the teacher can change it", async ({
   browser,
 }) => {
@@ -132,6 +143,10 @@ test("the AI marks a clear answer, says why, and the teacher can change it", asy
   await expect(page.getByText("AI mark: 3.5 / 5")).toBeVisible();
   await expect(page.getByText("Clear, but one point is missing.")).toBeVisible();
   await expectNoSeriousA11yViolations(page, "attempt marked by AI");
+
+  // The result was published without the teacher doing anything.
+  await expect.poll(() => notices(browser, "Result ready")).toBe(1);
+  expect(await notices(browser, "Result updated")).toBe(0);
 
   // One request, with the photo, and nothing that says who the student is.
   expect(received).toHaveLength(1);
@@ -153,6 +168,14 @@ test("the AI marks a clear answer, says why, and the teacher can change it", asy
   await expect(page.getByText("AI mark: 3.5 / 5")).toBeVisible();
   await result.reload();
   await expect(result.getByText(/4\.5\s*\/\s*5/).first()).toBeVisible();
+  // A changed mark is announced once; saving the same mark again is not news.
+  await expect.poll(() => notices(browser, "Result updated")).toBe(1);
+  await page.getByRole("button", { name: "Adjust marks" }).click();
+  await page.getByRole("button", { name: "Save grade" }).click();
+  await expect(page.getByText(/^Saved\. Result is final/).last()).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(await notices(browser, "Result updated")).toBe(1);
+  expect(await notices(browser, "Result ready")).toBe(1);
 });
 
 for (const [word, notice] of [
@@ -163,6 +186,7 @@ for (const [word, notice] of [
   test(`an answer the AI cannot mark (${word}) goes to the teacher, not to zero`, async ({
     browser,
   }) => {
+    const before = await notices(browser, "Result ready");
     const attemptId = await submitAnswer(browser, `An answer: ${word}`);
     const page = await teacherPage(browser);
     await openReview(page, attemptId, notice);
@@ -173,6 +197,8 @@ for (const [word, notice] of [
     await result.goto(`/student/results/${attemptId}`);
     await expect(result.getByText(/waiting for marking/i).first()).toBeVisible();
     await expect(result.getByText(/not passed/i)).toHaveCount(0);
+
+    expect(await notices(browser, "Result ready")).toBe(before);
 
     // It waits under Grading with the reason, and the teacher's mark finishes it.
     await page.goto(`/teacher/grading?exam=${readFixture().ai.examId}`);
@@ -189,6 +215,7 @@ for (const [word, notice] of [
     await page.getByLabel(/^Marks \(0/).fill("1");
     await page.getByRole("button", { name: "Save grade" }).click();
     await expect(page.getByText("Nothing to grade")).toBeVisible();
+    await expect.poll(() => notices(browser, "Result ready")).toBe(before + 1);
   });
 }
 

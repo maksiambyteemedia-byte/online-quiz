@@ -14,6 +14,9 @@ export const dedupeKeys = {
   examStarting: (examId: string, userId: string) => `exam-starting:${examId}:${userId}`,
   resultsPublished: (examId: string, userId: string) => `result-published:${examId}:${userId}`,
   resultMarked: (attemptId: string) => `result-marked:${attemptId}`,
+  /** At most one per hour, so changing several marks in a row sends one notice. */
+  resultChanged: (attemptId: string, now: Date) =>
+    `result-changed:${attemptId}:${Math.floor(now.getTime() / 3_600_000)}`,
   teacherApproved: (teacherId: string) => `teacher-approved:${teacherId}`,
   batchRequest: (groupId: string, studentId: string, adminId: string) =>
     `batch-request:${groupId}:${studentId}:${adminId}`,
@@ -77,16 +80,46 @@ export function resultsPublishedMessage(exam: {
   };
 }
 
-/** The teacher finished marking an attempt whose result the student may already see. */
+/** Every answer of an attempt is marked, and the student may see the result. */
 export function resultMarkedMessage(
   exam: { title: string; subjectCode: string },
   attemptId: string,
 ): NotificationMessage {
   return {
-    title: `Marked: ${exam.title}`,
-    body: `Your teacher finished marking ${exam.title} (${exam.subjectCode}). Your final result is ready to view.`,
+    title: `Result ready: ${exam.title}`,
+    body: `Every answer of ${exam.title} (${exam.subjectCode}) is marked. Your result is ready to view.`,
     link: `/student/results/${attemptId}`,
   };
+}
+
+/** A mark changed after the student was told their result. */
+export function resultChangedMessage(
+  exam: { title: string; subjectCode: string },
+  attemptId: string,
+): NotificationMessage {
+  return {
+    title: `Result updated: ${exam.title}`,
+    body: `Your marks for ${exam.title} (${exam.subjectCode}) have changed. Open your result to see them.`,
+    link: `/student/results/${attemptId}`,
+  };
+}
+
+/**
+ * Which notice a complete, visible result needs. "ready" once per attempt; after that, "changed"
+ * when the score is different from what the student was told.
+ */
+export function resultNotice(input: {
+  /** "Result ready" was already sent for this attempt. */
+  readySent: boolean;
+  /** "Results available" was already sent for the exam (it covers attempts complete by then). */
+  publishedSent: boolean;
+  /** The result was already complete before the mark that was just saved. */
+  wasFinal: boolean;
+  scoreChanged: boolean;
+}): "ready" | "changed" | null {
+  const told = input.readySent || (input.publishedSent && input.wasFinal);
+  if (!told) return "ready";
+  return input.scoreChanged ? "changed" : null;
 }
 
 /** Tells admins a self-registered teacher is waiting for approval (they cannot sign in before). */

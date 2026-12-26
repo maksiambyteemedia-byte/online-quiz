@@ -26,7 +26,7 @@ import { firstParam } from "@/lib/search-params";
 export const metadata: Metadata = { title: "Exam" };
 
 const RESULTS_NOTE = {
-  IMMEDIATE: "You see your result right after submitting.",
+  IMMEDIATE: "You get your result as soon as every answer is marked.",
   AFTER_CLOSE: "Results are released when the exam window closes.",
   MANUAL: "Results are released by your teacher.",
 } as const;
