@@ -17,6 +17,7 @@ const TEACHER = [
   "/teacher/exams",
   "/teacher/grading",
   "/teacher/groups",
+  "/teacher/exams/new",
 ];
 const ADMIN = [
   "/admin",

@@ -86,7 +86,12 @@ export type ExamSettings = z.output<typeof examSettingsSchema>;
 export type ExamSettingsInput = z.input<typeof examSettingsSchema>;
 
 export const createExamSchema = z
-  .object({ ...settingsShape, subjectId: z.string().min(1, "Choose a subject") })
+  .object({
+    ...settingsShape,
+    subjectId: z.string().min(1, "Choose a course").max(64),
+    /** The batch to invite; publishing then notifies all its students. */
+    groupId: z.preprocess(blankToUndefined, z.string().max(64).optional()),
+  })
   .superRefine(refineWindow);
 export type CreateExamInput = z.input<typeof createExamSchema>;
 

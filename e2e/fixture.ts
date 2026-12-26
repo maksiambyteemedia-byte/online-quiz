@@ -7,6 +7,9 @@ export const E2E = {
   teacherEmail: "teacher@examflow.test",
   adminEmail: "admin@examflow.test",
   pendingTeacherEmail: "e2e-pending-teacher@examflow.test",
+  /** Approved, but no administrator gave them a course; and a student of their test batch. */
+  newTeacherEmail: "e2e-new-teacher@examflow.test",
+  batchStudentEmail: "e2e-batch-student@examflow.test",
   subjectCode: "CSE-201",
 } as const;
 
@@ -49,6 +52,8 @@ export type E2EFixture = {
   closedExamId: string;
   /** A batch the student is waiting to join, and an exam that batch is invited to. */
   join: { groupId: string; examId: string };
+  /** A batch with one course and one student, created by someone else than the new teacher. */
+  flow: { groupId: string; otherSubjectId: string };
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */
   invite: { examId: string; examTitle: string };
 };

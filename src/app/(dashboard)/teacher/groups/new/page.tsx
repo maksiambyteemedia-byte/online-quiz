@@ -15,7 +15,10 @@ export default async function NewGroupPage() {
       <PageHeader title="New batch" description="You can add students right after creating it." />
       <Card className="max-w-2xl">
         <CardContent>
-          <GroupForm subjects={subjects.map(({ id, code, name }) => ({ id, code, name }))} />
+          <GroupForm
+            createdPath="/manage"
+            subjects={subjects.map(({ id, code, name }) => ({ id, code, name }))}
+          />
         </CardContent>
       </Card>
     </>

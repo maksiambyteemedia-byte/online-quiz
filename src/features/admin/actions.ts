@@ -134,7 +134,7 @@ export async function createUserAction(
   return success({ id: userId }, `Account created. An invitation was emailed to ${email}.`);
 }
 
-/** Lets a self-registered teacher sign in. Classes are still ticked separately. */
+/** Lets a self-registered teacher sign in. They can then use every batch. */
 export async function approveTeacherAction(userId: string): Promise<ActionResult> {
   const auth = await authorizeAdmin("user:manage");
   if (!auth.ok) return auth.result;
@@ -147,7 +147,7 @@ export async function approveTeacherAction(userId: string): Promise<ActionResult
   if (count === 0) return failure("This account is not waiting for approval.");
   await log(auth.user, "user.approve", "User", id.data);
   notifyAfterResponse("teacher approved", () => notifyTeacherApproved(db, id.data));
-  return success(null, "Teacher approved. Now tick their courses.");
+  return success(null, "Teacher approved. They can sign in now.");
 }
 
 export async function sendUserLinkAction(userId: string): Promise<ActionResult> {

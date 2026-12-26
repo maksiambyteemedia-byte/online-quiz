@@ -20,7 +20,7 @@ import { getTeacherClass } from "@/features/classes/queries";
 import { ExamPhaseBadge } from "@/features/exams/components/exam-phase-badge";
 import { requireRole } from "@/lib/rbac/guards";
 
-export const metadata: Metadata = { title: "Class details" };
+export const metadata: Metadata = { title: "Course details" };
 
 export default async function ClassDetailsPage({
   params,
@@ -40,7 +40,7 @@ export default async function ClassDetailsPage({
               href="/teacher/classes"
               className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
             >
-              <ArrowLeftIcon className="size-3.5" aria-hidden /> My classes
+              <ArrowLeftIcon className="size-3.5" aria-hidden /> My courses
             </Link>
             <span aria-hidden>·</span>
             <Badge variant="outline">{data.code}</Badge>
@@ -48,7 +48,7 @@ export default async function ClassDetailsPage({
         }
         actions={
           <Button asChild>
-            <Link href={`/teacher/exams/new?class=${data.id}`}>
+            <Link href={`/teacher/exams/new?course=${data.id}`}>
               <PlusIcon aria-hidden /> New exam
             </Link>
           </Button>
@@ -58,7 +58,7 @@ export default async function ClassDetailsPage({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="exams-heading" className="min-w-0">
           <h2 id="exams-heading" className="mb-3 text-lg font-medium">
-            Your exams in this class
+            Your exams in this course
           </h2>
           {data.exams.length === 0 ? (
             <EmptyState
@@ -67,7 +67,7 @@ export default async function ClassDetailsPage({
               description="Create the first exam: write its questions, then invite a batch or students."
               action={
                 <Button asChild>
-                  <Link href={`/teacher/exams/new?class=${data.id}`}>Create an exam</Link>
+                  <Link href={`/teacher/exams/new?course=${data.id}`}>Create an exam</Link>
                 </Button>
               }
             />
@@ -120,7 +120,7 @@ export default async function ClassDetailsPage({
           <Card>
             <CardHeader>
               <CardTitle>
-                <h2>About this class</h2>
+                <h2>About this course</h2>
               </CardTitle>
               {data.description ? <CardDescription>{data.description}</CardDescription> : null}
             </CardHeader>
@@ -143,7 +143,7 @@ export default async function ClassDetailsPage({
             <Card>
               <CardHeader>
                 <CardTitle>
-                  <h2>Batches of this class</h2>
+                  <h2>Batches of this course</h2>
                 </CardTitle>
                 <CardDescription>
                   You can invite any batch from an exam&apos;s page.

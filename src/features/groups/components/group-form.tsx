@@ -23,12 +23,15 @@ export function GroupForm({
   groupId,
   initial,
   subjects,
+  createdPath = "",
   keptCourses = [],
 }: {
   groupId?: string;
   initial?: GroupInput;
   /** Where the batch pages live: /teacher/groups or /admin/groups. */
   basePath?: string;
+  /** Page to open after creating a batch, below its own page (e.g. "/manage"). */
+  createdPath?: string;
   /** Courses this user may tick. */
   subjects: { id: string; code: string; name: string }[];
   /** Courses the batch also has but this user cannot change (archived, or not theirs). */
@@ -63,7 +66,7 @@ export function GroupForm({
       }
       toast.success(result.message ?? "Saved.");
       if (!groupId && result.data && typeof result.data === "object" && "id" in result.data) {
-        router.push(`${basePath}/${String(result.data.id)}`);
+        router.push(`${basePath}/${String(result.data.id)}${createdPath}`);
       } else {
         router.refresh();
       }
@@ -97,7 +100,9 @@ export function GroupForm({
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">Courses of this batch</legend>
               {subjects.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No courses exist yet.</p>
+                <p className="text-sm text-muted-foreground">
+                  No courses to choose from. An administrator can add courses to this batch.
+                </p>
               ) : (
                 <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
                   {subjects.map((s) => (

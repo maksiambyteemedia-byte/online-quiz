@@ -39,15 +39,15 @@ test("sign-up asks students, not teachers, for their batch", async ({ page }) =>
 test.describe("teacher", () => {
   test.use({ storageState: AUTH_FILE.teacher });
 
-  test("sees their class and writes a question inside an exam", async ({ page }) => {
+  test("sees their course and writes a question inside an exam", async ({ page }) => {
     const { draftExamId } = readFixture();
 
     await page.goto("/teacher/classes");
     const card = page.getByRole("listitem").filter({ hasText: E2E.subjectCode });
-    await card.getByRole("link", { name: "Class details" }).click();
+    await card.getByRole("link", { name: "Course details" }).click();
     await expect(page).toHaveURL(/\/teacher\/classes\/[^/]+$/);
-    await expect(page.getByText("About this class")).toBeVisible();
-    await expectNoSeriousA11yViolations(page, "class details");
+    await expect(page.getByText("About this course")).toBeVisible();
+    await expectNoSeriousA11yViolations(page, "course details");
 
     await page.goto(`/teacher/exams/${draftExamId}/edit`);
     await page.getByRole("link", { name: "Add question" }).click();

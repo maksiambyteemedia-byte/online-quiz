@@ -89,7 +89,7 @@ export function resultMarkedMessage(
   };
 }
 
-/** Tells admins a self-registered teacher is waiting for classes (they can do nothing before). */
+/** Tells admins a self-registered teacher is waiting for approval (they cannot sign in before). */
 export function teacherSignedUpMessage(teacher: {
   id: string;
   name: string;
@@ -97,7 +97,7 @@ export function teacherSignedUpMessage(teacher: {
 }): NotificationMessage {
   return {
     title: `New teacher: ${teacher.name}`,
-    body: `${teacher.name} (${teacher.email}) signed up as a teacher. Approve the account. Tick the classes they teach; until you approve, they cannot sign in.`,
+    body: `${teacher.name} (${teacher.email}) signed up as a teacher. Approve the account; until then they cannot sign in.`,
     link: `/admin/users/${teacher.id}`,
   };
 }

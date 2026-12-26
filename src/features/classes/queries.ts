@@ -4,18 +4,9 @@ import { decimalString } from "@/lib/questions/persist";
 import { db } from "@/lib/server/db";
 
 /**
- * A teacher's "classes" are the subjects an administrator assigned to them (SubjectTeacher).
- * A teacher without any class can do nothing yet: no exams, no batches, no student lists.
+ * The courses an administrator assigned to a teacher (SubjectTeacher), with a few counts. They are
+ * not needed to create exams: every approved teacher may use the courses of any batch.
  */
-export async function teachesAnyClass(teacherId: string): Promise<boolean> {
-  const row = await db.subjectTeacher.findFirst({
-    where: { teacherId, subject: { archived: false } },
-    select: { subjectId: true },
-  });
-  return row !== null;
-}
-
-/** The teacher's classes with a few counts, for "My classes" and the overview. */
 export async function listTeacherClasses(teacherId: string) {
   const rows = await db.subjectTeacher.findMany({
     where: { teacherId, subject: { archived: false } },

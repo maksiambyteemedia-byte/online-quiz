@@ -102,13 +102,17 @@ the ERD source is `docs/erd.mmd`.
   (`src/lib/questions/image-access.ts`): students only for questions in their own attempts.
   Publishing freezes the picture into the snapshot and `ExamQuestion.imageId`; the daily job
   deletes unused pictures after a day. A picture always needs `imageAlt` (CHECK + Zod).
-- Simple flow (Phase 11): menus (`nav-config.ts`) show only classes, exams, grading, results and
-  admin Settings; hidden pages still exist by URL. UI words: "course" (admin pages) or
-  "class" (teacher pages) = `Subject`, "batch" = `Group`. A batch's courses are `GroupSubject` rows
-  (`Group.subjectId` is unused); admins move students with `src/features/groups/move-student.ts`. Teachers sign
-  up themselves but see no batch or student until an admin gives them a class
-  (`src/features/classes/queries.ts`); students pick a batch at sign-up. Exam questions are
-  written inside the exam (`saveExamQuestionAction`, private "Exam questions" bank).
+- Simple flow (Phases 11-15): menus (`nav-config.ts`) show only batches, exams, grading, results and
+  admin Settings; hidden pages still exist by URL. UI words: "course" = `Subject`, "batch" =
+  `Group`. A batch's courses are `GroupSubject` rows (`Group.subjectId` is unused); admins move
+  students with `src/features/groups/move-student.ts`. Teachers sign up themselves and can do
+  nothing until an admin approves them (`User.approvedAt`). An approved teacher opens every batch
+  and creates exams in any of its courses (`src/lib/exams/course-access.ts`), but changes only
+  batches they created (`/teacher/groups/[groupId]/manage`). `SubjectTeacher` only matters for
+  shared question banks and the courses a teacher may add to their own batch. An exam created for a
+  batch gets its `ExamAssignment` at once, so publishing notifies the batch. Students pick a batch
+  at sign-up. Exam questions are written inside the exam (`saveExamQuestionAction`, private
+  "Exam questions" bank).
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after

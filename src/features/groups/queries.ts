@@ -1,8 +1,8 @@
 import "server-only";
 import type { CurrentUser } from "@/lib/rbac/access";
 import { db } from "@/lib/server/db";
-import { teachesAnyClass } from "@/features/classes/queries";
 import { assignableGroupsWhere } from "@/features/exams/queries";
+import { examPhase } from "@/lib/exams/phase";
 
 /** A batch's courses, in order. */
 const COURSES = {
@@ -10,13 +10,12 @@ const COURSES = {
   select: { subject: { select: { id: true, code: true, name: true } } },
 } as const;
 
-/**
- * Own batches (manageable) plus batches the teacher may invite (view only). A teacher without
- * any class yet sees only their own (none, since creating one needs a class).
- */
+const APPROVED = { approvedAt: { not: null } } as const;
+
+/** Every batch: an approved teacher may open any of them. `isMine` ones can also be changed. */
 export async function listTeacherGroups(user: CurrentUser) {
   const groups = await db.group.findMany({
-    where: (await teachesAnyClass(user.id)) ? assignableGroupsWhere() : { createdById: user.id },
+    where: assignableGroupsWhere(),
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -26,10 +25,57 @@ export async function listTeacherGroups(user: CurrentUser) {
       createdById: true,
       createdBy: { select: { name: true } },
       subjects: COURSES,
-      _count: { select: { members: true, assignments: true } },
+      _count: { select: { members: { where: APPROVED } } },
     },
   });
   return groups.map((g) => ({ ...g, isMine: g.createdById === user.id }));
+}
+
+export type TeacherGroup = Awaited<ReturnType<typeof listTeacherGroups>>[number];
+
+/** One batch as a teacher sees it: approved students, courses, and their own exams for it. */
+export async function getTeacherGroup(user: CurrentUser, groupId: string, now: Date) {
+  const group = await db.group.findFirst({
+    where: { id: groupId, ...assignableGroupsWhere() },
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      createdById: true,
+      subjects: { ...COURSES, where: { subject: { archived: false } } },
+      members: {
+        where: APPROVED,
+        orderBy: { student: { name: "asc" } },
+        select: { student: { select: { id: true, name: true, email: true } } },
+      },
+    },
+  });
+  if (!group) return null;
+  const exams = await db.exam.findMany({
+    where: {
+      createdById: user.id,
+      status: { not: "ARCHIVED" },
+      assignments: { some: { groupId } },
+    },
+    orderBy: [{ startsAt: "desc" }, { createdAt: "desc" }],
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      startsAt: true,
+      endsAt: true,
+      subject: { select: { code: true } },
+    },
+  });
+  return {
+    id: group.id,
+    name: group.name,
+    code: group.code,
+    isMine: group.createdById === user.id,
+    courses: group.subjects.map((s) => s.subject),
+    students: group.members.map((m) => m.student),
+    exams: exams.map((e) => ({ ...e, phase: examPhase(e, now) })),
+  };
 }
 
 export async function getGroupForManage(user: CurrentUser, groupId: string) {

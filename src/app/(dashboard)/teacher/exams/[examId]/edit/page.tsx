@@ -12,6 +12,7 @@ import { FixedQuestionsPanel } from "@/features/exams/components/fixed-questions
 import { PlanSummary } from "@/features/exams/components/plan-summary";
 import { RulesPanel } from "@/features/exams/components/rules-panel";
 import { getExamBuilder, settingsFormValues } from "@/features/exams/queries";
+import { audienceText } from "@/lib/exams/audience";
 import { centsToMarks } from "@/lib/domain/marks";
 import { decimalString } from "@/lib/questions/persist";
 import { requireRole } from "@/lib/rbac/guards";
@@ -26,7 +27,7 @@ export default async function ExamBuilderPage({
   const { examId } = await params;
   const data = await getExamBuilder(user, examId, new Date());
   if (!data) notFound();
-  const { exam, phase, permissions, fixed, rules, banks, topics, plan } = data;
+  const { exam, phase, permissions, fixed, rules, banks, topics, plan, audience } = data;
   const editable = permissions.canEditQuestions;
 
   return (
@@ -156,11 +157,15 @@ export default async function ExamBuilderPage({
                 passMarks={decimalString(exam.passMarks)}
                 isDraft={exam.status === "DRAFT"}
               />
+              {exam.status === "DRAFT" ? (
+                <p className="text-sm text-muted-foreground">{audienceText(audience)}</p>
+              ) : null}
               <ExamLifecycleActions
                 examId={exam.id}
                 title={exam.title}
                 permissions={permissions}
                 ready={plan.problems.length === 0}
+                audience={audience}
               />
             </CardContent>
           </Card>

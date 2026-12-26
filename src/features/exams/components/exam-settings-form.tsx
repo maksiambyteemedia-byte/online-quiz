@@ -41,6 +41,7 @@ import {
 import { LIMITED_EDITABLE_FIELDS, type SettingsLock } from "@/lib/exams/phase";
 import { createExamSchema, examSettingsSchema } from "@/lib/validation/exam";
 import { createExamAction, updateExamSettingsAction } from "../actions";
+import type { NewExamChoices } from "../queries";
 
 /** Settings as plain values; dates are ISO instants. */
 export type SettingsValues = {
@@ -60,9 +61,9 @@ export type SettingsValues = {
 };
 
 /** Form state: like SettingsValues but dates in the browser's datetime-local format. */
-type FormValues = SettingsValues & { subjectId: string };
+type FormValues = SettingsValues & { groupId: string; subjectId: string };
 
-type Subject = { id: string; code: string; name: string };
+const NO_CHOICES: NewExamChoices = { batches: [], courses: [] };
 
 export function defaultSettings(now: Date): SettingsValues {
   const start = nextFullHour(now, 23);
@@ -87,13 +88,15 @@ type Props = {
   mode: "create" | "edit";
   examId?: string;
   initial?: SettingsValues;
-  subjects?: Subject[];
+  /** Create mode: the batches (with their courses) and courses to choose from. */
+  choices?: NewExamChoices;
   lock?: SettingsLock;
   /** Shown next to the pass mark, e.g. the current total of a draft. */
   totalMarksHint?: string;
   /** The answer key has been visible to students. */
   answersShown?: boolean;
-  /** Create mode: the class (subject) picked when it is one of `subjects`. */
+  /** Create mode: preselected when they are among the choices. */
+  defaultGroupId?: string;
   defaultSubjectId?: string;
 };
 
@@ -123,23 +126,28 @@ export function ExamSettingsForm(props: Props) {
   return <SettingsFormInner {...props} />;
 }
 
+function coursesOf(choices: NewExamChoices, groupId: string) {
+  return choices.batches.find((b) => b.id === groupId)?.courses ?? choices.courses;
+}
+
 function toInput(v: FormValues, mode: Props["mode"]) {
-  const { subjectId, ...rest } = v;
+  const { groupId, subjectId, ...rest } = v;
   const base = {
     ...rest,
     startsAt: localValueToIso(v.startsAt),
     endsAt: localValueToIso(v.endsAt),
   };
-  return mode === "create" ? { ...base, subjectId } : base;
+  return mode === "create" ? { ...base, groupId, subjectId } : base;
 }
 
 function SettingsFormInner({
   mode,
   examId,
   initial,
-  subjects = [],
+  choices = NO_CHOICES,
   lock = "none",
   totalMarksHint,
+  defaultGroupId,
   defaultSubjectId,
   answersShown = false,
 }: Props) {
@@ -150,13 +158,16 @@ function SettingsFormInner({
 
   const startValues = useMemo<FormValues>(() => {
     const base = initial ?? defaultSettings(new Date());
+    const groupId = choices.batches.find((b) => b.id === defaultGroupId)?.id ?? "";
+    const courses = coursesOf(choices, groupId);
     return {
       ...base,
-      subjectId: subjects.find((s) => s.id === defaultSubjectId)?.id ?? subjects[0]?.id ?? "",
+      groupId,
+      subjectId: courses.find((s) => s.id === defaultSubjectId)?.id ?? courses[0]?.id ?? "",
       startsAt: toDateTimeLocalValue(new Date(base.startsAt)),
       endsAt: toDateTimeLocalValue(new Date(base.endsAt)),
     };
-  }, [initial, subjects, defaultSubjectId]);
+  }, [initial, choices, defaultGroupId, defaultSubjectId]);
 
   const isLocked = (field: keyof SettingsValues) =>
     lock === "all" ||
@@ -167,7 +178,7 @@ function SettingsFormInner({
     if (lock === "none") return values;
     const merged = { ...values };
     for (const key of Object.keys(startValues) as (keyof FormValues)[]) {
-      if (key !== "subjectId" && isLocked(key))
+      if (key !== "subjectId" && key !== "groupId" && isLocked(key))
         (merged as Record<string, unknown>)[key] = startValues[key];
     }
     return merged;
@@ -190,6 +201,8 @@ function SettingsFormInner({
   const { register, formState } = form;
   const { errors } = formState;
   const durationMinutes = useWatch({ control: form.control, name: "durationMinutes" });
+  const groupId = useWatch({ control: form.control, name: "groupId" });
+  const courses = coursesOf(choices, groupId);
   const [moreOpen, setMoreOpen] = useState(false);
   const advancedError = ADVANCED_FIELDS.some((name) => errors[name]);
 
@@ -247,17 +260,52 @@ function SettingsFormInner({
 
       <FieldGroup>
         {mode === "create" ? (
+          <Field>
+            <FieldLabel htmlFor={fid("groupId")}>Batch</FieldLabel>
+            <NativeSelect
+              id={fid("groupId")}
+              className="w-full"
+              {...register("groupId", {
+                // Keep the course when the new batch has it too.
+                onChange: (e: { target: { value: string } }) => {
+                  const next = coursesOf(choices, e.target.value);
+                  if (!next.some((c) => c.id === form.getValues("subjectId")))
+                    form.setValue("subjectId", next[0]?.id ?? "");
+                },
+              })}
+            >
+              <NativeSelectOption value="">No batch: invite students later</NativeSelectOption>
+              {choices.batches.map((b) => (
+                <NativeSelectOption key={b.id} value={b.id}>
+                  {b.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <FieldDescription>
+              {groupId
+                ? "All students of this batch are invited and notified when you publish."
+                : "Choose a batch to invite all its students when you publish."}
+            </FieldDescription>
+          </Field>
+        ) : null}
+        {mode === "create" ? (
           <Field data-invalid={errors.subjectId ? true : undefined}>
-            <FieldLabel htmlFor={fid("subjectId")}>Class</FieldLabel>
-            <NativeSelect id={fid("subjectId")} className="w-full" {...register("subjectId")}>
-              {subjects.map((s) => (
+            <FieldLabel htmlFor={fid("subjectId")}>Course</FieldLabel>
+            <NativeSelect
+              // The options change with the batch: remount so the kept value is shown.
+              key={groupId}
+              id={fid("subjectId")}
+              className="w-full"
+              {...register("subjectId")}
+            >
+              {courses.map((s) => (
                 <NativeSelectOption key={s.id} value={s.id}>
                   {s.code} — {s.name}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
             <FieldDescription>
-              The class this exam belongs to. It cannot change later.
+              The course this exam belongs to. It cannot change later.
             </FieldDescription>
             {errors.subjectId?.message ? <FieldError>{errors.subjectId.message}</FieldError> : null}
           </Field>

@@ -102,8 +102,8 @@ export default function LandingPage() {
             Run exams online. Get grades in seconds.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-muted-foreground">
-            {APP_TAGLINE} Teachers create exams for their classes and invite a batch; students take
-            them and see their auto-graded result.
+            {APP_TAGLINE} Teachers create an exam for a batch and all its students are invited;
+            students take it and see their auto-graded result.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Suspense fallback={<SignInButton />}>

@@ -19,7 +19,7 @@ test("a new teacher cannot sign in until an admin approves", async ({ page, brow
   await users.goto(`/admin/users?q=${encodeURIComponent("E2E Pending")}`);
   await users.getByRole("link", { name: "E2E Pending Teacher" }).click();
   await users.getByRole("button", { name: "Approve teacher" }).click();
-  await expect(users.getByText("Teacher approved. Now tick their courses.")).toBeVisible();
+  await expect(users.getByText("Teacher approved. They can sign in now.")).toBeVisible();
   await admin.close();
 
   await signIn(page);

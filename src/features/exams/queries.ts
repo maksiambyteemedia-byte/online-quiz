@@ -1,6 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { assignedToStudentWhere, ownedExamWhere } from "@/lib/exams/access";
+import type { ExamAudience } from "@/lib/exams/audience";
+import { examCourseWhere } from "@/lib/exams/course-access";
 import { examPermissions, examPhase } from "@/lib/exams/phase";
 import type { Difficulty, QuestionType } from "@/lib/questions/constants";
 import { visibleBanksWhere } from "@/lib/questions/access";
@@ -28,6 +30,53 @@ export async function countAssignedStudents(examId: string): Promise<number> {
   }
   return ids.size;
 }
+
+/** The invited batches and the number of students who can take the exam. */
+async function loadAudience(examId: string): Promise<ExamAudience> {
+  const [groups, students] = await Promise.all([
+    db.group.findMany({
+      where: { assignments: { some: { examId } } },
+      orderBy: { name: "asc" },
+      select: { name: true },
+    }),
+    countAssignedStudents(examId),
+  ]);
+  return { batches: groups.map((g) => g.name), students };
+}
+
+/** What the "New exam" form offers: every batch with its courses, and the courses without one. */
+export async function getNewExamChoices(teacherId: string) {
+  const course = { id: true, code: true, name: true } as const;
+  const [batches, courses] = await Promise.all([
+    db.group.findMany({
+      where: assignableGroupsWhere(),
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        subjects: {
+          where: { subject: { archived: false } },
+          orderBy: { subject: { code: "asc" } },
+          select: { subject: { select: course } },
+        },
+      },
+    }),
+    db.subject.findMany({
+      where: examCourseWhere(teacherId),
+      orderBy: { code: "asc" },
+      select: course,
+    }),
+  ]);
+  return {
+    batches: batches
+      .map(({ subjects, ...b }) => ({ ...b, courses: subjects.map((s) => s.subject) }))
+      .filter((b) => b.courses.length > 0),
+    courses,
+  };
+}
+
+export type NewExamChoices = Awaited<ReturnType<typeof getNewExamChoices>>;
 
 export async function listTeacherExams(user: CurrentUser, now: Date) {
   const exams = await db.exam.findMany({
@@ -89,16 +138,13 @@ export async function getExamOverview(user: CurrentUser, examId: string, now: Da
     },
   });
   if (!exam) return null;
-  const [plan, assignedStudents] = await Promise.all([
-    loadPlan(db, exam),
-    countAssignedStudents(examId),
-  ]);
+  const [plan, audience] = await Promise.all([loadPlan(db, exam), loadAudience(examId)]);
   return {
     exam,
     phase: examPhase(exam, now),
     permissions: examPermissions(exam, exam._count.attempts, now),
     plan,
-    assignedStudents,
+    audience,
   };
 }
 
@@ -113,7 +159,7 @@ export async function getExamBuilder(user: CurrentUser, examId: string, now: Dat
   const bankWhere: Prisma.QuestionBankWhereInput = {
     AND: [{ subjectId: exam.subjectId }, visibleBanksWhere(user)],
   };
-  const [fixed, rules, banks, topics, plan] = await Promise.all([
+  const [fixed, rules, banks, topics, plan, audience] = await Promise.all([
     db.examQuestion.findMany({
       where: { examId, ruleId: null },
       orderBy: { position: "asc" },
@@ -160,6 +206,7 @@ export async function getExamBuilder(user: CurrentUser, examId: string, now: Dat
       select: { id: true, name: true },
     }),
     loadPlan(db, exam),
+    loadAudience(examId),
   ]);
 
   // Once published, rule pools are frozen: report their real size, not a live recount of the bank.
@@ -203,6 +250,7 @@ export async function getExamBuilder(user: CurrentUser, examId: string, now: Dat
     banks,
     topics,
     plan,
+    audience,
   };
 }
 
@@ -301,9 +349,9 @@ export async function searchExamCandidates(
 export type CandidatePage = NonNullable<Awaited<ReturnType<typeof searchExamCandidates>>>;
 
 /**
- * Batches (groups) a teacher may invite: every batch. Batches are shared across classes (a
+ * Batches (groups) a teacher may invite: every batch. Batches are shared across courses (a
  * batch such as "CSE 52" takes many subjects), and inviting one only gives its students an exam.
- * Teachers without a class never get here: exams need a class.
+ * Teachers an admin has not approved cannot sign in, so they never get here.
  */
 export function assignableGroupsWhere(): Prisma.GroupWhereInput {
   return {};

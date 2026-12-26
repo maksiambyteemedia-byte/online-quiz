@@ -139,8 +139,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
                 <h2>Courses taught</h2>
               </CardTitle>
               <CardDescription>
-                A teacher can work only after you tick at least one course here; they create exams
-                only for these courses.
+                Optional. An approved teacher can create exams for the courses of any batch. Tick
+                courses to also let them use shared question banks and add these courses to their
+                own batches.
               </CardDescription>
             </CardHeader>
             <CardContent>

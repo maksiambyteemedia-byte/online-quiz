@@ -1,7 +1,6 @@
 "use server";
 
 import { Prisma } from "@/generated/prisma/client";
-import { teachesAnyClass } from "@/features/classes/queries";
 import {
   notifyExamAssigned,
   notifyStudentOfOpenExams,
@@ -19,20 +18,13 @@ import { groupInputSchema, moveStudentSchema, type GroupInput } from "@/lib/vali
 import { moveStudent } from "./move-student";
 
 const NOT_FOUND = "This batch no longer exists or you do not manage it.";
-const NO_CLASS_YET = "An administrator has not given you a class yet.";
 
-/**
- * Teachers manage the batches they created; admins manage every batch. A teacher with no class
- * yet (self-registered, waiting for an admin) cannot manage batches or look up students.
- */
+/** Teachers change the batches they created (they can open every batch); admins change them all. */
 async function authorizeTeacher(): Promise<
   { ok: true; user: CurrentUser } | { ok: false; result: ActionResult<never> }
 > {
   const authz = await authorizeRequest({ permission: "group:manage" });
   if (!authz.ok) return { ok: false, result: failure(authz.error) };
-  if (authz.user.role === "TEACHER" && !(await teachesAnyClass(authz.user.id))) {
-    return { ok: false, result: failure(NO_CLASS_YET) };
-  }
   return { ok: true, user: authz.user };
 }
 

@@ -348,6 +348,48 @@ async function prepare() {
       },
     });
 
+    // An approved teacher without any course, and a batch (not theirs) with one course.
+    const newTeacher = await db.user.upsert({
+      where: { email: E2E.newTeacherEmail },
+      update: { approvedAt: now, status: "ACTIVE" },
+      create: {
+        email: E2E.newTeacherEmail,
+        name: "E2E New Teacher",
+        passwordHash: await hashPassword(password),
+        roleId: teacherRole.id,
+        emailVerifiedAt: now,
+        approvedAt: now,
+      },
+    });
+    await db.exam.deleteMany({ where: { createdById: newTeacher.id } });
+    await db.question.deleteMany({ where: { bank: { ownerId: newTeacher.id } } });
+    await db.questionBank.deleteMany({ where: { ownerId: newTeacher.id } });
+    const batchStudent = await db.user.upsert({
+      where: { email: E2E.batchStudentEmail },
+      update: { status: "ACTIVE", emailVerifiedAt: now },
+      create: {
+        email: E2E.batchStudentEmail,
+        name: "E2E Batch Student",
+        passwordHash: await hashPassword(password),
+        roleId: studentRole.id,
+        emailVerifiedAt: now,
+      },
+    });
+    await db.notification.deleteMany({ where: { userId: batchStudent.id } });
+    await db.group.deleteMany({ where: { code: "E2E-FLOW" } });
+    const flowBatch = await db.group.create({
+      data: {
+        name: "E2E flow batch",
+        code: "E2E-FLOW",
+        createdById: teacher.id,
+        subjects: { create: { subjectId: subject.id } },
+        members: { create: { studentId: batchStudent.id, approvedAt: now } },
+      },
+    });
+    const otherSubject = await db.subject.findFirstOrThrow({
+      where: { id: { not: subject.id }, archived: false },
+    });
+
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
       stem: q.stem,
@@ -366,6 +408,7 @@ async function prepare() {
       tabsExamId,
       closedExamId,
       join: { groupId: batch.id, examId: batchExamId },
+      flow: { groupId: flowBatch.id, otherSubjectId: otherSubject.id },
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
     writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 2));

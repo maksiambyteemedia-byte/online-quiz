@@ -62,11 +62,11 @@ describe("notification messages", () => {
     });
   });
 
-  it("asks admins to give a new teacher their classes", () => {
+  it("asks admins to approve a new teacher", () => {
     const m = teacherSignedUpMessage({ id: "t1", name: "Rahim Uddin", email: "rahim@uni.edu" });
     expect(m.title).toBe("New teacher: Rahim Uddin");
     expect(m.body).toContain("rahim@uni.edu");
-    expect(m.body).toContain("Tick the classes they teach");
+    expect(m.body).toContain("Approve the account");
     expect(m.link).toBe("/admin/users/t1");
   });
 

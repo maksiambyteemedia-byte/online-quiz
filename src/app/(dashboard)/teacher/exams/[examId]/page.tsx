@@ -26,7 +26,7 @@ export default async function ExamOverviewPage({ params }: PageProps<"/teacher/e
   const { examId } = await params;
   const data = await getExamOverview(user, examId, new Date());
   if (!data) notFound();
-  const { exam, phase, permissions, plan, assignedStudents } = data;
+  const { exam, phase, permissions, plan, audience } = data;
   const total =
     exam.status === "DRAFT" ? centsToMarks(plan.totalMarksCents) : decimalString(exam.totalMarks);
   const negative = decimalString(exam.negativeMarkPercent);
@@ -78,9 +78,9 @@ export default async function ExamOverviewPage({ params }: PageProps<"/teacher/e
           hint={`Pass mark ${decimalString(exam.passMarks)}`}
         />
         <StatCard
-          label="Students assigned"
-          value={assignedStudents}
-          hint={`${exam._count.assignments} assignment${exam._count.assignments === 1 ? "" : "s"}`}
+          label="Students invited"
+          value={audience.students}
+          hint={audience.batches.length > 0 ? audience.batches.join(", ") : undefined}
         />
         <StatCard label="Attempts so far" value={exam._count.attempts} />
       </section>
@@ -167,14 +167,14 @@ export default async function ExamOverviewPage({ params }: PageProps<"/teacher/e
                 .
               </p>
             )}
-            {assignedStudents === 0 && exam.status !== "ARCHIVED" ? (
+            {exam._count.assignments === 0 && exam.status !== "ARCHIVED" ? (
               <p className="rounded-md bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-200">
-                No students are assigned yet. Nobody can take the exam until you{" "}
+                Nobody is invited yet. No student can take the exam until you{" "}
                 <Link
                   className="font-medium underline underline-offset-4"
                   href={`/teacher/exams/${exam.id}/assign`}
                 >
-                  assign it
+                  invite a batch
                 </Link>
                 .
               </p>
@@ -184,6 +184,7 @@ export default async function ExamOverviewPage({ params }: PageProps<"/teacher/e
               title={exam.title}
               permissions={permissions}
               ready={plan.problems.length === 0}
+              audience={audience}
             />
           </CardContent>
         </Card>

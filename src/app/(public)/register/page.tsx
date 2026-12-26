@@ -34,7 +34,7 @@ export default function RegisterPage() {
   return (
     <AuthCard
       title="Create your account"
-      description="Students and teachers sign up here. An administrator gives teachers their classes."
+      description="Students and teachers sign up here. An administrator approves teacher accounts."
       footer={
         <span>
           Already registered?{" "}

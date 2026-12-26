@@ -80,6 +80,13 @@ describe("examSettingsSchema", () => {
     expect(createExamSchema.safeParse(valid).success).toBe(false);
     expect(createExamSchema.safeParse({ ...valid, subjectId: "s1" }).success).toBe(true);
   });
+
+  it("createExamSchema takes an optional batch, blank meaning none", () => {
+    const parse = (groupId: string) =>
+      createExamSchema.parse({ ...valid, subjectId: "s1", groupId }).groupId;
+    expect(parse("g1")).toBe("g1");
+    expect(parse("")).toBeUndefined();
+  });
 });
 
 describe("examRuleSchema", () => {
