@@ -21,10 +21,19 @@ export const nameSchema = z
   .min(2, "Enter your full name")
   .max(100, "Name is too long");
 
+/** A batch id from a list; "" means nothing was chosen. */
+const batchIdSchema = z
+  .string()
+  .max(64)
+  .optional()
+  .transform((v) => (v ? v : undefined));
+
 export const loginSchema = z.object({
   email: emailSchema,
   // Login must not enforce the length policy (older passwords may predate it) but bounds input size.
   password: z.string().min(1, "Password is required").max(128, "Password is too long"),
+  /** Students choose their batch (or NO_BATCH); teachers and admins send none. */
+  batchId: batchIdSchema,
   callbackUrl: z.string().max(512).optional(),
 });
 export type LoginInput = z.input<typeof loginSchema>;
@@ -40,19 +49,14 @@ export const registerSchema = z
     password: passwordSchema,
     confirmPassword: z.string(),
     role: z.enum(SIGNUP_ROLES, { error: "Choose student or teacher" }).default("STUDENT"),
-    /** The student's batch number (a batch's code). Teachers have none; "" means not typed. */
-    batchCode: z
-      .string()
-      .trim()
-      .max(30)
-      .optional()
-      .transform((x) => (x ? x.toUpperCase() : undefined)),
+    /** The student's batch. Teachers have none. */
+    batchId: batchIdSchema,
   })
   .refine((v) => v.password === v.confirmPassword, {
     path: ["confirmPassword"],
     message: "Passwords do not match",
   })
-  .transform((v) => (v.role === "TEACHER" ? { ...v, batchCode: undefined } : v));
+  .transform((v) => (v.role === "TEACHER" ? { ...v, batchId: undefined } : v));
 export type RegisterInput = z.input<typeof registerSchema>;
 
 export const emailOnlySchema = z.object({ email: emailSchema });

@@ -1,15 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
-import { AUTH_FILE, E2E, demoPassword } from "./fixture";
-
-async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(E2E.pendingTeacherEmail);
-  await page.getByLabel("Password", { exact: true }).fill(demoPassword());
-  await page.getByRole("button", { name: "Sign in" }).click();
-}
+import { expect, test } from "@playwright/test";
+import { AUTH_FILE, E2E } from "./fixture";
+import { signIn } from "./sign-in";
 
 test("a new teacher cannot sign in until an admin approves", async ({ page, browser }) => {
-  await signIn(page);
+  await signIn(page, E2E.pendingTeacherEmail);
   await expect(page.getByText(/waiting for an administrator to approve/)).toBeVisible();
   await page.goto("/teacher");
   await expect(page).toHaveURL(/\/login/);
@@ -22,6 +16,6 @@ test("a new teacher cannot sign in until an admin approves", async ({ page, brow
   await expect(users.getByText("Teacher approved. They can sign in now.")).toBeVisible();
   await admin.close();
 
-  await signIn(page);
+  await signIn(page, E2E.pendingTeacherEmail);
   await expect(page).toHaveURL(/\/teacher/);
 });

@@ -11,6 +11,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        batchId: { label: "Batch", type: "text" },
       },
       authorize: authorizeCredentials,
     }),

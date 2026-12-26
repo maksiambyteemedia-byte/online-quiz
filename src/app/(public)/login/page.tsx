@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AuthCard, AuthFormSkeleton } from "@/components/layout/auth-card";
 import { LoginForm } from "@/features/auth/components/login-form";
+import { listBatchChoices } from "@/features/groups/queries";
 import { getSetting } from "@/features/settings/settings";
 import { firstParam, type SearchParams } from "@/lib/search-params";
 
@@ -19,8 +20,10 @@ const REASON_NOTICES: Record<string, string> = {
 async function LoginFormWithParams({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const reason = firstParam(params, "reason");
+  const batches = await listBatchChoices();
   return (
     <LoginForm
+      batches={batches}
       callbackUrl={firstParam(params, "callbackUrl")}
       notice={reason ? REASON_NOTICES[reason] : undefined}
     />

@@ -376,6 +376,7 @@ async function prepare() {
       },
     });
     await db.notification.deleteMany({ where: { userId: batchStudent.id } });
+    await db.user.deleteMany({ where: { email: E2E.signupStudentEmail } });
     await db.group.deleteMany({ where: { code: "E2E-FLOW" } });
     const flowBatch = await db.group.create({
       data: {

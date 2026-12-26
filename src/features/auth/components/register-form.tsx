@@ -1,6 +1,5 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MailCheckIcon } from "lucide-react";
 import Link from "next/link";
@@ -11,17 +10,11 @@ import { applyFieldErrors } from "@/components/forms/server-errors";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { PasswordField, TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
+import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import type { BatchChoice } from "@/lib/groups/labels";
 import { registerSchema, SIGNUP_ROLES, type SignupRole } from "@/lib/validation/auth";
 import { registerAction } from "../actions";
+import { BatchSelect } from "./batch-select";
 
 const ROLE_TEXT: Record<SignupRole, { label: string; hint: string }> = {
   STUDENT: { label: "I am a student", hint: "Take the exams your teachers invite you to." },
@@ -33,10 +26,10 @@ const ROLE_TEXT: Record<SignupRole, { label: string; hint: string }> = {
 
 export function RegisterForm({
   consoleEmail,
-  hasBatches,
+  batches,
 }: {
   consoleEmail: boolean;
-  hasBatches: boolean;
+  batches: BatchChoice[];
 }) {
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -49,18 +42,18 @@ export function RegisterForm({
       password: "",
       confirmPassword: "",
       role: "STUDENT" as SignupRole,
-      batchCode: "",
+      batchId: "",
     },
   });
   const { errors } = form.formState;
   const role = useWatch({ control: form.control, name: "role" });
-  const askBatch = role === "STUDENT" && hasBatches;
+  const askBatch = role === "STUDENT" && batches.length > 0;
 
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
-    if (values.role === "STUDENT" && hasBatches && !values.batchCode?.trim()) {
-      form.setError("batchCode", { type: "required", message: "Enter your batch number" });
-      document.getElementById("batchCode")?.focus();
+    if (askBatch && !values.batchId) {
+      form.setError("batchId", { type: "required", message: "Choose your batch" });
+      form.setFocus("batchId");
       return;
     }
     startTransition(async () => {
@@ -138,22 +131,12 @@ export function RegisterForm({
           error={errors.email?.message}
         />
         {askBatch ? (
-          <Field data-invalid={errors.batchCode ? true : undefined}>
-            <FieldLabel htmlFor="batchCode">Batch number</FieldLabel>
-            <Input
-              id="batchCode"
-              maxLength={30}
-              autoComplete="off"
-              aria-invalid={errors.batchCode ? true : undefined}
-              aria-describedby="batchCode-description"
-              {...form.register("batchCode")}
-            />
-            <FieldDescription id="batchCode-description">
-              Ask your teacher for it. An administrator approves you before you see this
-              batch&apos;s exams.
-            </FieldDescription>
-            {errors.batchCode?.message ? <FieldError>{errors.batchCode.message}</FieldError> : null}
-          </Field>
+          <BatchSelect
+            batches={batches}
+            registration={form.register("batchId")}
+            error={errors.batchId?.message}
+            description="An administrator approves you before you see this batch's exams."
+          />
         ) : null}
         <PasswordField
           id="password"

@@ -110,8 +110,10 @@ the ERD source is `docs/erd.mmd`.
   and creates exams in any of its courses (`src/lib/exams/course-access.ts`), but changes only
   batches they created (`/teacher/groups/[groupId]/manage`). `SubjectTeacher` only matters for
   shared question banks and the courses a teacher may add to their own batch. An exam created for a
-  batch gets its `ExamAssignment` at once, so publishing notifies the batch. Students pick a batch
-  at sign-up. Exam questions are written inside the exam (`saveExamQuestionAction`, private
+  batch gets its `ExamAssignment` at once, so publishing notifies the batch. Students choose
+  their batch from a list at sign-up and again at sign-in, where it must match one of their
+  memberships (`src/lib/auth/login-batch.ts`, checked in `authorizeCredentials`); a student in no
+  batch chooses "I am not in a batch yet". `/student` lists the courses of approved batches. Exam questions are written inside the exam (`saveExamQuestionAction`, private
   "Exam questions" bank).
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in

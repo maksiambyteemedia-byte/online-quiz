@@ -3,10 +3,13 @@ import type { User } from "next-auth";
 import {
   AccountPendingError,
   AccountSuspendedError,
+  BatchMismatchError,
+  BatchRequiredError,
   EmailNotVerifiedError,
   InvalidCredentialsError,
   LoginRateLimitedError,
 } from "@/lib/auth/errors";
+import { checkLoginBatch } from "@/lib/auth/login-batch";
 import { verifyAgainstDummy, verifyPassword } from "@/lib/auth/password";
 import { audit } from "@/lib/server/audit";
 import { clientIpFrom, userAgentFrom } from "@/lib/server/client-ip";
@@ -25,7 +28,7 @@ export async function authorizeCredentials(
 ): Promise<User | null> {
   const parsed = loginSchema.safeParse(raw);
   if (!parsed.success) throw new InvalidCredentialsError();
-  const { email, password } = parsed.data;
+  const { email, password, batchId } = parsed.data;
 
   const ip = clientIpFrom(request.headers);
   const userAgent = userAgentFrom(request.headers);
@@ -62,6 +65,7 @@ export async function authorizeCredentials(
       approvedAt: true,
       sessionVersion: true,
       role: { select: { name: true } },
+      groupMemberships: { select: { groupId: true } },
     },
   });
 
@@ -107,6 +111,22 @@ export async function authorizeCredentials(
       userAgent,
     });
     throw new AccountPendingError();
+  }
+  const batch = checkLoginBatch(
+    { role: user.role.name, groupIds: user.groupMemberships.map((m) => m.groupId) },
+    batchId,
+  );
+  if (batch !== "ok") {
+    await audit({
+      actorId: user.id,
+      action: "auth.login_blocked",
+      entityType: "User",
+      entityId: user.id,
+      metadata: { reason: `batch_${batch}` },
+      ip,
+      userAgent,
+    });
+    throw batch === "required" ? new BatchRequiredError() : new BatchMismatchError();
   }
 
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });

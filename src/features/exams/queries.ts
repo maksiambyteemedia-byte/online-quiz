@@ -454,7 +454,7 @@ export async function listStudentExams(studentId: string, now: Date) {
       totalMarks: true,
       maxAttempts: true,
       status: true,
-      subject: { select: { code: true, name: true } },
+      subject: { select: { id: true, code: true, name: true } },
       attempts: { where: { studentId }, select: { id: true, status: true } },
     },
   });

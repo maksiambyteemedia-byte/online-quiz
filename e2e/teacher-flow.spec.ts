@@ -1,14 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./axe";
-import { E2E, demoPassword, readFixture } from "./fixture";
-
-async function signIn(page: Page, email: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(demoPassword());
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).not.toHaveURL(/\/login/);
-}
+import { E2E, readFixture } from "./fixture";
+import { signIn } from "./sign-in";
 
 test("a teacher opens a batch, creates an exam there, and publishing invites the batch", async ({
   page,
@@ -19,6 +12,7 @@ test("a teacher opens a batch, creates an exam there, and publishing invites the
 
   // No administrator gave this teacher a course, and someone else made the batch.
   await signIn(page, E2E.newTeacherEmail);
+  await expect(page).toHaveURL(/\/teacher$/);
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Batches" })
@@ -31,16 +25,18 @@ test("a teacher opens a batch, creates an exam there, and publishing invites the
   await expectNoSeriousA11yViolations(page, "teacher batch");
 
   await page.getByRole("link", { name: /Create exam/ }).click();
-  await expect(page.getByLabel("Batch", { exact: true })).toHaveValue(flow.groupId);
-  const course = page.getByLabel("Course", { exact: true });
+  await expect(page.getByRole("combobox", { name: "Batch", exact: true })).toHaveValue(
+    flow.groupId,
+  );
+  const course = page.getByRole("combobox", { name: "Course", exact: true });
   await expect(course.locator("option")).toHaveCount(1);
   await expect(course).toContainText(E2E.subjectCode);
   await expectNoSeriousA11yViolations(page, "new exam in a batch");
 
   // Without a batch other batches' courses are offered; coming back keeps to this batch.
-  await page.getByLabel("Batch", { exact: true }).selectOption("");
+  await page.getByRole("combobox", { name: "Batch", exact: true }).selectOption("");
   await course.selectOption(flow.otherSubjectId);
-  await page.getByLabel("Batch", { exact: true }).selectOption(flow.groupId);
+  await page.getByRole("combobox", { name: "Batch", exact: true }).selectOption(flow.groupId);
   await expect(course.locator("option")).toHaveCount(1);
   await expect(course.locator("option:checked")).toContainText(E2E.subjectCode);
 
@@ -57,7 +53,8 @@ test("a teacher opens a batch, creates an exam there, and publishing invites the
   // The batch hears nothing before the exam is published.
   const context = await browser.newContext();
   const student = await context.newPage();
-  await signIn(student, E2E.batchStudentEmail);
+  await signIn(student, E2E.batchStudentEmail, "E2E flow batch");
+  await expect(student).toHaveURL(/\/student$/);
   await student.goto("/notifications");
   await expect(student.getByText(title)).toHaveCount(0);
 

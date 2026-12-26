@@ -30,9 +30,9 @@ let photoSrc = "";
 test("sign-up asks students, not teachers, for their batch", async ({ page }) => {
   await page.goto("/register");
   await expect(page.getByRole("radio", { name: /I am a student/ })).toBeChecked();
-  await expect(page.getByLabel("Batch number")).toBeVisible();
+  await expect(page.getByLabel("Batch", { exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /I am a teacher/ }).check();
-  await expect(page.getByLabel("Batch number")).toBeHidden();
+  await expect(page.getByLabel("Batch", { exact: true })).toBeHidden();
   await expect(page.getByRole("button", { name: "Create teacher account" })).toBeVisible();
 });
 

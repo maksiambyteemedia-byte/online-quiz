@@ -1,4 +1,5 @@
 import "server-only";
+import { batchChoices } from "@/lib/groups/labels";
 import type { CurrentUser } from "@/lib/rbac/access";
 import { db } from "@/lib/server/db";
 import { assignableGroupsWhere } from "@/features/exams/queries";
@@ -129,7 +130,12 @@ export function listMoveTargets(groupId: string) {
   });
 }
 
-/** Whether sign-up has to ask students for a batch number. */
-export async function hasSignupBatches(): Promise<boolean> {
-  return (await db.group.count()) > 0;
+/** Every batch by name, for the public sign-up and sign-in forms. */
+export async function listBatchChoices() {
+  return batchChoices(
+    await db.group.findMany({
+      orderBy: [{ name: "asc" }, { code: "asc" }],
+      select: { id: true, name: true, code: true },
+    }),
+  );
 }

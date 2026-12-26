@@ -10,6 +10,8 @@ export const E2E = {
   /** Approved, but no administrator gave them a course; and a student of their test batch. */
   newTeacherEmail: "e2e-new-teacher@examflow.test",
   batchStudentEmail: "e2e-batch-student@examflow.test",
+  /** Created by the sign-up test, removed again by prepare-db. */
+  signupStudentEmail: "e2e-signup-student@examflow.test",
   subjectCode: "CSE-201",
 } as const;
 

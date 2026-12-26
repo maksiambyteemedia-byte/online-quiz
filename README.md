@@ -42,6 +42,9 @@ All use the password you set in `SEED_DEMO_PASSWORD`:
 | Teacher | `teacher@examflow.test` |
 | Student | `student@examflow.test` |
 
+Students also choose their batch when they sign in; the demo student is in
+"CSE 3rd Year — Section A". Teachers and admins choose "Teacher or admin".
+
 With `EMAIL_PROVIDER=console`, every email (verification, password reset, invitations and
 notifications, including their links) is printed in the terminal running `npm run dev`. With
 `EMAIL_PROVIDER=smtp` and a Gmail App Password they are really sent (see `docs/deployment.md`).
