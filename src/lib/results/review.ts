@@ -33,7 +33,7 @@ export type ReviewItem = {
   stem: string;
   image: QuestionImageView | null;
   marks: string;
-  /** null while an essay waits for a teacher. */
+  /** null while a written answer waits for its mark. */
   awarded: string | null;
   outcome: GradeOutcome;
   /** Choice questions, in the order this student saw them. */
@@ -43,6 +43,8 @@ export type ReviewItem = {
   /** Photos of handwritten pages (written answers). */
   photos: AnswerPhotoView[];
   feedback: string | null;
+  /** Why the AI gave this mark. Only with the answer key, as it gives away the model answer. */
+  aiReason: string | null;
   /** Present only with the answer key. */
   key?: ReviewAnswerKey;
 };
@@ -52,10 +54,11 @@ export type ReviewAnswerRow = {
   position: number;
   optionOrder: readonly string[];
   response: unknown;
-  gradingStatus: "UNGRADED" | "AUTO" | "PENDING_MANUAL" | "MANUAL";
+  gradingStatus: "UNGRADED" | "AUTO" | "PENDING_MANUAL" | "MANUAL" | "AI";
   /** Decimal string, or null when not graded yet. */
   awardedMarks: string | null;
   feedback: string | null;
+  aiReason?: string | null;
   /** Photos of handwritten pages, oldest first; omitted = none. */
   photos?: ReadonlyArray<{ id: string; width: number; height: number }>;
 };
@@ -105,6 +108,8 @@ export function toReviewItem(
           : null,
     photos: (answer.photos ?? []).map(toAnswerPhotoView),
     feedback: answer.feedback,
+    // Once a teacher has changed the mark, the AI's reason no longer explains it.
+    aiReason: access.answerKey && answer.gradingStatus === "AI" ? (answer.aiReason ?? null) : null,
   };
   if (access.answerKey) {
     item.key = {

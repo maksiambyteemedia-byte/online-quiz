@@ -209,10 +209,15 @@ erDiagram
         int revision "rejects out-of-order autosaves"
         int timeSpentMs
         decimal awardedMarks
-        GradingStatus gradingStatus "UNGRADED | AUTO | PENDING_MANUAL | MANUAL"
+        GradingStatus gradingStatus "UNGRADED | AUTO | PENDING_MANUAL | MANUAL | AI"
         string feedback
         string gradedById FK
         datetime gradedAt
+        decimal aiMarks "the AI's mark, or its suggestion when UNSURE"
+        string aiReason
+        AiFlag aiFlag "UNREADABLE | UNSURE | FAILED: the teacher must mark"
+        int aiAttempts
+        datetime aiStartedAt "claims the answer for one run"
     }
     AnswerPhoto {
         string id PK

@@ -102,6 +102,26 @@ describe("toReviewItem", () => {
     expect(item).toMatchObject({ responseText: "My essay", awarded: null, outcome: "PENDING" });
   });
 
+  it("gives the AI's reason only with the answer key, and only while its mark stands", () => {
+    const essay: QuestionSnapshot = { ...snapshot, type: "ESSAY", options: [] };
+    const row = {
+      ...answer,
+      optionOrder: [],
+      response: { kind: "text", text: "My essay" },
+      gradingStatus: "AI" as const,
+      awardedMarks: "3",
+      aiReason: "One point is missing.",
+    };
+    const open = toReviewItem(essay, row, "5", { answerKey: false });
+    expect(open).toMatchObject({ awarded: "3", outcome: "PARTIAL", aiReason: null });
+    expect(toReviewItem(essay, row, "5", { answerKey: true }).aiReason).toBe(
+      "One point is missing.",
+    );
+    expect(
+      toReviewItem(essay, { ...row, gradingStatus: "MANUAL" }, "5", { answerKey: true }).aiReason,
+    ).toBeNull();
+  });
+
   it("shows photos of a handwritten answer, which count as answered", () => {
     const essay: QuestionSnapshot = { ...snapshot, type: "ESSAY", options: [] };
     const item = toReviewItem(

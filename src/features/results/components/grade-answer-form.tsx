@@ -22,7 +22,7 @@ type Props = {
   maxMarks: string;
   awarded: string | null;
   feedback: string | null;
-  gradingStatus: "UNGRADED" | "AUTO" | "PENDING_MANUAL" | "MANUAL";
+  gradingStatus: "UNGRADED" | "AUTO" | "PENDING_MANUAL" | "MANUAL" | "AI";
   isEssay: boolean;
   /** Auto-graded answers start collapsed behind an "Adjust marks" button. */
   collapsible?: boolean;

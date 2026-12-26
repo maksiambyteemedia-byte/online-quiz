@@ -25,7 +25,7 @@ const TX_OPTIONS = { timeout: 20_000, maxWait: 10_000 };
 
 /**
  * (Re)grades a finished attempt. The caller must hold the attempt's row lock. Teacher grades
- * (MANUAL) are kept; everything else is recomputed from the frozen question snapshots, so
+ * (MANUAL) and AI marks (AI) are kept; everything else is recomputed from the frozen question snapshots, so
  * running it twice gives the same result.
  */
 export async function gradeLocked(tx: Tx, attemptId: string): Promise<AttemptSummary> {
@@ -57,7 +57,7 @@ export async function gradeLocked(tx: Tx, attemptId: string): Promise<AttemptSum
     let gradingStatus = answer.gradingStatus;
     let awardedCents = answer.awardedMarks === null ? null : marksToCents(answer.awardedMarks);
 
-    if (gradingStatus !== "MANUAL") {
+    if (gradingStatus !== "MANUAL" && gradingStatus !== "AI") {
       const grade = gradeResponse(
         parseQuestionSnapshot(answer.examQuestion.snapshot),
         response,
@@ -219,6 +219,12 @@ export async function setManualGrade(
               feedback: input.feedback,
               gradedById: null,
               gradedAt: null,
+              // A written answer goes back to the AI (if it is on), as if just submitted.
+              aiMarks: null,
+              aiReason: null,
+              aiFlag: null,
+              aiAttempts: 0,
+              aiStartedAt: null,
             }
           : {
               gradingStatus: "MANUAL",

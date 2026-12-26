@@ -478,8 +478,8 @@ export function QuestionForm({
 
               {type === "ESSAY" ? (
                 <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-                  Written answers are not auto-graded: students type their answer or upload photos
-                  of their handwritten pages, and you mark them under Grading.
+                  Students type their answer or upload photos of their handwritten pages. The AI
+                  marks it by comparing it with your model answer, and you can change any mark.
                 </p>
               ) : null}
 

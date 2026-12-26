@@ -15,6 +15,12 @@ export const E2E = {
   subjectCode: "CSE-201",
 } as const;
 
+/**
+ * Port of the stand-in for the Claude API (e2e/ai-marking.spec.ts starts it). The app under test
+ * must run with ANTHROPIC_BASE_URL pointing at it, so tests never send anything to the real API.
+ */
+export const AI_STUB_PORT = Number(process.env.E2E_AI_STUB_PORT ?? 3190);
+
 export const FIXTURE_PATH = path.join(__dirname, ".fixture.json");
 
 export const AUTH_FILE = {
@@ -42,6 +48,8 @@ export type E2EFixture = {
   questions: FixtureQuestion[];
   image: FixtureImage;
   written: FixtureWrittenExam;
+  /** The same, in an exam whose written answers are marked by the AI. */
+  ai: FixtureWrittenExam;
   /** A draft exam without questions, where the teacher writes one. */
   draftExamId: string;
   /** A one-minute exam used to lose the connection while saving. */

@@ -1,4 +1,5 @@
 import { finalizeAttempt } from "@/features/attempts/attempt-service";
+import { markWrittenAnswersAfterResponse } from "@/features/grading/ai-queue";
 import { NO_STORE, authorizeStudentRequest } from "@/features/attempts/route-helpers";
 import { audit } from "@/lib/server/audit";
 import { clientIpFrom, userAgentFrom } from "@/lib/server/client-ip";
@@ -30,6 +31,7 @@ export async function POST(
   if (!outcome) return jsonError(404, "Attempt not found.");
 
   if (!outcome.alreadyFinal) {
+    markWrittenAnswersAfterResponse({ attemptId });
     await audit({
       actorId: auth.user.id,
       action: "attempt.submit",

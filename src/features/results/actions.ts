@@ -5,6 +5,7 @@ import {
   notifyResultsPublished,
 } from "@/features/notifications/notification-service";
 import { notifyAfterResponse } from "@/features/notifications/queue";
+import { markWrittenAnswersAfterResponse } from "@/features/grading/ai-queue";
 import { setManualGrade } from "@/features/grading/grading-service";
 import { centsToMarks, marksToCents } from "@/lib/domain/marks";
 import { ownedExamWhere } from "@/lib/exams/access";
@@ -105,6 +106,7 @@ export async function revertAnswerGradeAction(answerId: string): Promise<ActionR
     marks: null,
     previous: outcome.previous,
   });
+  markWrittenAnswersAfterResponse({ answerId: id.data });
   return success(
     {
       score: centsToMarks(outcome.summary.scoreCents),

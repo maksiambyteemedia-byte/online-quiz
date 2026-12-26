@@ -209,6 +209,32 @@ async function prepare() {
       data: { startsAt: new Date(now.getTime() - 60_000) },
     });
 
+    // A "Written + MCQ" exam, whose written answers the AI marks (a stand-in for it in tests).
+    const ai = await db.exam.create({
+      data: {
+        subjectId: subject.id,
+        createdById: teacher.id,
+        title: `E2E AI marking ${now.toISOString().slice(0, 16)}`,
+        kind: "WRITTEN_MCQ",
+        durationMinutes: 30,
+        maxAttempts: 5,
+        startsAt: new Date(now.getTime() + 60_000),
+        endsAt: new Date(now.getTime() + 3 * 60 * 60_000),
+        resultsVisibility: "IMMEDIATE",
+        reviewMode: "FULL",
+        questions: { create: { questionId: essay.id, position: 0, marks: "5" } },
+        assignments: { create: { studentId: student.id, assignedById: teacher.id } },
+      },
+    });
+    const aiOutcome = await publishExam(db, ai.id, now);
+    if (!aiOutcome.ok) {
+      throw new Error(`Could not publish the AI exam: ${aiOutcome.problems.join(" ")}`);
+    }
+    await db.exam.update({
+      where: { id: ai.id },
+      data: { startsAt: new Date(now.getTime() - 60_000) },
+    });
+
     // A draft without questions: the teacher writes one inside it.
     const draft = await db.exam.create({
       data: {
@@ -404,6 +430,7 @@ async function prepare() {
       questions,
       image: { id: picture.id, stem: picked[0]!.stem, alt: PICTURE_ALT },
       written: { examId: written.id, examTitle: written.title, stem: essay.stem },
+      ai: { examId: ai.id, examTitle: ai.title, stem: essay.stem },
       draftExamId: draft.id,
       offlineExamId: offline.id,
       extendExamId,

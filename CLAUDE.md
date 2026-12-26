@@ -120,6 +120,14 @@ the ERD source is `docs/erd.mmd`.
   `Question.explanation`. `examQuestionSchema` requires it when writing inside an exam; the bank and
   the importer do not, so `planExam` blocks publishing without key, model answer or marks and
   leaves such questions out of random pools.
+- AI marking: written answers of WRITTEN_MCQ exams are marked by Claude after submitting. Pure rules
+  and prompt: `src/lib/domain/ai-marking.ts`; storing: `src/features/grading/ai-grading-service.ts`
+  (marker passed in; claims each answer, calls the API outside transactions, never overwrites a
+  teacher); API call: `ai-client.ts` (only file that uses `ANTHROPIC_API_KEY`); trigger:
+  `markWrittenAnswersAfterResponse` (`ai-queue.ts`). Unreadable, unsure or failed = `Answer.aiFlag`,
+  status stays PENDING_MANUAL, never 0. Never send the student's name or email. Students see
+  `aiReason` only with the answer key. Tests use a local stand-in (`e2e/ai-marking.spec.ts`;
+  `ANTHROPIC_BASE_URL`), never the real API.
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after

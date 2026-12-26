@@ -30,6 +30,8 @@ const envSchema = z
       .optional()
       .transform((v) => v?.replace(/\s+/g, "") || undefined),
     CRON_SECRET: z.string().min(16).optional(),
+    /** Claude API key for marking written answers. Not set = the teacher marks them. */
+    ANTHROPIC_API_KEY: z.string().trim().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.EMAIL_PROVIDER === "resend" && !env.RESEND_API_KEY) {

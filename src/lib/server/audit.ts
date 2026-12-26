@@ -47,6 +47,7 @@ export type AuditAction =
   | "attempt.start"
   | "attempt.submit"
   | "answer.grade"
+  | "answer.ai_grade"
   | "exam.results_release"
   | "exam.results_withdraw"
   | "result.export"

@@ -8,6 +8,8 @@ import { LocalTime } from "@/components/local-time";
 import { PageHeader } from "@/components/page-header";
 import { QuestionImage } from "@/components/question-image";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { markWrittenAnswersAfterResponse } from "@/features/grading/ai-queue";
+import { AiNote } from "@/features/results/components/ai-note";
 import { GradeAnswerForm } from "@/features/results/components/grade-answer-form";
 import { getGradingQueue } from "@/features/results/queries";
 import { QUESTION_TYPE_LABEL } from "@/lib/questions/constants";
@@ -45,14 +47,16 @@ function FilterLink({
 export default async function GradingPage({ searchParams }: PageProps<"/teacher/grading">) {
   const user = await requireRole("TEACHER");
   const examId = firstParam(await searchParams, "exam") ?? null;
-  const queue = await getGradingQueue(user, examId, PAGE_SIZE);
+  const queue = await getGradingQueue(user, examId, new Date(), PAGE_SIZE);
+  // Picks up answers an earlier run did not reach. Only this teacher's exams.
+  for (const exam of queue.exams) markWrittenAnswersAfterResponse({ examId: exam.id });
   const allPending = queue.exams.reduce((n, e) => n + e.pending, 0);
 
   return (
     <>
       <PageHeader
         title="Grading"
-        description="Answers waiting for your marks, oldest submission first. Results show “Waiting for marking” until every answer is marked."
+        description="The AI marks written answers. Answers it could not mark wait here for you, oldest first. Results show “Waiting for marking” until every answer is marked."
       />
 
       {queue.exams.length > 1 || examId ? (
@@ -72,7 +76,7 @@ export default async function GradingPage({ searchParams }: PageProps<"/teacher/
         <EmptyState
           icon={ClipboardCheckIcon}
           title="Nothing to grade"
-          description="Written answers (typed or photos of handwriting) appear here when students submit. Automatically graded questions never need you, but you can adjust any mark from an exam's results."
+          description="Written answers the AI could not mark appear here. You can change any mark from an exam's results."
           action={
             <Link href="/teacher/exams" className="text-sm underline underline-offset-4">
               Go to exams
@@ -135,6 +139,7 @@ export default async function GradingPage({ searchParams }: PageProps<"/teacher/
                       ) : null}
                       <AnswerPhotos photos={item.photos} owner="the student's" />
                     </div>
+                    <AiNote ai={item.ai} maxMarks={item.question.marks} />
                     <GradeAnswerForm
                       answerId={item.answerId}
                       maxMarks={item.question.marks}

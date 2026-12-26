@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { finalizeExpiredAttempts } from "@/features/attempts/attempt-service";
+import { getAiMarker } from "@/features/grading/ai-client";
+import { markWaitingAnswers } from "@/features/grading/ai-grading-service";
 import { ensureResults } from "@/features/grading/grading-service";
 import { deleteUnusedQuestionImages } from "@/features/questions/image-service";
 import {
@@ -71,6 +73,14 @@ export async function GET(request: Request): Promise<Response> {
         ).count,
     },
     { name: "deletedUnusedImages", run: () => deleteUnusedQuestionImages(now) },
+    // Last, because it is slow: one round of written answers that earlier runs missed.
+    {
+      name: "aiMarkedAnswers",
+      run: async () => {
+        const marker = getAiMarker();
+        return marker ? markWaitingAnswers(db, marker, {}, { limit: 5, budgetMs: 5_000 }) : null;
+      },
+    },
   ];
 
   const summary: Record<string, unknown> = {};

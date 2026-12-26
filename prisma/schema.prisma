@@ -94,6 +94,15 @@ enum GradingStatus {
   AUTO
   PENDING_MANUAL
   MANUAL
+  /// Marked by the AI model; a teacher can change it (then MANUAL).
+  AI
+}
+
+/// Why the AI model left a written answer to the teacher.
+enum AiFlag {
+  UNREADABLE
+  UNSURE
+  FAILED
 }
 
 enum ResultStatus {
@@ -538,6 +547,15 @@ model Answer {
   gradedById     String?
   gradedBy       User?         @relation("AnswerGrader", fields: [gradedById], references: [id])
   gradedAt       DateTime?
+  /// The AI model's mark (when UNSURE: only a suggestion) and its reason. Kept when a teacher
+  /// changes the mark, so both can be compared.
+  aiMarks        Decimal?      @db.Decimal(6, 2)
+  aiReason       String?
+  /// Set = the AI could not mark this answer and the teacher must.
+  aiFlag         AiFlag?
+  aiAttempts     Int           @default(0)
+  /// When the current or last AI run started; claims the answer so it is never marked twice.
+  aiStartedAt    DateTime?
   updatedAt      DateTime      @updatedAt
 
   /// Photos of handwritten pages (written answers only).
