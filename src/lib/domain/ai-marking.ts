@@ -33,9 +33,8 @@ export function aiNotice(input: {
 }): { kind: "working" | "teacher"; text: string } | null {
   if (!input.markable) return null;
   if (input.flag) return { kind: "teacher", text: AI_FLAG_TEXT[input.flag] };
-  if (!input.configured) {
-    return { kind: "teacher", text: "AI marking is not set up. Please mark this answer yourself." };
-  }
+  // A school may run without AI: teachers then mark every written answer, as usual.
+  if (!input.configured) return null;
   const stale =
     input.startedAt !== null && input.now.getTime() - input.startedAt.getTime() > AI_CLAIM_MS;
   if (stale && input.attempts >= AI_MAX_ATTEMPTS) {

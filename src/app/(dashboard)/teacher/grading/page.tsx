@@ -15,6 +15,7 @@ import { getGradingQueue } from "@/features/results/queries";
 import { QUESTION_TYPE_LABEL } from "@/lib/questions/constants";
 import { requireRole } from "@/lib/rbac/guards";
 import { firstParam } from "@/lib/search-params";
+import { isAiConfigured } from "@/lib/server/anthropic";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Grading" };
@@ -56,7 +57,11 @@ export default async function GradingPage({ searchParams }: PageProps<"/teacher/
     <>
       <PageHeader
         title="Grading"
-        description="The AI marks written answers. Answers it could not mark wait here for you, oldest first. Results show “Waiting for marking” until every answer is marked."
+        description={`${
+          isAiConfigured()
+            ? "The AI marks written answers. Answers it could not mark wait here for you, oldest first."
+            : "Written answers wait here for you to mark, oldest first."
+        } Results show “Waiting for marking” until every answer is marked.`}
       />
 
       {queue.exams.length > 1 || examId ? (
@@ -76,7 +81,11 @@ export default async function GradingPage({ searchParams }: PageProps<"/teacher/
         <EmptyState
           icon={ClipboardCheckIcon}
           title="Nothing to grade"
-          description="Written answers the AI could not mark appear here. You can change any mark from an exam's results."
+          description={`${
+            isAiConfigured()
+              ? "Written answers the AI could not mark appear here."
+              : "Written answers to mark appear here."
+          } You can change any mark from an exam's results.`}
           action={
             <Link href="/teacher/exams" className="text-sm underline underline-offset-4">
               Go to exams

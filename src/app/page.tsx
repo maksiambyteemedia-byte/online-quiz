@@ -12,7 +12,7 @@ const FEATURES = [
   {
     emoji: "magic-wand",
     title: "Instant auto-grading",
-    body: "MCQs are graded the moment you submit. AI marks written answers from the teacher's model answer, and the teacher can change any mark.",
+    body: "MCQs are graded the moment you submit. Written answers are marked against the teacher's model answer, and the teacher can change any mark.",
   },
   {
     emoji: "stopwatch",

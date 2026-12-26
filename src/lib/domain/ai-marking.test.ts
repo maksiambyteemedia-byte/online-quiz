@@ -71,9 +71,11 @@ describe("aiNotice", () => {
   it("says nothing for answers the AI never marks", () => {
     expect(aiNotice({ ...base, markable: false })).toBeNull();
   });
-  it("asks the teacher when flagged or not set up", () => {
+  it("says nothing when the school runs without AI", () => {
+    expect(aiNotice({ ...base, configured: false })).toBeNull();
+  });
+  it("asks the teacher when flagged", () => {
     expect(aiNotice({ ...base, flag: "UNREADABLE" })?.kind).toBe("teacher");
-    expect(aiNotice({ ...base, configured: false })?.text).toMatch(/not set up/);
   });
   it("asks the teacher when the last run died without a word", () => {
     const old = new Date(now.getTime() - AI_CLAIM_MS - 1);

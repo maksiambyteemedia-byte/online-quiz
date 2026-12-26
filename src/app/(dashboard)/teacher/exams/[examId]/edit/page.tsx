@@ -17,6 +17,7 @@ import { centsToMarks } from "@/lib/domain/marks";
 import { decimalString } from "@/lib/questions/persist";
 import { requireRole } from "@/lib/rbac/guards";
 import { isResultReleased } from "@/lib/results/visibility";
+import { isAiConfigured } from "@/lib/server/anthropic";
 
 export const metadata: Metadata = { title: "Exam builder" };
 
@@ -76,7 +77,9 @@ export default async function ExamBuilderPage({
                 <CardDescription>
                   {exam.kind === "MCQ"
                     ? "MCQ only: graded automatically from your answer key."
-                    : "MCQs are graded automatically from your answer key. The AI marks written answers with your model answer; what it cannot mark waits under Grading."}
+                    : isAiConfigured()
+                      ? "MCQs are graded automatically from your answer key. The AI marks written answers with your model answer; what it cannot mark waits under Grading."
+                      : "MCQs are graded automatically from your answer key. Written answers wait for you under Grading."}
                 </CardDescription>
               </div>
               {editable ? (
@@ -86,11 +89,13 @@ export default async function ExamBuilderPage({
                       <PlusIcon aria-hidden /> Add question
                     </Link>
                   </Button>
-                  <Button asChild variant="outline">
-                    <Link href={`/teacher/exams/${exam.id}/questions/paper`}>
-                      <CameraIcon aria-hidden /> Upload question paper
-                    </Link>
-                  </Button>
+                  {isAiConfigured() ? (
+                    <Button asChild variant="outline">
+                      <Link href={`/teacher/exams/${exam.id}/questions/paper`}>
+                        <CameraIcon aria-hidden /> Upload question paper
+                      </Link>
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
             </CardHeader>

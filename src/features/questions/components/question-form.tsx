@@ -486,8 +486,8 @@ export function QuestionForm({
 
               {type === "ESSAY" ? (
                 <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-                  Students type their answer or upload photos of their handwritten pages. The AI
-                  marks it by comparing it with your model answer, and you can change any mark.
+                  Students type their answer or upload photos of their handwritten pages. It is
+                  marked against your model answer, and you can change any mark.
                 </p>
               ) : null}
 
