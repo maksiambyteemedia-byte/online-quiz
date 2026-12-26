@@ -30,6 +30,7 @@ export type AuditAction =
   | "exam.update"
   | "exam.delete"
   | "exam.content_change"
+  | "exam.paper_draft"
   | "exam.publish"
   | "exam.unpublish"
   | "exam.archive"

@@ -1,7 +1,7 @@
 import "server-only";
 import { finalizeExpiredAttempts } from "@/features/attempts/attempt-service";
 import { ensureResults, gradeAttemptSafely } from "@/features/grading/grading-service";
-import { isAiConfigured } from "@/features/grading/ai-client";
+import { isAiConfigured } from "@/lib/server/anthropic";
 import { aiNotice, isAiMarkable, type AiFlag } from "@/lib/domain/ai-marking";
 import { assignedToStudentWhere, readableExamWhere } from "@/lib/exams/access";
 import { examPhase } from "@/lib/exams/phase";

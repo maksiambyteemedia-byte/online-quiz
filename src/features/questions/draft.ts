@@ -1,3 +1,4 @@
+import type { PaperQuestion } from "@/lib/domain/question-paper";
 import type { Difficulty, QuestionType, ScoringMode } from "@/lib/questions/constants";
 
 /**
@@ -50,6 +51,19 @@ export function emptyDraft(bankId = ""): QuestionDraft {
     tolerance: "0",
     imageId: "",
     imageAlt: "",
+  };
+}
+
+/** A question read from a paper. Empty options are added so there is room to type. */
+export function draftFromPaper(q: PaperQuestion): QuestionDraft {
+  const empty = emptyDraft("exam");
+  return {
+    ...empty,
+    type: q.type,
+    stem: q.stem,
+    explanation: q.modelAnswer,
+    marks: q.marks,
+    options: q.options.length >= 2 ? q.options : [...q.options, ...empty.options].slice(0, 4),
   };
 }
 

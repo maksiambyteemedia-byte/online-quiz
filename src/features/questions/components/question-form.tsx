@@ -74,6 +74,7 @@ export function QuestionForm({
   subjects,
   examId,
   examKind = null,
+  review,
 }: {
   mode: "create" | "edit";
   questionId?: string;
@@ -83,6 +84,8 @@ export function QuestionForm({
   /** Set when the question is written inside an exam: no bank or topics, saves into the exam. */
   examId?: string;
   examKind?: ExamKind | null;
+  /** Set when checking drafts one after another: saving or skipping goes on to the next one. */
+  review?: { onSaved: () => void; onSkip: () => void };
 }) {
   const router = useRouter();
   const fid = useFieldId();
@@ -178,6 +181,11 @@ export function QuestionForm({
               message: messages[0],
             });
           }
+          return;
+        }
+        // No toast here: on a phone it would cover the buttons of the next draft.
+        if (review) {
+          review.onSaved();
           return;
         }
         toast.success(result.message ?? "Saved.");
@@ -680,14 +688,20 @@ export function QuestionForm({
           <SubmitButton pending={pending} pendingLabel="Saving…">
             {mode === "edit" ? "Save changes" : examId ? "Add to exam" : "Save question"}
           </SubmitButton>
-          {mode === "create" ? (
+          {mode === "create" && !review ? (
             <Button type="button" variant="outline" disabled={pending} onClick={submit(true)}>
               Save and add another
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" onClick={() => router.back()}>
-            Cancel
-          </Button>
+          {review ? (
+            <Button type="button" variant="outline" disabled={pending} onClick={review.onSkip}>
+              Skip this question
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" onClick={() => router.back()}>
+              Cancel
+            </Button>
+          )}
         </div>
       </div>
     </form>

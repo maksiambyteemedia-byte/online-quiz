@@ -124,11 +124,17 @@ the ERD source is `docs/erd.mmd`.
 - AI marking: written answers of WRITTEN_MCQ exams are marked by Claude after submitting. Pure rules
   and prompt: `src/lib/domain/ai-marking.ts`; storing: `src/features/grading/ai-grading-service.ts`
   (marker passed in; claims each answer, calls the API outside transactions, never overwrites a
-  teacher); API call: `ai-client.ts` (only file that uses `ANTHROPIC_API_KEY`); trigger:
+  teacher); API call: `ai-client.ts` (shared client: `src/lib/server/anthropic.ts`, the only file that uses
+  `ANTHROPIC_API_KEY`); trigger:
   `finishResultsAfterResponse` (`ai-queue.ts`). Unreadable, unsure or failed = `Answer.aiFlag`,
   status stays PENDING_MANUAL, never 0. Never send the student's name or email. Students see
   `aiReason` only with the answer key. Tests use a local stand-in (`e2e/ai-marking.spec.ts`;
   `ANTHROPIC_BASE_URL`), never the real API.
+- Question paper photos: `/teacher/exams/[examId]/questions/paper` uploads pages through
+  `/api/question-images`, `POST /api/exams/[examId]/paper-draft` lets Claude copy the questions
+  (rules and prompt: `src/lib/domain/question-paper.ts`), and the teacher checks each draft in
+  `QuestionForm` (`review`). Drafts are never stored or saved unchecked. Key, model answer and marks
+  are filled only when the paper shows them. Test: `e2e/question-paper.spec.ts` (stand-in).
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after

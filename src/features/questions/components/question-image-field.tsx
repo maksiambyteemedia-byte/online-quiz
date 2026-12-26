@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { questionImageSrc } from "@/lib/images/question-image-view";
-import { shrinkIfLarge } from "@/lib/images/shrink-in-browser";
+import { uploadQuestionImage } from "@/lib/images/upload-question-image";
 import { QUESTION_LIMITS } from "@/lib/questions/constants";
 
 /** Picture for a question: upload, preview, replace or remove, plus its required description. */
@@ -42,23 +42,11 @@ export function QuestionImageField({
   const upload = async (file: File) => {
     setError(null);
     setUploading(true);
-    try {
-      const body = new FormData();
-      body.append("file", await shrinkIfLarge(file), file.name || "picture");
-      const response = await fetch("/api/question-images", { method: "POST", body });
-      const json: unknown = await response.json().catch(() => null);
-      const data = (json ?? {}) as { ok?: boolean; id?: string; error?: string };
-      if (!response.ok || !data.ok || !data.id) {
-        setError(data.error ?? "The picture could not be uploaded. Please try again.");
-        return;
-      }
-      onImageChange(data.id);
-    } catch {
-      setError("The picture could not be uploaded. Check your connection and try again.");
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
+    const result = await uploadQuestionImage(file);
+    if (result.ok) onImageChange(result.id);
+    else setError(result.error);
+    setUploading(false);
+    if (inputRef.current) inputRef.current.value = "";
   };
 
   return (

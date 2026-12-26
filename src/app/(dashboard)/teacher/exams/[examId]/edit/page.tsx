@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, LockIcon, PlusIcon, UsersRoundIcon } from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, LockIcon, PlusIcon, UsersRoundIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -80,11 +80,18 @@ export default async function ExamBuilderPage({
                 </CardDescription>
               </div>
               {editable ? (
-                <Button asChild>
-                  <Link href={`/teacher/exams/${exam.id}/questions/new`}>
-                    <PlusIcon aria-hidden /> Add question
-                  </Link>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild>
+                    <Link href={`/teacher/exams/${exam.id}/questions/new`}>
+                      <PlusIcon aria-hidden /> Add question
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link href={`/teacher/exams/${exam.id}/questions/paper`}>
+                      <CameraIcon aria-hidden /> Upload question paper
+                    </Link>
+                  </Button>
+                </div>
               ) : null}
             </CardHeader>
             <CardContent>
