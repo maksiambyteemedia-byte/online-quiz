@@ -108,6 +108,7 @@ export const SETTING_LABEL: Record<keyof ExamSettings, string> = {
   shuffleQuestions: "Shuffle questions",
   shuffleOptions: "Shuffle options",
   requireFullscreen: "Require fullscreen",
+  closeOnLeave: "Closing the exam when a student leaves",
   maxAttempts: "Attempts allowed",
   resultsVisibility: "Result visibility",
   reviewMode: "Review mode",

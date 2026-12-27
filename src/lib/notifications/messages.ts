@@ -22,6 +22,7 @@ export const dedupeKeys = {
   /** At most one per exam and hour, so a whole batch submitting sends one notice. */
   answersToMark: (examId: string, now: Date) =>
     `${answersToMarkPrefix(examId)}${Math.floor(now.getTime() / 3_600_000)}`,
+  attemptReopened: (attemptId: string, now: Date) => `reopened:${attemptId}:${now.getTime()}`,
   teacherApproved: (teacherId: string) => `teacher-approved:${teacherId}`,
   batchRequest: (groupId: string, studentId: string, adminId: string) =>
     `batch-request:${groupId}:${studentId}:${adminId}`,
@@ -81,6 +82,18 @@ export function resultsPublishedMessage(exam: {
   return {
     title: `Results available: ${exam.title}`,
     body: `Your result for ${exam.title} (${exam.subjectCode}) is ready to view.`,
+    link: `/student/exams/${exam.id}`,
+  };
+}
+
+/** The teacher reopened an exam that was closed because the student left it. */
+export function attemptReopenedMessage(
+  exam: { id: string; title: string; subjectCode: string },
+  timeLeft: string,
+): NotificationMessage {
+  return {
+    title: `Exam reopened: ${exam.title}`,
+    body: `Your teacher reopened ${exam.title} (${exam.subjectCode}). Your answers are kept and you have ${timeLeft} left. The clock starts when you continue.`,
     link: `/student/exams/${exam.id}`,
   };
 }

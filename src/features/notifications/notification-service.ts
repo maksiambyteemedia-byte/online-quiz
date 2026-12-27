@@ -5,6 +5,7 @@ import { getEnv } from "@/lib/env";
 import { notificationEmail } from "@/lib/email/templates";
 import {
   answersToMarkMessage,
+  attemptReopenedMessage,
   answersToMarkPrefix,
   dedupeKeys,
   examAssignedMessage,
@@ -19,7 +20,8 @@ import {
   batchRequestMessage,
   type NotificationMessage,
 } from "@/lib/notifications/messages";
-import { isResultReleased } from "@/lib/results/visibility";
+import { formatDuration } from "@/lib/domain/timing";
+import { attemptRelease, isExamWindowOver, isResultReleased } from "@/lib/results/visibility";
 import { sendEmail } from "@/lib/server/email";
 
 /**
@@ -227,14 +229,22 @@ export async function notifyResultsPublished(db: Db, examId: string, now: Date):
   const exam = await db.exam.findUnique({ where: { id: examId }, select: EXAM_INFO });
   if (!exam || exam.status === "DRAFT" || !isResultReleased(exam, now)) return [];
   const message = resultsPublishedMessage({ ...exam, subjectCode: exam.subject.code });
+  // An exam closed for leaving is shown to its student only after the window.
+  const visible: Prisma.AttemptWhereInput = {
+    examId,
+    result: { status: "FINAL" },
+    ...(isExamWindowOver(exam, now)
+      ? {}
+      : { OR: [{ submitReason: null }, { submitReason: { not: "VIOLATION" } }] }),
+  };
   const students = await db.user.findMany({
     where: {
       status: "ACTIVE",
-      attempts: { some: { examId, result: { status: "FINAL" } } },
+      attempts: { some: visible },
     },
     select: {
       id: true,
-      attempts: { where: { examId, result: { status: "FINAL" } }, select: { id: true } },
+      attempts: { where: visible, select: { id: true } },
     },
   });
   const told = await sentKeys(
@@ -279,6 +289,7 @@ export async function notifyResultMarked(
     where: { id: attemptId },
     select: {
       studentId: true,
+      submitReason: true,
       student: { select: { status: true } },
       result: { select: { status: true } },
       exam: { select: EXAM_INFO },
@@ -288,7 +299,7 @@ export async function notifyResultMarked(
     !attempt ||
     attempt.result?.status !== "FINAL" ||
     attempt.student.status !== "ACTIVE" ||
-    !isResultReleased(attempt.exam, now)
+    !attemptRelease(attempt.exam, attempt.submitReason, now).released
   ) {
     return [];
   }
@@ -310,6 +321,28 @@ export async function notifyResultMarked(
       userId: attempt.studentId,
       type: "RESULT_PUBLISHED",
       dedupeKey: notice === "ready" ? readyKey : dedupeKeys.resultChanged(attemptId, now),
+    },
+  ]);
+}
+
+/** Tells the student that they can continue an exam they were closed out of. */
+export async function notifyAttemptReopened(
+  db: Db,
+  attemptId: string,
+  now: Date,
+): Promise<string[]> {
+  const attempt = await db.attempt.findUnique({
+    where: { id: attemptId },
+    select: { studentId: true, resumeMs: true, exam: { select: EXAM_INFO } },
+  });
+  if (!attempt || attempt.resumeMs === null) return [];
+  const exam = { ...attempt.exam, subjectCode: attempt.exam.subject.code };
+  return createNotifications(db, [
+    {
+      ...attemptReopenedMessage(exam, formatDuration(attempt.resumeMs)),
+      userId: attempt.studentId,
+      type: "EXAM_ASSIGNED",
+      dedupeKey: dedupeKeys.attemptReopened(attemptId, now),
     },
   ]);
 }

@@ -31,6 +31,13 @@ function slipItems(items: readonly ReviewItem[]): NonNullable<ResultSlip["items"
   }));
 }
 
+const END_NOTE = {
+  STUDENT: "",
+  SYSTEM: "",
+  TIMEOUT: " (time ran out)",
+  VIOLATION: " (closed: left the exam)",
+} as const;
+
 /**
  * GET — a PDF result slip. Students get their own attempt only once results are released, and
  * only the parts their exam's review policy allows. Teachers (own exams) and admins get any
@@ -63,7 +70,7 @@ export async function GET(
       attemptNo: data.attempt.attemptNo,
       startedAt: when(data.attempt.startedAt),
       submittedAt: when(data.attempt.submittedAt),
-      timedOut: data.attempt.submitReason === "TIMEOUT",
+      endNote: END_NOTE[data.attempt.submitReason ?? "STUDENT"],
       score: data.result.score,
       maxScore: data.result.maxScore,
       percentage: data.result.percentage,
@@ -94,7 +101,7 @@ export async function GET(
       attemptNo: data.attempt.attemptNo,
       startedAt: when(data.attempt.startedAt),
       submittedAt: when(data.attempt.submittedAt),
-      timedOut: data.attempt.submitReason === "TIMEOUT",
+      endNote: END_NOTE[data.attempt.submitReason ?? "STUDENT"],
       score: data.result.score,
       maxScore: data.result.maxScore,
       percentage: data.result.percentage,

@@ -87,6 +87,8 @@ enum SubmitReason {
   STUDENT
   TIMEOUT
   SYSTEM
+  /// Closed by the server: the student left the exam a second time (Exam.closeOnLeave).
+  VIOLATION
 }
 
 enum GradingStatus {
@@ -114,6 +116,9 @@ enum ProctorEventType {
   TAB_HIDDEN
   WINDOW_BLUR
   FULLSCREEN_EXIT
+  /// Written by the server: closed after the second leave, and reopened by the teacher.
+  EXAM_CLOSED
+  EXAM_REOPENED
 }
 
 enum NotificationType {
@@ -385,6 +390,8 @@ model Exam {
   shuffleQuestions    Boolean           @default(true)
   shuffleOptions      Boolean           @default(true)
   requireFullscreen   Boolean           @default(false)
+  /// Leaving the exam: a warning the first time, the second time the server closes the attempt.
+  closeOnLeave        Boolean           @default(false)
   maxAttempts         Int               @default(1)
   resultsVisibility   ResultsVisibility @default(AFTER_CLOSE)
   reviewMode          ReviewMode        @default(RESPONSES)
@@ -510,6 +517,14 @@ model Attempt {
   /// unique index below allows many finished attempts but only one in-progress attempt.
   activeLock   Boolean?      @default(true)
   flagCount    Int           @default(0)
+  /// Leaves that count towards closing (Exam.closeOnLeave).
+  leaveCount   Int           @default(0)
+  /// Reopened by the teacher, and the student has not continued yet: the clock stands still with
+  /// this much time left. `deadlineAt` is then only when an attempt nobody continues is closed.
+  resumeMs     Int?
+  pausedAt     DateTime?
+  /// Total time the attempt was closed, or reopened and waiting (not time used).
+  pausedMs     Int           @default(0)
   lastSeenAt   DateTime?
   userAgent    String?
 
@@ -612,13 +627,20 @@ model ProctorEvent {
   attemptId        String
   attempt          Attempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   type             ProctorEventType
-  /// Client clock (informational only).
+  /// When it happened: the browser's clock, corrected by its difference from the server's.
   occurredAt       DateTime
   /// Server clock (authoritative).
   receivedAt       DateTime         @default(now())
   awayMs           Int?
   questionPosition Int?
+  /// Signals of one departure share this id (made by the browser), so it counts once.
+  leaveId          String?
+  /// Counted towards closing the exam.
+  counted          Boolean          @default(false)
+  /// Away for long, but with the camera or gallery opened for an answer photo.
+  photo            Boolean          @default(false)
 
+  @@unique([attemptId, leaveId, type])
   @@index([attemptId, receivedAt])
 }
 

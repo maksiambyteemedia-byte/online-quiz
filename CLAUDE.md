@@ -149,6 +149,15 @@ the ERD source is `docs/erd.mmd`.
 - Drag and drop (Phase 27): `useFileDrop` (`src/hooks/use-file-drop.ts`) takes files dropped on the nearest
   `data-drop-area`; pages that use it also call `useBlockStrayDrops`, so a missed drop never opens the
   file. In an exam a drop gets the same short excuse as the file picker (`use-proctoring.ts`).
+- Exam security (Phase 29): `Exam.closeOnLeave` (form default on; older exams off). `use-proctoring.ts`
+  reports a departure at once, with unsaved answers; signals of one departure share a `leaveId`
+  (`src/lib/domain/leave.ts`). `recordProctorEvents` counts under the attempt lock and closes with
+  `submitReason` VIOLATION at the second. `attemptRelease` hides that result until the window ends: use
+  it, not `isResultReleased`, for anything one student sees. Test: `e2e/exam-security.spec.ts`.
+- Reopening (Phase 31): `reopenAttempt` puts a VIOLATION attempt back IN_PROGRESS with its clock stopped
+  (`Attempt.resumeMs`); `startClock` (`locks.ts`) starts it at the student's first action, so call it after
+  `lockAttempt` wherever a student writes. Time used = finished - started - `pausedMs`. The teacher's
+  timeline is `leaveLog` (`src/lib/domain/leave-log.ts`).
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after
@@ -158,7 +167,9 @@ the ERD source is `docs/erd.mmd`.
   every timer tick.
 - Exam runner state: refused answers are in `useAutosave().invalid` (`src/lib/exams/autosave-ack.ts`);
   photo uploads live in `use-answer-photos.ts` so they survive moving between questions, and
-  submitting checks `pending`. Camera use is excused by `src/lib/domain/photo-break.ts`.
+  submitting checks `pending`. An absence that begins with the picker open is a photo break, however long
+  (`photo` on `ProctorEvent`, never `counted`; over `PHOTO_BREAK_MS` it is recorded). Never link to a new tab
+  from the exam screen: that counts as leaving. `use-keep-screen-on.ts` holds the screen wake lock.
 - Form field ids come from `useFieldId` (`src/hooks/use-field-id.ts`; `TextField` does it itself):
   after a client navigation Next keeps the previous page hidden in the DOM, so fixed ids clash.
 

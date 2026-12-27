@@ -199,7 +199,9 @@ export function ExamResultsView({
                     variant={row.status === "IN_PROGRESS" ? "default" : "secondary"}
                     className="ml-1"
                   >
-                    {STATUS[row.status]}
+                    {row.submitReason === "VIOLATION"
+                      ? "Closed: left the exam"
+                      : STATUS[row.status]}
                   </Badge>
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground xl:table-cell">

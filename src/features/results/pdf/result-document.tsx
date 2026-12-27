@@ -20,7 +20,8 @@ export type ResultSlip = {
   attemptNo: number;
   startedAt: string;
   submittedAt: string;
-  timedOut: boolean;
+  /** How the attempt ended, when not by the student, e.g. " (time ran out)". */
+  endNote: string;
   score: string;
   maxScore: string;
   percentage: string;
@@ -126,10 +127,7 @@ function ResultDocument({ slip }: { slip: ResultSlip }) {
           <Field label="Student" value={`${slip.studentName} (${slip.studentEmail})`} />
           <Field label="Attempt" value={`#${slip.attemptNo}`} />
           <Field label="Started" value={slip.startedAt} />
-          <Field
-            label="Finished"
-            value={`${slip.submittedAt}${slip.timedOut ? " (time ran out)" : ""}`}
-          />
+          <Field label="Finished" value={`${slip.submittedAt}${slip.endNote}`} />
         </View>
 
         <View style={styles.scoreBox}>

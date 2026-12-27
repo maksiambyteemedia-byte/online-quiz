@@ -83,7 +83,9 @@ export async function getExamAnalytics(user: CurrentUser, examId: string, now: D
         percentage: true,
         passed: true,
         status: true,
-        attempt: { select: { attemptNo: true, startedAt: true, submittedAt: true } },
+        attempt: {
+          select: { attemptNo: true, startedAt: true, submittedAt: true, pausedMs: true },
+        },
       },
     }),
     countAssignedStudents(examId),
@@ -101,7 +103,7 @@ export async function getExamAnalytics(user: CurrentUser, examId: string, now: D
       durationMs:
         r.attempt.submittedAt === null
           ? null
-          : r.attempt.submittedAt.getTime() - r.attempt.startedAt.getTime(),
+          : r.attempt.submittedAt.getTime() - r.attempt.startedAt.getTime() - r.attempt.pausedMs,
     })),
   );
   const totals = new Map(best.map((b) => [b.studentId, b.percentage]));

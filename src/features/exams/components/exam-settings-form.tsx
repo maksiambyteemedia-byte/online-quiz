@@ -57,6 +57,7 @@ export type SettingsValues = {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   requireFullscreen: boolean;
+  closeOnLeave: boolean;
   maxAttempts: string;
   resultsVisibility: (typeof RESULTS_VISIBILITIES)[number];
   reviewMode: (typeof REVIEW_MODES)[number];
@@ -80,7 +81,8 @@ export function defaultSettings(now: Date): SettingsValues {
     negativeMarkPercent: "0",
     shuffleQuestions: true,
     shuffleOptions: true,
-    requireFullscreen: false,
+    requireFullscreen: true,
+    closeOnLeave: true,
     maxAttempts: "1",
     resultsVisibility: "IMMEDIATE",
     reviewMode: "RESPONSES",
@@ -112,6 +114,7 @@ const ADVANCED_FIELDS = [
   "shuffleQuestions",
   "shuffleOptions",
   "requireFullscreen",
+  "closeOnLeave",
   "resultsVisibility",
   "reviewMode",
 ] as const;
@@ -481,15 +484,16 @@ function SettingsFormInner({
             </div>
 
             <FieldSet>
-              <FieldLegend variant="label">Delivery</FieldLegend>
+              <FieldLegend variant="label">Delivery and security</FieldLegend>
               <div className="flex flex-col gap-2 text-sm">
                 {(
                   [
                     ["shuffleQuestions", "Shuffle question order for each student"],
                     ["shuffleOptions", "Shuffle answer options for each student"],
+                    ["requireFullscreen", "Exam runs in fullscreen (where the device can)"],
                     [
-                      "requireFullscreen",
-                      "Ask students to stay in fullscreen (exits are logged, never auto-failed)",
+                      "closeOnLeave",
+                      "Leaving the exam: a warning the first time, the second time it is submitted and closed",
                     ],
                   ] as const
                 ).map(([name, label]) => (

@@ -117,8 +117,10 @@ export default async function ExamOverviewPage({ params }: PageProps<"/teacher/e
               <dd>
                 {yesNo(exam.shuffleQuestions)} / {yesNo(exam.shuffleOptions)}
               </dd>
-              <dt className="text-muted-foreground">Fullscreen requested</dt>
+              <dt className="text-muted-foreground">Fullscreen</dt>
               <dd>{yesNo(exam.requireFullscreen)}</dd>
+              <dt className="text-muted-foreground">Leaving the exam</dt>
+              <dd>{exam.closeOnLeave ? "One warning, then closed" : "Only recorded"}</dd>
               <dt className="text-muted-foreground">Results shown</dt>
               <dd>{RESULTS_VISIBILITY_LABEL[exam.resultsVisibility]}</dd>
               <dt className="text-muted-foreground">Review</dt>

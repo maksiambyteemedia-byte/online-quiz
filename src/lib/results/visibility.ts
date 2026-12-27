@@ -1,3 +1,4 @@
+import type { SubmitReason } from "@/generated/prisma/enums";
 import type { ResultsVisibility, ReviewMode } from "@/lib/exams/constants";
 
 /**
@@ -44,6 +45,22 @@ export function canWithdrawResults(exam: ReleaseSettings, now: Date): boolean {
   if (exam.resultsPublishedAt === null) return false;
   if (exam.resultsVisibility === "MANUAL") return true;
   return exam.resultsVisibility === "AFTER_CLOSE" && !isExamWindowOver(exam, now);
+}
+
+/**
+ * For one attempt. When the exam was closed because the student left it, the result waits for the
+ * end of the window: the teacher may reopen it, and the marks would give answers away.
+ */
+export function attemptRelease(
+  exam: ReleaseSettings,
+  submitReason: SubmitReason | null,
+  now: Date,
+): { released: boolean; availableAt: Date | null } {
+  const released = isResultReleased(exam, now);
+  if (released && submitReason === "VIOLATION" && !isExamWindowOver(exam, now)) {
+    return { released: false, availableAt: exam.endsAt };
+  }
+  return { released, availableAt: automaticReleaseAt(exam, now) };
 }
 
 export type ReviewAccess = {

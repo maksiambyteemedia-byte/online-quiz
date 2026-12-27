@@ -11,7 +11,7 @@ import type { ProcessedQuestionImage } from "@/lib/images/question-image";
 import type { CurrentUser } from "@/lib/rbac/access";
 import { canViewAnswerPhoto } from "@/lib/results/answer-photo-access";
 import { db as defaultDb } from "@/lib/server/db";
-import { lockAttempt } from "./locks";
+import { lockAttempt, startClock } from "./locks";
 
 /**
  * Photos of handwritten answers. A student adds or removes them only on a written (ESSAY)
@@ -33,8 +33,9 @@ export async function addAnswerPhoto(
 ): Promise<PhotoChangeOutcome> {
   const { attemptId, answerId, studentId, now, image } = target;
   return db.$transaction(async (tx) => {
-    const attempt = await lockAttempt(tx, attemptId);
-    if (!attempt || attempt.studentId !== studentId) return { status: "NOT_FOUND" as const };
+    const locked = await lockAttempt(tx, attemptId);
+    const attempt = locked?.studentId === studentId ? await startClock(tx, locked, now) : null;
+    if (!attempt) return { status: "NOT_FOUND" as const };
     if (attempt.status !== "IN_PROGRESS" || !acceptsWrites(attempt.deadlineAt, now)) {
       return { status: "CLOSED" as const };
     }
@@ -72,8 +73,9 @@ export async function removeAnswerPhoto(
 ): Promise<PhotoChangeOutcome> {
   const { attemptId, answerId, studentId, now, photoId } = target;
   return db.$transaction(async (tx) => {
-    const attempt = await lockAttempt(tx, attemptId);
-    if (!attempt || attempt.studentId !== studentId) return { status: "NOT_FOUND" as const };
+    const locked = await lockAttempt(tx, attemptId);
+    const attempt = locked?.studentId === studentId ? await startClock(tx, locked, now) : null;
+    if (!attempt) return { status: "NOT_FOUND" as const };
     if (attempt.status !== "IN_PROGRESS" || !acceptsWrites(attempt.deadlineAt, now)) {
       return { status: "CLOSED" as const };
     }

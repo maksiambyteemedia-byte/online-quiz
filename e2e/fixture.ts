@@ -64,6 +64,12 @@ export type E2EFixture = {
   /** Already closed, made when students could still see the answers, with one attempt. */
   closedExamId: string;
   closedAttemptId: string;
+  /** Leaving it twice closes it. */
+  secureExamId: string;
+  /** The same, in fullscreen. */
+  fullscreenExamId: string;
+  /** The same rule, with a written second question: for the camera. */
+  cameraExamId: string;
   /** A batch the student is waiting to join, and an exam that batch is invited to. */
   join: { groupId: string; examId: string };
   /** A batch with one course and one student, created by someone else than the new teacher. */

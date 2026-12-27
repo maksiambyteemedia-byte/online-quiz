@@ -60,7 +60,11 @@ export default async function StudentResultPage({
               {attempt.submittedAt ? (
                 <>
                   {" · "}
-                  {attempt.status === "EXPIRED" ? "time ran out " : "submitted "}
+                  {attempt.submitReason === "VIOLATION"
+                    ? "closed because you left the exam "
+                    : attempt.status === "EXPIRED"
+                      ? "time ran out "
+                      : "submitted "}
                   <LocalTime
                     iso={attempt.submittedAt.toISOString()}
                     dateStyle="medium"

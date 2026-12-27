@@ -55,11 +55,12 @@ export async function GET(
       student: row.student.name,
       email: row.student.email,
       attempt: row.attemptNo,
-      status: STATUS[row.status],
+      status: row.submitReason === "VIOLATION" ? "closed: left the exam" : STATUS[row.status],
       started: time(row.startedAt),
       submitted: time(row.submittedAt),
       minutes: row.submittedAt
-        ? Math.round((row.submittedAt.getTime() - row.startedAt.getTime()) / 6000) / 10
+        ? Math.round((row.submittedAt.getTime() - row.startedAt.getTime() - row.pausedMs) / 6000) /
+          10
         : null,
       score: row.result ? Number(row.result.score) : null,
       max: row.result ? Number(row.result.maxScore) : null,

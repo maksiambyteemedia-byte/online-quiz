@@ -1,5 +1,7 @@
 import "server-only";
-import { finalizeExpiredAttempts } from "@/features/attempts/attempt-service";
+import { finalizeExpiredAttempts, timeLeftAtClose } from "@/features/attempts/attempt-service";
+import { leaveLog } from "@/lib/domain/leave-log";
+import { canReopenAttempt } from "@/lib/exams/attempt-rules";
 import { ensureResults, gradeAttemptSafely } from "@/features/grading/grading-service";
 import { isAiConfigured } from "@/lib/server/anthropic";
 import { aiNotice, isAiMarkable, type AiFlag } from "@/lib/domain/ai-marking";
@@ -14,6 +16,7 @@ import type { CurrentUser } from "@/lib/rbac/access";
 import { countOutcomes } from "@/lib/results/outcome";
 import { toReviewItem } from "@/lib/results/review";
 import {
+  attemptRelease,
   automaticReleaseAt,
   canReleaseResults,
   canWithdrawResults,
@@ -113,6 +116,7 @@ export async function listStudentResults(studentId: string, now: Date) {
       id: true,
       attemptNo: true,
       status: true,
+      submitReason: true,
       submittedAt: true,
       exam: {
         select: {
@@ -128,15 +132,16 @@ export async function listStudentResults(studentId: string, now: Date) {
     },
   });
   return attempts.map((a) => {
-    const released = isResultReleased(a.exam, now);
+    const { released, availableAt } = attemptRelease(a.exam, a.submitReason, now);
     return {
       id: a.id,
       attemptNo: a.attemptNo,
       status: a.status,
+      submitReason: a.submitReason,
       submittedAt: a.submittedAt,
       exam: { id: a.exam.id, title: a.exam.title, subjectCode: a.exam.subject.code },
       released,
-      availableAt: automaticReleaseAt(a.exam, now),
+      availableAt,
       result: released && a.result ? resultView(a.result) : null,
     };
   });
@@ -155,7 +160,7 @@ export async function getLobbyScores(studentId: string, examId: string, now: Dat
       resultsPublishedAt: true,
       attempts: {
         where: { studentId, status: { not: "IN_PROGRESS" } },
-        select: { id: true, result: { select: RESULT_SELECT } },
+        select: { id: true, submitReason: true, result: { select: RESULT_SELECT } },
       },
     },
   });
@@ -163,8 +168,9 @@ export async function getLobbyScores(studentId: string, examId: string, now: Dat
     return { released: false, availableAt: null, byAttempt: new Map<string, ResultView>() };
   const released = isResultReleased(exam, now);
   const byAttempt = new Map<string, ResultView>();
-  if (released) {
-    for (const a of exam.attempts) if (a.result) byAttempt.set(a.id, resultView(a.result));
+  for (const a of exam.attempts) {
+    if (a.result && attemptRelease(exam, a.submitReason, now).released)
+      byAttempt.set(a.id, resultView(a.result));
   }
   return { released, availableAt: automaticReleaseAt(exam, now), byAttempt };
 }
@@ -186,7 +192,7 @@ export async function getStudentResult(studentId: string, attemptId: string, now
     attempt = await loadStudentAttempt(attemptId);
   }
   const { exam } = attempt;
-  const released = isResultReleased(exam, now);
+  const { released, availableAt } = attemptRelease(exam, attempt.submitReason, now);
   const access = reviewAccess({ released, reviewMode: exam.reviewMode });
 
   const reviewed = attempt.answers.map((a) =>
@@ -215,7 +221,7 @@ export async function getStudentResult(studentId: string, attemptId: string, now
       passMarks: decimalString(exam.passMarks),
     },
     released,
-    availableAt: automaticReleaseAt(exam, now),
+    availableAt,
     access,
     result: showScore && attempt.result ? resultView(attempt.result) : null,
     /** Outcome per question, with the score only (no answers are revealed by counting). */
@@ -303,6 +309,7 @@ export async function getExamResults(user: CurrentUser, examId: string, now: Dat
       submitReason: true,
       startedAt: true,
       submittedAt: true,
+      pausedMs: true,
       flagCount: true,
       student: { select: { id: true, name: true, email: true } },
       result: { select: RESULT_SELECT },
@@ -316,6 +323,7 @@ export async function getExamResults(user: CurrentUser, examId: string, now: Dat
     status: a.status,
     submitReason: a.submitReason,
     startedAt: a.startedAt,
+    pausedMs: a.pausedMs,
     submittedAt: a.submittedAt,
     flagCount: a.flagCount,
     student: a.student,
@@ -401,14 +409,35 @@ export async function getAttemptReviewForTeacher(
       submittedAt: true,
       deadlineAt: true,
       flagCount: true,
+      resumeMs: true,
+      pausedMs: true,
       userAgent: true,
       student: { select: { id: true, name: true, email: true } },
-      exam: { select: { id: true, title: true, passMarks: true, kind: true } },
+      exam: {
+        select: {
+          id: true,
+          title: true,
+          passMarks: true,
+          kind: true,
+          closeOnLeave: true,
+          status: true,
+          endsAt: true,
+        },
+      },
       result: { select: RESULT_SELECT },
       proctorEvents: {
         orderBy: { receivedAt: "asc" },
         take: 200,
-        select: { id: true, type: true, receivedAt: true, awayMs: true, questionPosition: true },
+        select: {
+          id: true,
+          type: true,
+          leaveId: true,
+          counted: true,
+          photo: true,
+          occurredAt: true,
+          awayMs: true,
+          questionPosition: true,
+        },
       },
       answers: {
         orderBy: { position: "asc" },
@@ -442,16 +471,28 @@ export async function getAttemptReviewForTeacher(
       submittedAt: attempt.submittedAt,
       deadlineAt: attempt.deadlineAt,
       flagCount: attempt.flagCount,
+      pausedMs: attempt.pausedMs,
+      /** Reopened, and the student has not continued yet. */
+      waiting: attempt.status === "IN_PROGRESS" && attempt.resumeMs !== null,
       userAgent: attempt.userAgent,
     },
+    /** Only for an exam closed because the student left it. */
+    reopen:
+      attempt.submitReason === "VIOLATION" && attempt.submittedAt
+        ? {
+            check: canReopenAttempt(attempt, now),
+            timeLeftMs: timeLeftAtClose(attempt.deadlineAt, attempt.submittedAt),
+          }
+        : null,
     student: attempt.student,
     exam: {
       id: attempt.exam.id,
       title: attempt.exam.title,
       passMarks: decimalString(attempt.exam.passMarks),
+      closeOnLeave: attempt.exam.closeOnLeave,
     },
     result: attempt.result ? resultView(attempt.result) : null,
-    events: attempt.proctorEvents,
+    log: leaveLog(attempt.proctorEvents),
     items: attempt.answers.map((a) => {
       const snapshot = parseQuestionSnapshot(a.examQuestion.snapshot);
       const waiting = attempt.status !== "IN_PROGRESS" && a.gradingStatus === "PENDING_MANUAL";

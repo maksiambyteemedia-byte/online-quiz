@@ -47,6 +47,7 @@ export type AuditAction =
   | "group.member_move"
   | "attempt.start"
   | "attempt.submit"
+  | "attempt.reopen"
   | "answer.grade"
   | "answer.ai_grade"
   | "exam.results_release"

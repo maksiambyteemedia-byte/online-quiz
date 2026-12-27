@@ -9,21 +9,31 @@ import {
 import Link from "next/link";
 import { LocalTime } from "@/components/local-time";
 import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { LogEntry } from "@/lib/domain/leave-log";
 import { formatDuration } from "@/lib/domain/timing";
 import type { TeacherAttemptReview } from "../queries";
 import { AiNote } from "./ai-note";
+import { ReopenExam } from "./reopen-exam";
 import { GradeAnswerForm } from "./grade-answer-form";
 import { ReviewQuestion } from "./review-question";
 import { countOutcomes } from "@/lib/results/outcome";
 import { ScoreSummary } from "./score-summary";
 
-const EVENT_LABEL = {
-  TAB_HIDDEN: "Switched tab or minimised",
-  WINDOW_BLUR: "Left the window",
-  FULLSCREEN_EXIT: "Exited fullscreen",
+const SIGNAL_LABEL = {
+  TAB_HIDDEN: "Switched tab or app, or minimised",
+  WINDOW_BLUR: "Used another window",
+  FULLSCREEN_EXIT: "Left fullscreen",
 } as const;
+
+function logTitle(entry: LogEntry): string {
+  if (entry.kind === "closed") return "Exam submitted and closed";
+  if (entry.kind === "reopened") return "Reopened by the teacher";
+  if (entry.kind === "photo") return "Camera or gallery open for long (not counted)";
+  return entry.signals.map((s) => SIGNAL_LABEL[s]).join(" + ");
+}
 
 const STATUS_LABEL = {
   IN_PROGRESS: "In progress",
@@ -44,10 +54,12 @@ export function AttemptReviewView({
   backHref: string;
   canGrade: boolean;
 }) {
-  const { attempt, student, exam, result, events, items } = data;
+  const { attempt, student, exam, result, log, items, reopen } = data;
   const finished = attempt.status !== "IN_PROGRESS";
   const usedMs =
-    (attempt.submittedAt ?? attempt.deadlineAt).getTime() - attempt.startedAt.getTime();
+    (attempt.submittedAt ?? attempt.deadlineAt).getTime() -
+    attempt.startedAt.getTime() -
+    attempt.pausedMs;
 
   return (
     <>
@@ -76,6 +88,24 @@ export function AttemptReviewView({
           ) : null
         }
       />
+
+      {reopen ? (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-600/40 bg-amber-500/10 p-4 text-sm">
+          <FlagIcon className="size-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+          <p className="min-w-0 flex-1 basis-60">
+            <strong>The student left the exam a second time, so it was closed</strong> with{" "}
+            {formatDuration(reopen.timeLeftMs)} left.{" "}
+            {reopen.check.ok ? "You can let them continue." : reopen.check.message}
+          </p>
+          {reopen.check.ok && canGrade ? (
+            <ReopenExam
+              attemptId={attempt.id}
+              studentName={student.name}
+              timeLeft={formatDuration(reopen.timeLeftMs)}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -147,7 +177,13 @@ export function AttemptReviewView({
             <CardContent>
               <dl className="grid grid-cols-[7rem_1fr] gap-2 text-sm">
                 <dt className="text-muted-foreground">Status</dt>
-                <dd>{STATUS_LABEL[attempt.status]}</dd>
+                <dd>
+                  {attempt.submitReason === "VIOLATION"
+                    ? "Closed: left the exam a second time"
+                    : attempt.waiting
+                      ? "Reopened: waiting for the student"
+                      : STATUS_LABEL[attempt.status]}
+                </dd>
                 <dt className="text-muted-foreground">Started</dt>
                 <dd>
                   <LocalTime
@@ -187,20 +223,28 @@ export function AttemptReviewView({
                 </h2>
               </CardTitle>
               <CardDescription>
-                Recorded for the teacher&apos;s judgement. They never change the grade
-                automatically.
+                {data.exam.closeOnLeave
+                  ? "The first time is a warning, the second time closes the exam. They never change the grade."
+                  : "Recorded for the teacher's judgement. They never change the grade automatically."}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {events.length === 0 ? (
+              {log.length === 0 ? (
                 <p className="text-sm text-muted-foreground">None recorded.</p>
               ) : (
-                <ol className="flex flex-col gap-2 text-sm">
-                  {events.map((e) => (
+                <ol className="flex flex-col gap-2 text-sm" aria-label="Integrity log">
+                  {log.map((e) => (
                     <li key={e.id} className="flex flex-col rounded-md bg-muted/50 px-2.5 py-1.5">
-                      <span className="font-medium">{EVENT_LABEL[e.type]}</span>
+                      <span className="flex items-start justify-between gap-2 font-medium">
+                        {logTitle(e)}
+                        {e.effect ? (
+                          <Badge variant={e.effect === "closed" ? "default" : "outline"}>
+                            {e.effect === "closed" ? "2nd time" : "Warning"}
+                          </Badge>
+                        ) : null}
+                      </span>
                       <span className="text-xs text-muted-foreground">
-                        <LocalTime iso={e.receivedAt.toISOString()} timeStyle="medium" />
+                        <LocalTime iso={e.at.toISOString()} dateStyle="medium" timeStyle="medium" />
                         {e.awayMs ? ` · away ${formatDuration(e.awayMs)}` : ""}
                         {e.questionPosition !== null
                           ? ` · on question ${e.questionPosition + 1}`

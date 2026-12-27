@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  attemptRelease,
   automaticReleaseAt,
   canReleaseResults,
   canWithdrawResults,
@@ -75,5 +76,26 @@ describe("reviewAccess", () => {
 
   it.each(["RESPONSES", "FULL"] as const)("%s shows own answers and never a key", (reviewMode) => {
     expect(reviewAccess({ released: true, reviewMode })).toEqual({ score: true, responses: true });
+  });
+});
+
+describe("attemptRelease", () => {
+  const endsAt = new Date("2026-12-28T10:00:00Z");
+  const exam = { resultsVisibility: "IMMEDIATE" as const, endsAt, resultsPublishedAt: null };
+  const during = new Date("2026-12-28T09:00:00Z");
+  it("holds back an exam closed for leaving until the window ends", () => {
+    expect(attemptRelease(exam, "VIOLATION", during)).toEqual({
+      released: false,
+      availableAt: endsAt,
+    });
+    expect(attemptRelease(exam, "VIOLATION", endsAt).released).toBe(true);
+  });
+  it("follows the exam otherwise", () => {
+    expect(attemptRelease(exam, "STUDENT", during).released).toBe(true);
+    const manual = { ...exam, resultsVisibility: "MANUAL" as const };
+    expect(attemptRelease(manual, "VIOLATION", endsAt)).toEqual({
+      released: false,
+      availableAt: null,
+    });
   });
 });

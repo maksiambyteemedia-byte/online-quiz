@@ -80,7 +80,11 @@ export default async function StudentResultsPage() {
                   <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     <Badge variant="outline">{row.exam.subjectCode}</Badge>
                     Attempt {row.attemptNo}
-                    {row.status === "EXPIRED" ? " · time ran out" : ""}
+                    {row.submitReason === "VIOLATION"
+                      ? " · closed: you left the exam"
+                      : row.status === "EXPIRED"
+                        ? " · time ran out"
+                        : ""}
                   </span>
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground sm:table-cell">
