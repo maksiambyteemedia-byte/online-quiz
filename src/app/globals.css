@@ -320,3 +320,9 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     min-height: 2.5rem;
   }
 }
+
+/* Files are being dragged over a place that takes them (use-file-drop.ts). */
+[data-dropping] {
+  outline: 2px dashed var(--primary);
+  outline-offset: 4px;
+}

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { expectNoSeriousA11yViolations } from "./axe";
 import { AUTH_FILE, E2E, EXAM_QUESTION_PREFIX, readFixture } from "./fixture";
+import { drop } from "./drop";
 import { addAll, openPreview } from "./question-upload";
 
 /**
@@ -76,7 +77,34 @@ test.describe("student", () => {
 
     const input = page.getByLabel("Take or choose photos of your written answer");
     const photo = { name: "page.jpg", mimeType: "image/jpeg", buffer: await paperPhoto() };
-    await input.setInputFiles([photo, { ...photo, name: "page-2.jpg" }]);
+    await input.setInputFiles([photo]);
+    await expect(page.getByAltText("Page 1 of your written answer")).toBeVisible({
+      timeout: 20_000,
+    });
+
+    // The second page is dragged in from another window: not a violation. Leaving again is.
+    const events: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/events")) events.push(r.postData() ?? "");
+    });
+    const focus = (type: "blur" | "focus") =>
+      page.evaluate((t) => window.dispatchEvent(new Event(t)), type);
+    const article = page.locator("article[data-drop-area]");
+    await focus("blur");
+    await page.waitForTimeout(2_500);
+    await drop(article, [{ ...photo, name: "page-2.jpg" }]);
+    await page.waitForTimeout(2_500);
+    await focus("focus");
+    await page.waitForTimeout(1_800);
+    expect(events).toEqual([]);
+    await drop(article, [{ ...photo, name: "notes.pdf", mimeType: "application/pdf" }]);
+    await expect(page.getByText(/Only pictures can be added here/)).toBeVisible();
+    await page.waitForTimeout(1_800);
+    await focus("blur");
+    await page.waitForTimeout(2_500);
+    await focus("focus");
+    await expect.poll(() => events.join()).toContain("WINDOW_BLUR");
+    await page.getByRole("button", { name: "Back to the exam" }).click();
     await expect(page.getByAltText("Page 2 of your written answer")).toBeVisible({
       timeout: 20_000,
     });

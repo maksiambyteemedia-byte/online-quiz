@@ -14,6 +14,7 @@ import {
   type Resolver,
 } from "react-hook-form";
 import { toast } from "sonner";
+import { useBlockStrayDrops } from "@/hooks/use-file-drop";
 import { useFieldId } from "@/hooks/use-field-id";
 import { FormAlert } from "@/components/forms/form-alert";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -90,6 +91,7 @@ export function QuestionForm({
   review?: { onSaved: () => void; onSkip: () => void };
 }) {
   const router = useRouter();
+  useBlockStrayDrops();
   const fid = useFieldId();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -207,6 +209,7 @@ export function QuestionForm({
   return (
     <form
       id={fid("form")}
+      data-drop-area
       onSubmit={submit}
       noValidate
       className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"

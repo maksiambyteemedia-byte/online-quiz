@@ -4,6 +4,7 @@ import { DownloadIcon, FileUpIcon, Loader2Icon, PlusIcon, Trash2Icon } from "luc
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { useBlockStrayDrops, useFileDrop } from "@/hooks/use-file-drop";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,6 +112,15 @@ export function QuestionFileImport({
     setReading(false);
   };
 
+  useBlockStrayDrops();
+  useFileDrop(inputRef, {
+    disabled: reading,
+    onFiles: (files) => {
+      if (files.length === 1) void read(files[0]!);
+      else setError("Drop one file at a time.");
+    },
+  });
+
   const save = () => {
     setError(null);
     if (errors.size > 0) {
@@ -154,7 +164,7 @@ export function QuestionFileImport({
 
   if (!preview) {
     return (
-      <Card>
+      <Card data-drop-area>
         <CardContent className="flex flex-col gap-5">
           {picker}
           <div className="flex flex-col items-start gap-2">
@@ -173,6 +183,7 @@ export function QuestionFileImport({
             <p className="text-sm text-muted-foreground">
               Word (.docx) or PDF, up to 4 MB. For Bangla use Word. You check everything before it
               is saved.
+              <span className="max-sm:hidden"> You can also drop the file here.</span>
             </p>
             <Button type="button" disabled={reading} onClick={() => inputRef.current?.click()}>
               {reading ? (
@@ -306,7 +317,7 @@ const QuestionCard = memo(function QuestionCard({
   const message = (name: string) => (errors[name] ? <FieldError>{errors[name]}</FieldError> : null);
 
   return (
-    <Card role="group" aria-label={`Question ${q.number}`}>
+    <Card data-drop-area role="group" aria-label={`Question ${q.number}`}>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle>
           <h3>
