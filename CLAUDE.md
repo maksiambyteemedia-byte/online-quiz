@@ -135,6 +135,11 @@ the ERD source is `docs/erd.mmd`.
   (rules and prompt: `src/lib/domain/question-paper.ts`), and the teacher checks each draft in
   `QuestionForm` (`review`). Drafts are never stored or saved unchecked. Key, model answer and marks
   are filled only when the paper shows them. Test: `e2e/question-paper.spec.ts` (stand-in).
+- Question files (Phase 24, no AI): `readQuestionFile` (`src/lib/questions/document/read-file.ts`) reads
+  a .docx (`docx.ts`, own reader, works out automatic numbers) or a PDF (`pdf.ts`, unpdf) into lines;
+  the layout rules are pure in `src/lib/domain/question-file.ts`. Nothing is guessed: what is missing
+  goes to `problems`. The teachers' template is `public/templates/question-paper-template.docx`, made by
+  `npx tsx scripts/make-question-template.ts`. Try a file: `npx tsx scripts/read-question-file.ts <file>`.
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after
