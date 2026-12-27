@@ -21,6 +21,8 @@ export type Away = {
   leaves: number;
 };
 
+type PhotoBreak = { id: string; since: number };
+
 /** Ignore very short focus losses (OS notifications, permission prompts). */
 const MIN_BLUR_MS = 2000;
 /** Browsers differ in whether the page regains focus before or after a photo is chosen. */
@@ -66,12 +68,16 @@ export function useProctoring(opts: {
   /** Sent along, so that closing the exam cannot lose what was just typed. */
   unsavedAnswers: () => unknown[];
   onAway: (event: Away) => void;
+  /** Back after a long time in the camera or gallery: recorded, never counted. */
+  onLongPhoto: () => void;
+  /** The phone closed the page while the camera was open, and it has been loaded again. */
+  onPhotoReload: () => void;
   /** The server has counted: `leaves` so far, and whether that closed the exam. */
   onCounted: (leaves: number, closed: boolean) => void;
   onClosed: () => void;
 }) {
   const { attemptId, requireFullscreen, closeOnLeave, isActive, unsavedAnswers } = opts;
-  const { onAway, onCounted, onClosed } = opts;
+  const { onAway, onLongPhoto, onPhotoReload, onCounted, onClosed } = opts;
   const endpoint = `/api/attempts/${attemptId}/events`;
   const queueKey = `examflow.leaves.${attemptId}`;
   const leftKey = `examflow.left.${attemptId}`;
@@ -87,6 +93,10 @@ export function useProctoring(opts: {
   const leaves = useRef(opts.leaveCount);
   // When the camera or file picker for an answer photo was opened (null = not open).
   const pickerAt = useRef<number | null>(null);
+  // Set when the page was hidden, or lost the focus, for that picker: whatever happens to the
+  // picker while the student is away, this absence stays a photo break.
+  const hiddenFor = useRef<PhotoBreak | null>(null);
+  const blurredFor = useRef<PhotoBreak | null>(null);
   // A photo was dropped from another window and the student has not clicked the page yet.
   const dropped = useRef(false);
   const pickerTimer = useRef<number | undefined>(undefined);
@@ -144,23 +154,38 @@ export function useProctoring(opts: {
 
   /** Records one signal of the leave that began at `startedAt`; again with `awayMs` afterwards. */
   const report = useCallback(
-    (type: EventType, startedAt: number, extra: { awayMs?: number; photo?: boolean } = {}) => {
+    (type: EventType, startedAt: number, extra: { awayMs?: number } = {}) => {
       const before = leave.current;
       leave.current = leaveFor(before, startedAt, newId);
       const { id } = leave.current;
-      if (leave.current !== before && closeOnLeave && !extra.photo) leaves.current += 1;
+      if (leave.current !== before && closeOnLeave) leaves.current += 1;
       queue.current.set(`${id}:${type}`, {
         type,
         leaveId: id,
         occurredAt: new Date(startedAt).toISOString(),
         questionPosition: position.current,
         ...(extra.awayMs === undefined ? {} : { awayMs: Math.min(extra.awayMs, 86_400_000) }),
-        ...(extra.photo ? { photo: true } : {}),
       });
       write(queueKey, [...queue.current]);
       void flushRef.current();
     },
     [closeOnLeave, queueKey],
+  );
+  /** Records a long time in the camera or gallery; again with a longer time afterwards. */
+  const reportPhoto = useCallback(
+    (type: EventType, pause: PhotoBreak, awayMs: number) => {
+      queue.current.set(`${pause.id}:${type}`, {
+        type,
+        leaveId: pause.id,
+        occurredAt: new Date(pause.since).toISOString(),
+        questionPosition: position.current,
+        awayMs: Math.min(awayMs, 86_400_000),
+        photo: true,
+      });
+      write(queueKey, [...queue.current]);
+      void flushRef.current();
+    },
+    [queueKey],
   );
   const back = useCallback((now: number) => {
     if (leave.current) leave.current = { ...leave.current, endedAt: now };
@@ -205,50 +230,72 @@ export function useProctoring(opts: {
     // Set while the page is being closed or reloaded: that hides it too, but may be a reload.
     let unloading = false;
 
+    /** The picker is open, or was closed a moment ago. */
+    const photoBreak = (): PhotoBreak | null =>
+      pickerAt.current === null ? null : { id: newId(), since: pickerAt.current };
+
     const onVisibility = () => {
       const now = Date.now();
       if (document.visibilityState === "hidden") {
         window.clearTimeout(blurTimer.current);
-        blurAt.current = null;
+        const wasFor = blurredFor.current;
+        blurAt.current = blurredFor.current = null;
         if (unloading || !isActive()) return;
         hiddenAt.current = now;
+        hiddenFor.current = wasFor ?? photoBreak();
         // Told at once: the server must not depend on the student coming back.
-        if (!isPhotoBreak(pickerAt.current, now)) report("TAB_HIDDEN", now);
+        if (!hiddenFor.current) report("TAB_HIDDEN", now);
+        // Phones may drop the page while the camera is open, without any further event.
+        markLeft();
         return;
       }
       const startedAt = hiddenAt.current;
-      hiddenAt.current = null;
-      if (startedAt === null || isPhotoBreak(pickerAt.current, now)) return;
+      const pause = hiddenFor.current;
+      hiddenAt.current = hiddenFor.current = null;
+      write(leftKey, null);
+      if (startedAt === null) return;
       const awayMs = now - startedAt;
-      report("TAB_HIDDEN", startedAt, { awayMs, photo: isPhotoBreak(pickerAt.current, startedAt) });
+      if (pause) {
+        if (isPhotoBreak(pause.since, now)) return;
+        reportPhoto("TAB_HIDDEN", pause, awayMs);
+        onLongPhoto();
+        return;
+      }
+      report("TAB_HIDDEN", startedAt, { awayMs });
       back(now);
       onAway({ type: "TAB_HIDDEN", awayMs, leaves: leaves.current });
     };
 
-    const blurred = () => {
+    const blurred = (returned: boolean) => {
       const now = Date.now();
       const startedAt = blurAt.current;
       if (startedAt === null || !isActive()) return;
       const awayMs = now - startedAt;
-      if (awayMs < MIN_BLUR_MS || isPhotoBreak(pickerAt.current, now)) return;
-      report("WINDOW_BLUR", startedAt, {
-        awayMs,
-        photo: isPhotoBreak(pickerAt.current, startedAt),
-      });
+      // A photo dragged in opens its break after the focus was lost.
+      blurredFor.current ??= photoBreak();
+      const pause = blurredFor.current;
+      if (awayMs < MIN_BLUR_MS || isPhotoBreak(pause?.since ?? null, now)) return;
+      if (pause) {
+        reportPhoto("WINDOW_BLUR", pause, awayMs);
+        if (returned) onLongPhoto();
+        return;
+      }
+      report("WINDOW_BLUR", startedAt, { awayMs });
       onAway({ type: "WINDOW_BLUR", awayMs, leaves: leaves.current });
     };
     const onBlur = () => {
       if (document.visibilityState !== "visible") return;
       blurAt.current = Date.now();
+      blurredFor.current = photoBreak();
       window.clearTimeout(blurTimer.current);
       // Reported on return, as it may turn out to be a photo dragged in; at the latest now.
-      blurTimer.current = window.setTimeout(blurred, PHOTO_BREAK_MS + 1000);
+      blurTimer.current = window.setTimeout(() => blurred(false), PHOTO_BREAK_MS + 1000);
     };
     const onFocus = () => {
       window.clearTimeout(blurTimer.current);
-      blurred();
+      blurred(true);
       if (blurAt.current !== null) back(Date.now());
-      blurAt.current = null;
+      blurAt.current = blurredFor.current = null;
       if (dropped.current) {
         dropped.current = false;
         onPickerClose();
@@ -261,7 +308,7 @@ export function useProctoring(opts: {
       const now = Date.now();
       // Some browsers leave fullscreen to show the file picker.
       if (active || unloading || !requireFullscreen || !isActive()) return;
-      if (isPhotoBreak(pickerAt.current, now)) return;
+      if (pickerAt.current !== null || hiddenFor.current || blurredFor.current) return;
       report("FULLSCREEN_EXIT", now);
       if (hiddenAt.current === null) back(now);
       onAway({ type: "FULLSCREEN_EXIT", awayMs: 0, leaves: leaves.current });
@@ -277,7 +324,7 @@ export function useProctoring(opts: {
         at: hiddenAt.current ?? now,
         online: navigator.onLine,
         leaveId: away ? leave.current!.id : null,
-        photo: isPhotoBreak(pickerAt.current, now),
+        photo: hiddenFor.current !== null || pickerAt.current !== null,
       };
       write(leftKey, mark);
     };
@@ -285,11 +332,18 @@ export function useProctoring(opts: {
       const mark = read<PageLeft>(leftKey);
       write(leftKey, null);
       const now = Date.now();
-      if (!mark || !leftThePage(mark, now, reloaded)) return;
+      if (!mark) return;
       const awayMs = now - mark.at;
-      if (mark.photo && awayMs <= PHOTO_BREAK_MS) return;
+      if (mark.photo) {
+        if (awayMs > PHOTO_BREAK_MS) {
+          reportPhoto("TAB_HIDDEN", { id: newId(), since: mark.at }, awayMs);
+        }
+        onPhotoReload();
+        return;
+      }
+      if (!leftThePage(mark, now, reloaded)) return;
       if (mark.leaveId) leave.current = { id: mark.leaveId, endedAt: null };
-      report("TAB_HIDDEN", mark.at, { awayMs, photo: mark.photo });
+      report("TAB_HIDDEN", mark.at, { awayMs });
       back(now);
       onAway({ type: "TAB_HIDDEN", awayMs, leaves: leaves.current });
     };
@@ -303,6 +357,11 @@ export function useProctoring(opts: {
       returned(false);
     };
 
+    // Not every browser says that the picker was cancelled: touching the page shows it is closed.
+    const onTouch = () => {
+      if (pickerAt.current !== null && !dropped.current) onPickerClose();
+    };
+
     const start = window.setTimeout(() => {
       const unsent = read<Array<[string, LeaveEvent]>>(queueKey) ?? [];
       for (const [key, e] of unsent) if (!queue.current.has(key)) queue.current.set(key, e);
@@ -314,6 +373,7 @@ export function useProctoring(opts: {
     const onOnline = () => void flushRef.current();
 
     document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("pointerdown", onTouch, true);
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     document.addEventListener("fullscreenchange", onFullscreen);
@@ -325,6 +385,7 @@ export function useProctoring(opts: {
       window.clearTimeout(blurTimer.current);
       window.clearTimeout(retry.current);
       document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("pointerdown", onTouch, true);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("fullscreenchange", onFullscreen);
@@ -340,9 +401,12 @@ export function useProctoring(opts: {
     isActive,
     leftKey,
     onAway,
+    onLongPhoto,
+    onPhotoReload,
     onPickerClose,
     queueKey,
     report,
+    reportPhoto,
     requireFullscreen,
   ]);
 

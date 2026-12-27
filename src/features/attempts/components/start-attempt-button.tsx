@@ -78,8 +78,8 @@ export function StartAttemptButton({
           {closeOnLeave ? (
             <li className="font-medium text-foreground">
               Do not switch tab or app{requireFullscreen ? " or exit fullscreen" : ""}. The first
-              time you get a warning, the second time your exam is submitted and closed. Adding
-              photos of your answers is fine.
+              time you get a warning, the second time your exam is submitted and closed. Opening the
+              camera or gallery with the photo button is fine.
             </li>
           ) : (
             <li>

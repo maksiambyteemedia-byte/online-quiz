@@ -203,7 +203,11 @@ export function AttemptReviewView({
                 <ol className="flex flex-col gap-2 text-sm">
                   {events.map((e) => (
                     <li key={e.id} className="flex flex-col rounded-md bg-muted/50 px-2.5 py-1.5">
-                      <span className="font-medium">{EVENT_LABEL[e.type]}</span>
+                      <span className="font-medium">
+                        {e.photo
+                          ? "Camera or gallery open for long (not counted)"
+                          : EVENT_LABEL[e.type]}
+                      </span>
                       <span className="text-xs text-muted-foreground">
                         <LocalTime iso={e.receivedAt.toISOString()} timeStyle="medium" />
                         {e.awayMs ? ` · away ${formatDuration(e.awayMs)}` : ""}

@@ -493,6 +493,7 @@ export async function recordProctorEvents(
         type: e.type,
         leaveId: e.leaveId,
         counted,
+        photo: e.photo ?? false,
         awayMs: e.awayMs ?? null,
       };
       if (known.length < MAX_PROCTOR_EVENTS_PER_ATTEMPT) {

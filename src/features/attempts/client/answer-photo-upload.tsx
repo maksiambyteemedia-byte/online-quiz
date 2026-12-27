@@ -4,6 +4,7 @@ import { CameraIcon, Loader2Icon, Trash2Icon } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useFileDrop } from "@/hooks/use-file-drop";
 import { pickPictures } from "@/lib/images/dropped-files";
 import { MAX_PHOTOS_PER_ANSWER, type AnswerPhotoView } from "@/lib/images/answer-photo-view";
@@ -111,22 +112,36 @@ export function AnswerPhotoUpload({
         <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {photos.map((photo, index) => (
             <li key={photo.id} className="flex flex-col gap-1.5">
-              <a
-                href={photo.src}
-                target="_blank"
-                rel="noreferrer"
-                className="block overflow-hidden rounded-lg border bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              >
-                <Image
-                  src={photo.src}
-                  alt={`Page ${index + 1} of your written answer`}
-                  width={photo.width}
-                  height={photo.height}
-                  unoptimized
-                  className="block aspect-[3/4] h-auto w-full object-cover"
-                />
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
+              {/* Not a link: another tab would count as leaving the exam. */}
+              <Dialog>
+                <DialogTrigger asChild>
+                  <button
+                    type="button"
+                    className="block cursor-zoom-in overflow-hidden rounded-lg border bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    <Image
+                      src={photo.src}
+                      alt={`Page ${index + 1} of your written answer`}
+                      width={photo.width}
+                      height={photo.height}
+                      unoptimized
+                      className="block aspect-[3/4] h-auto w-full object-cover"
+                    />
+                    <span className="sr-only"> (enlarge)</span>
+                  </button>
+                </DialogTrigger>
+                <DialogContent className="max-h-[92dvh] w-auto max-w-[96vw] overflow-auto p-3 sm:max-w-[96vw]">
+                  <DialogTitle className="sr-only">Page {index + 1}</DialogTitle>
+                  <Image
+                    src={photo.src}
+                    alt={`Page ${index + 1}, enlarged`}
+                    width={photo.width}
+                    height={photo.height}
+                    unoptimized
+                    className="h-auto max-h-[85dvh] w-auto max-w-full object-contain"
+                  />
+                </DialogContent>
+              </Dialog>
               <Button
                 type="button"
                 variant="ghost"

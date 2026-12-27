@@ -1,7 +1,7 @@
 /**
  * Taking a photo of a written answer opens the camera or the file picker, which hides the exam
- * page. That is expected, so it is not an integrity event, but only for a short time: a student
- * who stays away longer after opening the camera is recorded as usual.
+ * page. That is expected, so it never counts as leaving the exam. Staying away longer than this is
+ * recorded for the teacher, because the browser cannot see what else was opened from the camera.
  */
 export const PHOTO_BREAK_MS = 2 * 60_000;
 

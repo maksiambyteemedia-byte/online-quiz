@@ -305,7 +305,13 @@ async function prepare() {
     const extra = async (
       name: string,
       closesInMinutes: number,
-      more: { closeOnLeave?: boolean; requireFullscreen?: boolean; maxAttempts?: number } = {},
+      more: {
+        closeOnLeave?: boolean;
+        requireFullscreen?: boolean;
+        shuffleQuestions?: boolean;
+        maxAttempts?: number;
+      } = {},
+      asked: ReadonlyArray<Pick<typeof essay, "id" | "defaultMarks">> = [sample],
     ) => {
       const created = await db.exam.create({
         data: {
@@ -319,7 +325,11 @@ async function prepare() {
           reviewMode: "FULL",
           ...more,
           questions: {
-            create: { questionId: sample.id, position: 0, marks: sample.defaultMarks },
+            create: asked.map((q, position) => ({
+              questionId: q.id,
+              position,
+              marks: q.defaultMarks,
+            })),
           },
           assignments: { create: { studentId: student.id, assignedById: teacher.id } },
         },
@@ -341,6 +351,12 @@ async function prepare() {
       closeOnLeave: true,
       requireFullscreen: true,
     });
+    const cameraExamId = await extra(
+      "camera",
+      180,
+      { closeOnLeave: true, shuffleQuestions: false },
+      [sample, essay],
+    );
     const closedExamId = await extra("closed", 180);
     const taken = await startAttempt(db, {
       examId: closedExamId,
@@ -473,6 +489,7 @@ async function prepare() {
       tabsExamId,
       secureExamId,
       fullscreenExamId,
+      cameraExamId,
       closedExamId,
       closedAttemptId: closedAttempt.id,
       join: { groupId: batch.id, examId: batchExamId },

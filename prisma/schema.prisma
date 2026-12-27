@@ -628,6 +628,8 @@ model ProctorEvent {
   leaveId          String?
   /// Counted towards closing the exam.
   counted          Boolean          @default(false)
+  /// Away for long, but with the camera or gallery opened for an answer photo.
+  photo            Boolean          @default(false)
 
   @@unique([attemptId, leaveId, type])
   @@index([attemptId, receivedAt])

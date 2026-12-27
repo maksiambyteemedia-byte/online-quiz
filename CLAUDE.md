@@ -163,7 +163,9 @@ the ERD source is `docs/erd.mmd`.
   every timer tick.
 - Exam runner state: refused answers are in `useAutosave().invalid` (`src/lib/exams/autosave-ack.ts`);
   photo uploads live in `use-answer-photos.ts` so they survive moving between questions, and
-  submitting checks `pending`. Camera use is excused by `src/lib/domain/photo-break.ts`.
+  submitting checks `pending`. An absence that begins with the picker open is a photo break, however long
+  (`photo` on `ProctorEvent`, never `counted`; over `PHOTO_BREAK_MS` it is recorded). Never link to a new tab
+  from the exam screen: that counts as leaving. `use-keep-screen-on.ts` holds the screen wake lock.
 - Form field ids come from `useFieldId` (`src/hooks/use-field-id.ts`; `TextField` does it itself):
   after a client navigation Next keeps the previous page hidden in the DOM, so fixed ids clash.
 

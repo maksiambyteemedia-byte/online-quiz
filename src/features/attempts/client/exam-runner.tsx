@@ -43,6 +43,7 @@ import { QuestionNavigator } from "./question-navigator";
 import { useAnswerPhotos } from "./use-answer-photos";
 import { useAutosave, type SaveStatus } from "./use-autosave";
 import { useBlockStrayDrops } from "@/hooks/use-file-drop";
+import { useKeepScreenOn } from "./use-keep-screen-on";
 import { useProctoring, type Away } from "./use-proctoring";
 import { useServerClock } from "./use-server-clock";
 import { useTimeTracking } from "./use-time-tracking";
@@ -372,6 +373,16 @@ function Runner({
     },
     [attemptId, clearLocal, goToLobby],
   );
+  const onLongPhoto = useCallback(() => {
+    toast.info(
+      "You were away for more than 2 minutes to add a photo. Your teacher can see this, but it does not count as leaving.",
+    );
+  }, []);
+  const onPhotoReload = useCallback(() => {
+    toast.info("The page was loaded again. If your last photo is not here, please add it again.", {
+      duration: 10_000,
+    });
+  }, []);
   const isActive = useCallback(() => !finished.current && !submitting.current, []);
   useBlockStrayDrops();
   const {
@@ -390,15 +401,41 @@ function Runner({
     isActive,
     unsavedAnswers: unsaved,
     onAway,
+    onLongPhoto,
+    onPhotoReload,
     onCounted,
     onClosed,
   });
 
+  const onScreenMayLock = useCallback(() => {
+    if (!closeOnLeave) return;
+    toast.warning(
+      "This device may turn its screen off by itself, which counts as leaving. Touch the screen now and then.",
+      { duration: 15_000 },
+    );
+  }, [closeOnLeave]);
+  useKeepScreenOn(onScreenMayLock);
+
   // ── Navigation ─────────────────────────────────────────────────────────
   const heading = useRef<HTMLHeadingElement>(null);
   const [navOpen, setNavOpen] = useState(false);
+  // Kept for this tab, so a page that is loaded again (after the camera, say) opens where it was.
+  const placeKey = `examflow.place.${attemptId}`;
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      const place = Number(readPlace(placeKey));
+      if (Number.isInteger(place) && place > 0 && place < questions.length) setIndex(place);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [placeKey, questions.length]);
   const go = (next: number) => {
-    setIndex(Math.min(Math.max(next, 0), questions.length - 1));
+    const place = Math.min(Math.max(next, 0), questions.length - 1);
+    setIndex(place);
+    try {
+      window.sessionStorage.setItem(placeKey, String(place));
+    } catch {
+      /* private mode */
+    }
     setNavOpen(false);
     window.scrollTo({ top: 0 });
     requestAnimationFrame(() => heading.current?.focus());
@@ -722,6 +759,14 @@ function Runner({
       ) : null}
     </div>
   );
+}
+
+function readPlace(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 /** Covers the whole exam, so nothing under it can be read or changed. */

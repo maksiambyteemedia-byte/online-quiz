@@ -414,7 +414,14 @@ export async function getAttemptReviewForTeacher(
       proctorEvents: {
         orderBy: { receivedAt: "asc" },
         take: 200,
-        select: { id: true, type: true, receivedAt: true, awayMs: true, questionPosition: true },
+        select: {
+          id: true,
+          type: true,
+          photo: true,
+          receivedAt: true,
+          awayMs: true,
+          questionPosition: true,
+        },
       },
       answers: {
         orderBy: { position: "asc" },
