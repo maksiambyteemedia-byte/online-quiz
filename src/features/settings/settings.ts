@@ -8,7 +8,7 @@ import { db } from "@/lib/server/db";
  */
 export const SETTING_DEFINITIONS = {
   "auth.selfRegistration": { schema: z.boolean(), defaultValue: true },
-  "app.timezone": { schema: z.string().min(1).max(64), defaultValue: "UTC" },
+  "app.timezone": { schema: z.string().min(1).max(64), defaultValue: "Asia/Dhaka" },
   "email.enabled": { schema: z.boolean(), defaultValue: true },
 } as const;
 

@@ -467,7 +467,7 @@ async function checkRuleFilters(
     });
     if (!bank)
       return failure("Please correct the highlighted fields.", {
-        bankId: ["Choose a bank of this subject"],
+        bankId: ["Choose a bank of this course"],
       });
   }
   if (topicId) {
@@ -477,7 +477,7 @@ async function checkRuleFilters(
     });
     if (!topic)
       return failure("Please correct the highlighted fields.", {
-        topicId: ["Choose a topic of this subject"],
+        topicId: ["Choose a topic of this course"],
       });
   }
   return null;

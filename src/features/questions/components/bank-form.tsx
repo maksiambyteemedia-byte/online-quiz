@@ -94,7 +94,7 @@ export function BankForm({
           error={errors.name?.message}
         />
         <Field data-invalid={errors.subjectId ? true : undefined}>
-          <FieldLabel htmlFor="subjectId">Subject</FieldLabel>
+          <FieldLabel htmlFor="subjectId">Course</FieldLabel>
           {subjectLocked ? (
             // Disabled controls are excluded from form values, so the value travels in a hidden input.
             <>
@@ -128,7 +128,7 @@ export function BankForm({
           )}
           {subjectLocked ? (
             <FieldDescription>
-              The subject is fixed once the bank contains questions.
+              The course is fixed once the bank contains questions.
             </FieldDescription>
           ) : null}
           {errors.subjectId?.message ? <FieldError>{errors.subjectId.message}</FieldError> : null}
@@ -149,7 +149,7 @@ export function BankForm({
                 [
                   "SHARED",
                   "Shared",
-                  "Other teachers of this subject can view and use them (read-only).",
+                  "Other teachers of this course can view and use them (read-only).",
                 ],
               ] as const
             ).map(([value, label, hint]) => (

@@ -68,14 +68,14 @@ type FormValues = SettingsValues & { groupId: string; subjectId: string };
 const NO_CHOICES: NewExamChoices = { batches: [], courses: [] };
 
 export function defaultSettings(now: Date): SettingsValues {
-  const start = nextFullHour(now, 23);
   return {
     kind: "",
     title: "",
     instructions: "",
     durationMinutes: "60",
-    startsAt: start.toISOString(),
-    endsAt: new Date(start.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+    // Open as soon as it is published, with a day to write the questions and take it.
+    startsAt: now.toISOString(),
+    endsAt: nextFullHour(now, 24).toISOString(),
     passMarks: "0",
     negativeMarkPercent: "0",
     shuffleQuestions: true,

@@ -49,7 +49,7 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/teache
     <>
       <PageHeader
         title="Questions"
-        description="Your questions and those shared with you by colleagues teaching the same subjects."
+        description="Your questions and those shared with you by colleagues teaching the same courses."
         actions={
           <>
             <DropdownMenu>

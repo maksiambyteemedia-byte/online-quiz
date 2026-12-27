@@ -14,15 +14,12 @@ export default async function NewBankPage() {
 
   return (
     <>
-      <PageHeader
-        title="New question bank"
-        description="A bank belongs to one subject you teach."
-      />
+      <PageHeader title="New question bank" description="A bank belongs to one course you teach." />
       {subjects.length === 0 ? (
         <EmptyState
           icon={BookOpenIcon}
-          title="You are not assigned to any subject"
-          description="Ask an administrator to assign you to a subject before creating a bank."
+          title="You are not assigned to any course"
+          description="Ask an administrator to assign you to a course before creating a bank."
         />
       ) : (
         <BankForm subjects={subjects} />

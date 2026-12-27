@@ -45,7 +45,7 @@ export const COLUMN_HELP: Record<string, string> = {
   scoring_mode: "Multiple choice: partial or all_or_nothing (default partial)",
   difficulty: "easy, medium or hard (default medium)",
   marks: "Positive number, up to 2 decimals (default 1)",
-  topics: "Topic names separated by |; new names are created in the bank's subject",
+  topics: "Topic names separated by |; new names are created in the bank's course",
   explanation: "Optional explanation or model answer",
 };
 

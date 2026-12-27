@@ -110,11 +110,7 @@ test("admin, teacher and student do everything on a phone", async ({ browser }) 
   await teacher.getByRole("link", { name: /Create exam/ }).click();
   await teacher.getByLabel("Title").fill(exam);
   await teacher.getByRole("radio", { name: /Written \+ MCQ/ }).check();
-  const opens = await teacher.evaluate(() => {
-    const at = new Date(Date.now() - 5 * 60_000);
-    return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-  });
-  await teacher.getByLabel("Opens").fill(opens);
+  // "Opens" is left alone: a new exam can be taken as soon as it is published.
   await fits(teacher, "teacher-new-exam");
   await teacher.getByRole("button", { name: "Next: write questions" }).click();
   await expect(teacher).toHaveURL(/\/edit$/);
@@ -147,6 +143,7 @@ test("admin, teacher and student do everything on a phone", async ({ browser }) 
   await expect(student).toHaveURL(/\/student$/);
   await expect(student.getByRole("link", { name: new RegExp(course) })).toBeVisible();
   await told(student, exam);
+  await expect(student.getByText(/It is open now, until .+\(Asia\/Dhaka\)/).first()).toBeVisible();
   await student.goto(`/student/exams/${examId}`);
   await expect(student.getByRole("heading", { level: 1, name: exam })).toBeVisible();
   await fits(student, "student-exam");

@@ -66,7 +66,8 @@ export default async function ExamBuilderPage({
         </p>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      {/* Publish follows the questions on phones; on wide screens it stays in view on the right. */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
@@ -127,7 +128,36 @@ export default async function ExamBuilderPage({
               </CardContent>
             </Card>
           ) : null}
+        </div>
 
+        <div className="flex flex-col gap-6 xl:sticky xl:top-20 xl:row-span-2 xl:self-start">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2>{exam.status === "DRAFT" ? "Publish checklist" : "Summary"}</h2>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <PlanSummary
+                plan={plan}
+                passMarks={decimalString(exam.passMarks)}
+                isDraft={exam.status === "DRAFT"}
+              />
+              {exam.status === "DRAFT" ? (
+                <p className="text-sm text-muted-foreground">{audienceText(audience)}</p>
+              ) : null}
+              <ExamLifecycleActions
+                examId={exam.id}
+                title={exam.title}
+                permissions={permissions}
+                ready={plan.problems.length === 0}
+                audience={audience}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="min-w-0">
           <Card>
             <CardHeader>
               <CardTitle>
@@ -153,33 +183,6 @@ export default async function ExamBuilderPage({
                     ? centsToMarks(plan.totalMarksCents)
                     : decimalString(exam.totalMarks)
                 }
-              />
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="flex flex-col gap-6 xl:sticky xl:top-20 xl:self-start">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <h2>{exam.status === "DRAFT" ? "Publish checklist" : "Summary"}</h2>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <PlanSummary
-                plan={plan}
-                passMarks={decimalString(exam.passMarks)}
-                isDraft={exam.status === "DRAFT"}
-              />
-              {exam.status === "DRAFT" ? (
-                <p className="text-sm text-muted-foreground">{audienceText(audience)}</p>
-              ) : null}
-              <ExamLifecycleActions
-                examId={exam.id}
-                title={exam.title}
-                permissions={permissions}
-                ready={plan.problems.length === 0}
-                audience={audience}
               />
             </CardContent>
           </Card>

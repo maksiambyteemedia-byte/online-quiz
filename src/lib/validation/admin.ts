@@ -18,7 +18,7 @@ export const subjectSchema = z.object({
     .trim()
     .regex(/^[A-Za-z][A-Za-z0-9-]{1,19}$/, "2–20 letters, digits or - (e.g. CSE201)")
     .transform((v) => v.toUpperCase()),
-  name: z.string().trim().min(2, "Name the subject (at least 2 characters)").max(120),
+  name: z.string().trim().min(2, "Name the course (at least 2 characters)").max(120),
   description: z
     .string()
     .trim()

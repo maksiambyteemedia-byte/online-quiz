@@ -207,7 +207,7 @@ export type QuestionInputRaw = z.input<typeof questionInputSchema>;
 export const bankInputSchema = z.object({
   name: z.string().trim().min(2, "Name the bank (at least 2 characters)").max(100),
   description: optionalText(500),
-  subjectId: z.string().min(1, "Choose a subject"),
+  subjectId: z.string().min(1, "Choose a course"),
   visibility: z.enum(["PRIVATE", "SHARED"]),
 });
 export type BankInput = z.output<typeof bankInputSchema>;
