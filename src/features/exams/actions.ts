@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { extendRunningAttempts } from "@/features/attempts/attempt-service";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -8,6 +9,9 @@ import { marksToCents } from "@/lib/domain/marks";
 import { examCourseWhere } from "@/lib/exams/course-access";
 import { parseEmailList } from "@/lib/groups/emails";
 import { visibleBanksWhere } from "@/lib/questions/access";
+import { MAX_FILE_QUESTIONS } from "@/lib/domain/question-file";
+import { sameQuestionKey } from "@/lib/questions/same-question";
+import { toQuestionRecord } from "@/lib/questions/persist";
 import { DIFFICULTIES, QUESTION_TYPES } from "@/lib/questions/constants";
 import type { CurrentUser } from "@/lib/rbac/access";
 import { authorizeRequest } from "@/lib/rbac/guards";
@@ -353,6 +357,102 @@ export async function saveExamQuestionAction(
   await db.examQuestion.update({ where: { id: row.id }, data: { marks: question.defaultMarks } });
   await log(auth.user, "exam.content_change", examId, { edited: questionId });
   return success({ id: questionId }, "Question saved.");
+}
+
+const fileQuestionsSchema = z.array(z.unknown()).min(1).max(MAX_FILE_QUESTIONS);
+
+/**
+ * Adds the checked questions of an uploaded file to a draft exam: all of them or none. A question
+ * that is already in the exam is refused, so sending the same file twice cannot double it.
+ */
+export async function addFileQuestionsAction(
+  examId: string,
+  input: unknown,
+): Promise<ActionResult<{ added: number }>> {
+  const auth = await authorizeTeacher();
+  if (!auth.ok) return auth.result;
+  const owned = await loadOwnedExam(auth.user, examId);
+  if (!owned) return failure(NOT_FOUND);
+  if (!owned.permissions.canEditQuestions) return failure(LOCKED);
+  const list = fileQuestionsSchema.safeParse(input);
+  if (!list.success) return failure(`Add 1 to ${MAX_FILE_QUESTIONS} questions.`);
+
+  const bankId = await examQuestionBank(auth.user.id, owned.exam.subjectId);
+  const schema = examQuestionSchema(owned.exam.kind);
+  const questions: Array<{ id: string } & ReturnType<typeof toQuestionRecord>> = [];
+  for (const [i, item] of list.data.entries()) {
+    const fields = typeof item === "object" && item !== null ? item : {};
+    const parsed = schema.safeParse({ ...fields, bankId, topicIds: [] });
+    if (!parsed.success) {
+      return failure(`Question ${i + 1} of the list: ${parsed.error.issues[0]!.message}.`);
+    }
+    questions.push({ id: randomUUID(), ...toQuestionRecord(parsed.data) });
+  }
+
+  const imageIds = [...new Set(questions.flatMap((q) => q.record.imageId ?? []))];
+  const ownImages = await db.questionImage.count({
+    where: { id: { in: imageIds }, uploadedById: auth.user.id },
+  });
+  if (ownImages !== imageIds.length) {
+    return failure("A picture is no longer available. Remove it and add it again.");
+  }
+
+  const problem = await db.$transaction(
+    async (tx) => {
+      // Holds off publishing, and a second click, until all questions are in.
+      await tx.$queryRaw`SELECT id FROM "Exam" WHERE id = ${examId} FOR UPDATE`;
+      const exam = await tx.exam.findUniqueOrThrow({
+        where: { id: examId },
+        select: {
+          status: true,
+          questions: {
+            where: { ruleId: null },
+            select: {
+              position: true,
+              question: { select: { stem: true, options: { select: { text: true } } } },
+            },
+          },
+        },
+      });
+      if (exam.status !== "DRAFT") return LOCKED;
+      const seen = new Set(exam.questions.map((q) => sameQuestionKey(q.question)));
+      for (const [i, q] of questions.entries()) {
+        const key = sameQuestionKey({ stem: q.record.stem, options: q.options });
+        if (seen.has(key)) return `Question ${i + 1} of the list is already in this exam.`;
+        seen.add(key);
+      }
+      const start = Math.max(-1, ...exam.questions.map((q) => q.position)) + 1;
+      await tx.question.createMany({
+        data: questions.map((q) => ({ id: q.id, bankId, authorId: auth.user.id, ...q.record })),
+      });
+      await tx.option.createMany({
+        data: questions.flatMap((q) =>
+          q.options.map(({ text, isCorrect, position }) => ({
+            questionId: q.id,
+            text,
+            isCorrect,
+            position,
+          })),
+        ),
+      });
+      await tx.examQuestion.createMany({
+        data: questions.map((q, i) => ({
+          examId,
+          questionId: q.id,
+          position: start + i,
+          marks: q.record.defaultMarks,
+        })),
+      });
+      return null;
+    },
+    { timeout: 15_000, maxWait: 10_000 },
+  );
+  if (problem) return failure(problem);
+  await log(auth.user, "exam.content_change", examId, { added: questions.length, from: "file" });
+  return success(
+    { added: questions.length },
+    `Added ${questions.length} question${questions.length === 1 ? "" : "s"} to the exam.`,
+  );
 }
 
 /** Resolves a fixed exam question the user owns, on an exam whose questions are editable. */

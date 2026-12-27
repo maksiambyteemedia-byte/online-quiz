@@ -140,6 +140,10 @@ the ERD source is `docs/erd.mmd`.
   the layout rules are pure in `src/lib/domain/question-file.ts`. Nothing is guessed: what is missing
   goes to `problems`. The teachers' template is `public/templates/question-paper-template.docx`, made by
   `npx tsx scripts/make-question-template.ts`. Try a file: `npx tsx scripts/read-question-file.ts <file>`.
+  Upload: `/teacher/exams/[examId]/questions/upload` → `POST /api/exams/[examId]/question-file` (reads
+  only, stores nothing) → preview with live checks (`src/features/questions/file-review.ts`) →
+  `addFileQuestionsAction` (all or none; refuses a question the exam already has). Test:
+  `e2e/question-file.spec.ts`.
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after
