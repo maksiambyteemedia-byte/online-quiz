@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { canStartAttempt, proctorBatchSchema, saveBatchSchema } from "./attempt-rules";
 
 describe("canStartAttempt", () => {
-  const base = { phase: "OPEN" as const, attemptsUsed: 0, maxAttempts: 1, hasActiveAttempt: false };
+  const base = {
+    phase: "OPEN" as const,
+    attemptsUsed: 0,
+    maxAttempts: 1,
+    hasActiveAttempt: false,
+    closedForLeaving: false,
+  };
 
   it("allows a first attempt while the exam is open", () => {
     expect(canStartAttempt(base)).toEqual({ ok: true });
@@ -14,6 +20,7 @@ describe("canStartAttempt", () => {
     [{ phase: "CLOSED" as const }, "CLOSED"],
     [{ phase: "ARCHIVED" as const }, "CLOSED"],
     [{ attemptsUsed: 1 }, "NO_ATTEMPTS_LEFT"],
+    [{ attemptsUsed: 1, maxAttempts: 3, closedForLeaving: true }, "LEFT_EXAM"],
   ])("%j → %s", (over, reason) => {
     expect(canStartAttempt({ ...base, ...over })).toMatchObject({ ok: false, reason });
   });
@@ -40,14 +47,20 @@ describe("request schemas", () => {
   });
 
   it("validates proctor event batches", () => {
+    const event = {
+      type: "TAB_HIDDEN",
+      leaveId: "leave-0001",
+      occurredAt: new Date().toISOString(),
+    };
     expect(
       proctorBatchSchema.safeParse({
-        events: [{ type: "TAB_HIDDEN", occurredAt: new Date().toISOString(), awayMs: 1200 }],
+        answers: [],
+        events: [{ ...event, awayMs: 1200 }],
       }).success,
     ).toBe(true);
     expect(
       proctorBatchSchema.safeParse({
-        events: [{ type: "SCREENSHOT", occurredAt: new Date().toISOString() }],
+        events: [{ ...event, type: "SCREENSHOT" }],
       }).success,
     ).toBe(false);
     expect(proctorBatchSchema.safeParse({ events: [] }).success).toBe(false);

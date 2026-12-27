@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { SubmitReason } from "@/generated/prisma/enums";
 import { gradeAttemptSafely } from "@/features/grading/grading-service";
+import { closesExam } from "@/lib/domain/leave";
 import { SAVE_GRACE_MS, acceptsWrites, computeDeadline, isPastGrace } from "@/lib/domain/timing";
 import { assignedToStudentWhere } from "@/lib/exams/access";
 import { buildAttemptLayout, type LayoutQuestion } from "@/lib/exams/attempt-layout";
@@ -44,9 +45,9 @@ async function finalizeLocked(
   if (attempt.status !== "IN_PROGRESS") {
     return { status: attempt.status === "SUBMITTED" ? "SUBMITTED" : "EXPIRED", alreadyFinal: true };
   }
-  const status = reason === "STUDENT" ? "SUBMITTED" : "EXPIRED";
-  const submittedAt =
-    reason === "STUDENT" ? now : new Date(Math.min(now.getTime(), attempt.deadlineAt.getTime()));
+  const early = reason === "STUDENT" || reason === "VIOLATION";
+  const status = early ? "SUBMITTED" : "EXPIRED";
+  const submittedAt = early ? now : new Date(Math.min(now.getTime(), attempt.deadlineAt.getTime()));
   await tx.attempt.update({
     where: { id: attempt.id },
     data: { status, submitReason: reason, submittedAt, activeLock: null },
@@ -119,12 +120,13 @@ export async function startAttempt(
   });
   if (!exam) return { ok: false, message: "This exam is not available to you." };
 
-  const [active, attemptsUsed] = await Promise.all([
+  const [active, attemptsUsed, closedForLeaving] = await Promise.all([
     db.attempt.findFirst({
       where: { examId, studentId, status: "IN_PROGRESS" },
       select: { id: true },
     }),
     db.attempt.count({ where: { examId, studentId } }),
+    db.attempt.count({ where: { examId, studentId, submitReason: "VIOLATION" } }),
   ]);
   if (active) return { ok: true, attemptId: active.id, resumed: true };
 
@@ -133,6 +135,7 @@ export async function startAttempt(
     attemptsUsed,
     maxAttempts: exam.maxAttempts,
     hasActiveAttempt: false,
+    closedForLeaving: closedForLeaving > 0,
   });
   if (!check.ok) return { ok: false, message: check.message };
 
@@ -229,6 +232,8 @@ export type AttemptView = {
   examId: string;
   examTitle: string;
   requireFullscreen: boolean;
+  closeOnLeave: boolean;
+  leaveCount: number;
   startedAt: Date;
   deadlineAt: Date;
   flagCount: number;
@@ -259,7 +264,8 @@ export async function getAttemptForStudent(
       startedAt: true,
       deadlineAt: true,
       flagCount: true,
-      exam: { select: { id: true, title: true, requireFullscreen: true } },
+      leaveCount: true,
+      exam: { select: { id: true, title: true, requireFullscreen: true, closeOnLeave: true } },
       answers: {
         orderBy: { position: "asc" },
         select: {
@@ -286,6 +292,8 @@ export async function getAttemptForStudent(
     examId: attempt.exam.id,
     examTitle: attempt.exam.title,
     requireFullscreen: attempt.exam.requireFullscreen,
+    closeOnLeave: attempt.exam.closeOnLeave,
+    leaveCount: attempt.leaveCount,
     startedAt: attempt.startedAt,
     deadlineAt: attempt.deadlineAt,
     flagCount: attempt.flagCount,
@@ -440,38 +448,77 @@ export async function saveAnswers(
 
 // ─────────────────────────────── Proctoring ───────────────────────────────
 
-/** Records focus events. Never affects the grade; teachers see the count and timeline. */
+export type LeaveOutcome = { leaveCount: number; closed: boolean } | null;
+
+/**
+ * Records that the student left the exam. Signals with the same `leaveId` are one leave, and
+ * sending one again (a retry, or its length once the student is back) never counts twice. In an
+ * exam with `closeOnLeave` the second leave closes the attempt here, whatever the browser does.
+ * null = the attempt was not in progress.
+ */
 export async function recordProctorEvents(
   db: Db,
   input: { attemptId: string; studentId: string; batch: ProctorBatch; now: Date },
-): Promise<{ recorded: number; flagCount: number } | null> {
+): Promise<LeaveOutcome> {
   const { attemptId, studentId, batch, now } = input;
-  return db.$transaction(async (tx) => {
+  const outcome = await db.$transaction(async (tx) => {
     const attempt = await lockAttempt(tx, attemptId);
     if (!attempt || attempt.studentId !== studentId || attempt.status !== "IN_PROGRESS")
       return null;
-    const existing = await tx.proctorEvent.count({ where: { attemptId } });
-    const room = Math.max(0, MAX_PROCTOR_EVENTS_PER_ATTEMPT - existing);
-    const events = batch.events.slice(0, room);
-    if (events.length > 0) {
-      await tx.proctorEvent.createMany({
-        data: events.map((e) => ({
-          attemptId,
-          type: e.type,
-          occurredAt: new Date(e.occurredAt),
-          receivedAt: now,
-          awayMs: e.awayMs ?? null,
-          questionPosition: e.questionPosition ?? null,
-        })),
-      });
-    }
-    const updated = await tx.attempt.update({
+    // Time is up: whoever looks next closes it as such.
+    if (!acceptsWrites(attempt.deadlineAt, now)) return null;
+    const { leaveCount: before, exam } = await tx.attempt.findUniqueOrThrow({
       where: { id: attemptId },
-      data: { flagCount: { increment: events.length } },
-      select: { flagCount: true },
+      select: { leaveCount: true, exam: { select: { closeOnLeave: true } } },
     });
-    return { recorded: events.length, flagCount: updated.flagCount };
+    const known = await tx.proctorEvent.findMany({
+      where: { attemptId },
+      select: { id: true, type: true, leaveId: true, counted: true, awayMs: true },
+    });
+    let flags = 0;
+    let leaveCount = before;
+    for (const e of batch.events) {
+      const sameLeave = known.filter((k) => k.leaveId === e.leaveId);
+      const same = sameLeave.find((k) => k.type === e.type);
+      if (same) {
+        if ((e.awayMs ?? 0) > (same.awayMs ?? 0)) {
+          await tx.proctorEvent.update({ where: { id: same.id }, data: { awayMs: e.awayMs } });
+        }
+        continue;
+      }
+      const counted = exam.closeOnLeave && !e.photo;
+      if (counted && !sameLeave.some((k) => k.counted)) leaveCount += 1;
+      if (sameLeave.length === 0) flags += 1;
+      const row = {
+        type: e.type,
+        leaveId: e.leaveId,
+        counted,
+        awayMs: e.awayMs ?? null,
+      };
+      if (known.length < MAX_PROCTOR_EVENTS_PER_ATTEMPT) {
+        const created = await tx.proctorEvent.create({
+          data: {
+            ...row,
+            attemptId,
+            occurredAt: new Date(e.occurredAt),
+            receivedAt: now,
+            questionPosition: e.questionPosition ?? null,
+          },
+          select: { id: true },
+        });
+        known.push({ ...row, id: created.id });
+      }
+    }
+    await tx.attempt.update({
+      where: { id: attemptId },
+      data: { flagCount: { increment: flags }, leaveCount },
+    });
+    const closed = exam.closeOnLeave && closesExam(leaveCount);
+    if (closed) await finalizeLocked(tx, attempt, "VIOLATION", now);
+    return { leaveCount, closed };
   });
+  if (outcome?.closed) await gradeAttemptSafely(db, attemptId);
+  return outcome;
 }
 
 // ─────────────────────────────── Extension ───────────────────────────────

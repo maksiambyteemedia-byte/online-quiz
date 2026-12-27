@@ -43,6 +43,7 @@ const settingsShape = {
   shuffleQuestions: z.boolean(),
   shuffleOptions: z.boolean(),
   requireFullscreen: z.boolean(),
+  closeOnLeave: z.boolean(),
   maxAttempts: z.coerce
     .number()
     .int()

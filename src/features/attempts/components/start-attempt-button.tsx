@@ -21,12 +21,14 @@ export function StartAttemptButton({
   minutesAvailable,
   attemptNo,
   requireFullscreen,
+  closeOnLeave,
 }: {
   examId: string;
   durationMinutes: number;
   minutesAvailable: number;
   attemptNo: number;
   requireFullscreen: boolean;
+  closeOnLeave: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -73,10 +75,18 @@ export function StartAttemptButton({
             If your connection drops, keep working — answers are kept on this device and synced
             later.
           </li>
-          <li>
-            Leaving the exam tab{requireFullscreen ? " or exiting fullscreen" : ""} is recorded for
-            your teacher.
-          </li>
+          {closeOnLeave ? (
+            <li className="font-medium text-foreground">
+              Do not switch tab or app{requireFullscreen ? " or exit fullscreen" : ""}. The first
+              time you get a warning, the second time your exam is submitted and closed. Adding
+              photos of your answers is fine.
+            </li>
+          ) : (
+            <li>
+              Leaving the exam tab{requireFullscreen ? " or exiting fullscreen" : ""} is recorded
+              for your teacher.
+            </li>
+          )}
           <li>When the time is up, your exam is submitted automatically.</li>
         </ul>
         <DialogFooter>

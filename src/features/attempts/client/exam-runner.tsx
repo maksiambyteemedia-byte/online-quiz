@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsClient } from "@/hooks/use-is-client";
+import { closesExam } from "@/lib/domain/leave";
 import { formatCountdown, SAVE_GRACE_MS } from "@/lib/domain/timing";
 import { isAnswered } from "@/lib/exams/responses";
 import type { StudentQuestion } from "@/lib/exams/student-view";
@@ -42,7 +43,7 @@ import { QuestionNavigator } from "./question-navigator";
 import { useAnswerPhotos } from "./use-answer-photos";
 import { useAutosave, type SaveStatus } from "./use-autosave";
 import { useBlockStrayDrops } from "@/hooks/use-file-drop";
-import { useProctoring } from "./use-proctoring";
+import { useProctoring, type Away } from "./use-proctoring";
 import { useServerClock } from "./use-server-clock";
 import { useTimeTracking } from "./use-time-tracking";
 
@@ -53,6 +54,8 @@ type Props = {
   deadlineAt: string;
   serverNow: string;
   requireFullscreen: boolean;
+  closeOnLeave: boolean;
+  leaveCount: number;
   questions: StudentQuestion[];
 };
 
@@ -86,6 +89,8 @@ function Runner({
   deadlineAt,
   serverNow,
   requireFullscreen,
+  closeOnLeave,
+  leaveCount,
   questions,
 }: Props) {
   const router = useRouter();
@@ -121,15 +126,19 @@ function Runner({
     Object.fromEntries(questions.map((q) => [q.answerId, q.timeSpentMs])),
   );
 
-  const [phase, setPhase] = useState<"running" | "submitting" | "timeup" | "stuck">("running");
+  const [phase, setPhase] = useState<"running" | "submitting" | "closing" | "timeup" | "stuck">(
+    "running",
+  );
   const finished = useRef(false);
   // Set for the whole submit flow, so the 250 ms timer cannot start a second submission and a
   // late "attempt closed" reply from autosave cannot race the submit's own redirect.
   const submitting = useRef(false);
 
   const goToLobby = useCallback(
-    (submittedId?: string) =>
-      router.replace(submittedId ? `${lobby}?submitted=${submittedId}` : lobby),
+    (submittedId?: string) => {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      router.replace(submittedId ? `${lobby}?submitted=${submittedId}` : lobby);
+    },
     [lobby, router],
   );
 
@@ -150,7 +159,7 @@ function Runner({
     onConflict,
   });
   const { answers, invalid, invalidIds, isClosed, setAnswer, flushAll } = autosave;
-  const { pause, resume, clearLocal } = autosave;
+  const { pause, resume, clearLocal, unsaved } = autosave;
 
   // Photos of handwritten pages are stored by their own requests; kept here for "answered".
   const {
@@ -246,6 +255,7 @@ function Runner({
                 { duration: Infinity },
               );
             }
+            if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
             router.replace(json.redirectTo);
             return;
           }
@@ -334,29 +344,55 @@ function Runner({
   }, [attemptId, clock, onClosed, onDeadline]);
 
   // ── Proctoring ─────────────────────────────────────────────────────────
-  const [away, setAway] = useState<{ count: number; seconds: number; fullscreen: boolean } | null>(
-    null,
-  );
-  const awayCount = useRef(0);
+  const [away, setAway] = useState<Away | null>(null);
+  const [recorded, setRecorded] = useState(0);
   const onAway = useCallback(
-    (e: { type: string; awayMs: number }) => {
-      awayCount.current += 1;
-      setAway({
-        count: awayCount.current,
-        seconds: Math.round(e.awayMs / 1000),
-        fullscreen: e.type === "FULLSCREEN_EXIT",
-      });
+    (e: Away) => {
+      setRecorded((n) => n + 1);
+      // Without internet the reply that closes the exam comes later; nothing can be done here now.
+      if (closeOnLeave && closesExam(e.leaves)) {
+        setAway(null);
+        setPhase((p) => (p === "running" ? "closing" : p));
+      } else {
+        setAway(e);
+      }
     },
-    [setAway],
+    [closeOnLeave, setAway],
   );
+  const onCounted = useCallback(
+    (leaves: number, closed: boolean) => {
+      if (!closed) {
+        setPhase((p) => (p === "closing" ? "running" : p));
+        return;
+      }
+      if (finished.current) return;
+      finished.current = true;
+      clearLocal();
+      goToLobby(attemptId);
+    },
+    [attemptId, clearLocal, goToLobby],
+  );
+  const isActive = useCallback(() => !finished.current && !submitting.current, []);
   useBlockStrayDrops();
-  const { isFullscreen, enterFullscreen, onPickerOpen, onPickerClose, onDragStart, onDropped } =
-    useProctoring({
-      attemptId,
-      requireFullscreen,
-      currentPosition: index,
-      onAway,
-    });
+  const {
+    outsideFullscreen,
+    enterFullscreen,
+    onPickerOpen,
+    onPickerClose,
+    onDragStart,
+    onDropped,
+  } = useProctoring({
+    attemptId,
+    requireFullscreen,
+    closeOnLeave,
+    leaveCount,
+    currentPosition: index,
+    isActive,
+    unsavedAnswers: unsaved,
+    onAway,
+    onCounted,
+    onClosed,
+  });
 
   // ── Navigation ─────────────────────────────────────────────────────────
   const heading = useRef<HTMLHeadingElement>(null);
@@ -429,7 +465,7 @@ function Runner({
               back to this page.
             </span>
             <Button asChild size="sm">
-              <Link href="/login" target="_blank">
+              <Link href="/login" target="_blank" onClick={onPickerOpen}>
                 Sign in again
               </Link>
             </Button>
@@ -437,7 +473,7 @@ function Runner({
         </div>
       ) : null}
 
-      {requireFullscreen && !isFullscreen ? (
+      {outsideFullscreen && !closeOnLeave ? (
         <div className="border-b bg-amber-500/10">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-2 text-sm">
             <AlertTriangleIcon className="size-4 text-amber-700" aria-hidden />
@@ -612,18 +648,28 @@ function Runner({
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertTriangleIcon className="size-5 text-amber-600" aria-hidden />
-              {away?.fullscreen ? "You left fullscreen" : "You left the exam"}
+              {away?.type === "FULLSCREEN_EXIT" ? "You left fullscreen" : "You left the exam"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {away?.fullscreen
-                ? "Leaving fullscreen is recorded and shown to your teacher."
-                : `You were away for about ${away?.seconds ?? 0} seconds. Leaving the exam is recorded and shown to your teacher.`}{" "}
-              This happened {away?.count ?? 0} time{away?.count === 1 ? "" : "s"} during this
-              attempt. Your answers are safe and the timer kept running.
+              {closeOnLeave && away && away.leaves > 0 ? (
+                <>
+                  <strong className="text-foreground">This is your only warning.</strong> If you
+                  leave again, your exam is submitted and closed at once. Your answers are safe and
+                  the timer kept running.
+                </>
+              ) : (
+                <>
+                  {away?.type === "FULLSCREEN_EXIT"
+                    ? "Leaving fullscreen is recorded and shown to your teacher."
+                    : `You were away for about ${Math.round((away?.awayMs ?? 0) / 1000)} seconds. Leaving the exam is recorded and shown to your teacher.`}{" "}
+                  This happened {recorded} time{recorded === 1 ? "" : "s"} during this attempt. Your
+                  answers are safe and the timer kept running.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            {away?.fullscreen ? (
+            {outsideFullscreen ? (
               <AlertDialogAction
                 onClick={() => {
                   void enterFullscreen();
@@ -639,34 +685,73 @@ function Runner({
         </AlertDialogContent>
       </AlertDialog>
 
-      {phase === "timeup" || phase === "stuck" ? (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="timeup-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-6"
-        >
-          <div className="max-w-sm text-center">
-            {phase === "timeup" ? (
-              <Loader2Icon className="mx-auto mb-4 size-8 animate-spin text-primary" aria-hidden />
-            ) : null}
-            <h2 id="timeup-title" className="text-xl font-semibold">
-              Time is up
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {phase === "timeup"
-                ? "Submitting your answers… If you are offline, everything"
-                : "Everything"}{" "}
-              saved before the deadline is submitted automatically.
-            </p>
-            {phase === "stuck" ? (
-              <Button asChild className="mt-4">
-                <a href={lobby}>Back to the exam page</a>
-              </Button>
-            ) : null}
-          </div>
-        </div>
+      {closeOnLeave && outsideFullscreen && away === null && phase === "running" ? (
+        <Cover title="This exam runs in fullscreen" id="fullscreen-title">
+          <p className="mt-2 text-sm text-muted-foreground">
+            The timer is running. Your answers and photos are kept.
+          </p>
+          <Button className="mt-4" autoFocus onClick={() => void enterFullscreen()}>
+            <MaximizeIcon aria-hidden /> Continue in fullscreen
+          </Button>
+        </Cover>
       ) : null}
+
+      {phase === "closing" ? (
+        <Cover title="You left the exam a second time" id="closing-title" busy>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your answers are being submitted and the exam is closing. Keep this page open if you are
+            offline.
+          </p>
+        </Cover>
+      ) : null}
+
+      {phase === "timeup" || phase === "stuck" ? (
+        <Cover title="Time is up" id="timeup-title" busy={phase === "timeup"}>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {phase === "timeup"
+              ? "Submitting your answers… If you are offline, everything"
+              : "Everything"}{" "}
+            saved before the deadline is submitted automatically.
+          </p>
+          {phase === "stuck" ? (
+            <Button asChild className="mt-4">
+              <a href={lobby}>Back to the exam page</a>
+            </Button>
+          ) : null}
+        </Cover>
+      ) : null}
+    </div>
+  );
+}
+
+/** Covers the whole exam, so nothing under it can be read or changed. */
+function Cover({
+  title,
+  id,
+  busy = false,
+  children,
+}: {
+  title: string;
+  id: string;
+  busy?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby={id}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6"
+    >
+      <div className="max-w-sm text-center">
+        {busy ? (
+          <Loader2Icon className="mx-auto mb-4 size-8 animate-spin text-primary" aria-hidden />
+        ) : null}
+        <h2 id={id} className="text-xl font-semibold">
+          {title}
+        </h2>
+        {children}
+      </div>
     </div>
   );
 }

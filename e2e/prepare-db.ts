@@ -302,7 +302,11 @@ async function prepare() {
     const minute = Math.floor(now.getTime() / 60_000) * 60_000;
     // Running exams: one closes soon (to be extended), one is for two tabs on one attempt,
     // and one has already closed after a student took it.
-    const extra = async (name: string, closesInMinutes: number) => {
+    const extra = async (
+      name: string,
+      closesInMinutes: number,
+      more: { closeOnLeave?: boolean; requireFullscreen?: boolean; maxAttempts?: number } = {},
+    ) => {
       const created = await db.exam.create({
         data: {
           subjectId: subject.id,
@@ -313,6 +317,7 @@ async function prepare() {
           endsAt: new Date(minute + closesInMinutes * 60_000),
           resultsVisibility: "IMMEDIATE",
           reviewMode: "FULL",
+          ...more,
           questions: {
             create: { questionId: sample.id, position: 0, marks: sample.defaultMarks },
           },
@@ -331,6 +336,11 @@ async function prepare() {
     };
     const extendExamId = await extra("extend", 10);
     const tabsExamId = await extra("tabs", 180);
+    const secureExamId = await extra("secure", 180, { closeOnLeave: true, maxAttempts: 3 });
+    const fullscreenExamId = await extra("fullscreen", 180, {
+      closeOnLeave: true,
+      requireFullscreen: true,
+    });
     const closedExamId = await extra("closed", 180);
     const taken = await startAttempt(db, {
       examId: closedExamId,
@@ -461,6 +471,8 @@ async function prepare() {
       offlineExamId: offline.id,
       extendExamId,
       tabsExamId,
+      secureExamId,
+      fullscreenExamId,
       closedExamId,
       closedAttemptId: closedAttempt.id,
       join: { groupId: batch.id, examId: batchExamId },

@@ -281,6 +281,12 @@ export function useAutosave(opts: {
     );
   }, [buildBatch, endpoint]);
 
+  /** Everything not yet on the server, for a request that may close the exam. */
+  const unsaved = useCallback(
+    () => (closed.current || paused.current ? [] : buildBatch()),
+    [buildBatch],
+  );
+
   /** Used before submitting: keep flushing until everything is acknowledged (or time runs out). */
   const flushAll = useCallback(
     async (timeoutMs: number) => {
@@ -350,6 +356,7 @@ export function useAutosave(opts: {
     isClosed,
     setAnswer,
     flushAll,
+    unsaved,
     pause,
     resume,
     clearLocal,

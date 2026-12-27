@@ -84,6 +84,8 @@ export default async function StudentExamPage({
     ? exam.attempts.find((a) => a.id === submitted && a.status !== "IN_PROGRESS")
     : null;
 
+  const justReleased = justSubmitted ? scores.byAttempt.has(justSubmitted.id) : false;
+
   return (
     <>
       <PageHeader
@@ -113,15 +115,21 @@ export default async function StudentExamPage({
           />
           <div className="text-sm">
             <p className="font-medium">
-              {justSubmitted.status === "EXPIRED"
-                ? "Time was up — your exam was submitted automatically."
-                : "Your exam has been submitted."}
+              {justSubmitted.submitReason === "VIOLATION"
+                ? "You left the exam a second time, so it was submitted and closed."
+                : justSubmitted.status === "EXPIRED"
+                  ? "Time was up — your exam was submitted automatically."
+                  : "Your exam has been submitted."}
             </p>
             <p className="text-muted-foreground">
-              Every answer saved before the deadline counts.{" "}
-              {scores.released ? null : RESULTS_NOTE[exam.resultsVisibility]}
+              {justSubmitted.submitReason === "VIOLATION"
+                ? "Your saved answers are kept. If this was a mistake, talk to your teacher."
+                : "Every answer saved before the deadline counts."}{" "}
+              {justReleased || justSubmitted.submitReason === "VIOLATION"
+                ? null
+                : RESULTS_NOTE[exam.resultsVisibility]}
             </p>
-            {scores.released ? (
+            {justReleased ? (
               <Button asChild size="sm" className="mt-3">
                 <Link href={`/student/results/${justSubmitted.id}`}>
                   <TrophyIcon aria-hidden /> See your result
@@ -207,7 +215,7 @@ export default async function StudentExamPage({
                         <TableCell className="tabular-nums">{a.attemptNo}</TableCell>
                         <TableCell>
                           <Badge variant={a.status === "IN_PROGRESS" ? "default" : "secondary"}>
-                            {STATUS_LABEL[a.status]}
+                            {a.submitReason === "VIOLATION" ? "Closed" : STATUS_LABEL[a.status]}
                           </Badge>
                         </TableCell>
                         <TableCell className="hidden text-muted-foreground sm:table-cell">
@@ -264,9 +272,9 @@ export default async function StudentExamPage({
               <>
                 <p className="flex items-start gap-2 text-muted-foreground">
                   <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  Answers save automatically. Leaving the exam tab
-                  {exam.requireFullscreen ? " or exiting fullscreen" : ""} is recorded for your
-                  teacher (it never fails you automatically).
+                  {exam.closeOnLeave
+                    ? "Answers save automatically. Stay in the exam until you submit: if you leave it a second time, it is submitted and closed."
+                    : `Answers save automatically. Leaving the exam tab${exam.requireFullscreen ? " or exiting fullscreen" : ""} is recorded for your teacher (it never fails you automatically).`}
                 </p>
                 <StartAttemptButton
                   examId={exam.id}
@@ -274,6 +282,7 @@ export default async function StudentExamPage({
                   minutesAvailable={minutesIfStartedNow}
                   attemptNo={exam.attempts.length + 1}
                   requireFullscreen={exam.requireFullscreen}
+                  closeOnLeave={exam.closeOnLeave}
                 />
               </>
             ) : (

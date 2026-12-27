@@ -24,6 +24,8 @@ export default async function AttemptPage({ params }: PageProps<"/attempt/[attem
       deadlineAt={view.deadlineAt.toISOString()}
       serverNow={now.toISOString()}
       requireFullscreen={view.requireFullscreen}
+      closeOnLeave={view.closeOnLeave}
+      leaveCount={view.leaveCount}
       questions={view.questions}
     />
   );

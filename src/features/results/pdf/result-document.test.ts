@@ -10,7 +10,7 @@ const slip: ResultSlip = {
   attemptNo: 2,
   startedAt: "Tue, 24 Nov 2026, 09:00 (UTC)",
   submittedAt: "Tue, 24 Nov 2026, 09:40 (UTC)",
-  timedOut: true,
+  endNote: " (time ran out)",
   score: "11.33",
   maxScore: "18",
   percentage: "62.94",

@@ -87,6 +87,8 @@ enum SubmitReason {
   STUDENT
   TIMEOUT
   SYSTEM
+  /// Closed by the server: the student left the exam a second time (Exam.closeOnLeave).
+  VIOLATION
 }
 
 enum GradingStatus {
@@ -385,6 +387,8 @@ model Exam {
   shuffleQuestions    Boolean           @default(true)
   shuffleOptions      Boolean           @default(true)
   requireFullscreen   Boolean           @default(false)
+  /// Leaving the exam: a warning the first time, the second time the server closes the attempt.
+  closeOnLeave        Boolean           @default(false)
   maxAttempts         Int               @default(1)
   resultsVisibility   ResultsVisibility @default(AFTER_CLOSE)
   reviewMode          ReviewMode        @default(RESPONSES)
@@ -510,6 +514,8 @@ model Attempt {
   /// unique index below allows many finished attempts but only one in-progress attempt.
   activeLock   Boolean?      @default(true)
   flagCount    Int           @default(0)
+  /// Leaves that count towards closing (Exam.closeOnLeave).
+  leaveCount   Int           @default(0)
   lastSeenAt   DateTime?
   userAgent    String?
 
@@ -618,7 +624,12 @@ model ProctorEvent {
   receivedAt       DateTime         @default(now())
   awayMs           Int?
   questionPosition Int?
+  /// Signals of one departure share this id (made by the browser), so it counts once.
+  leaveId          String?
+  /// Counted towards closing the exam.
+  counted          Boolean          @default(false)
 
+  @@unique([attemptId, leaveId, type])
   @@index([attemptId, receivedAt])
 }
 

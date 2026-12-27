@@ -19,7 +19,7 @@ import {
   batchRequestMessage,
   type NotificationMessage,
 } from "@/lib/notifications/messages";
-import { isResultReleased } from "@/lib/results/visibility";
+import { attemptRelease, isExamWindowOver, isResultReleased } from "@/lib/results/visibility";
 import { sendEmail } from "@/lib/server/email";
 
 /**
@@ -227,14 +227,22 @@ export async function notifyResultsPublished(db: Db, examId: string, now: Date):
   const exam = await db.exam.findUnique({ where: { id: examId }, select: EXAM_INFO });
   if (!exam || exam.status === "DRAFT" || !isResultReleased(exam, now)) return [];
   const message = resultsPublishedMessage({ ...exam, subjectCode: exam.subject.code });
+  // An exam closed for leaving is shown to its student only after the window.
+  const visible: Prisma.AttemptWhereInput = {
+    examId,
+    result: { status: "FINAL" },
+    ...(isExamWindowOver(exam, now)
+      ? {}
+      : { OR: [{ submitReason: null }, { submitReason: { not: "VIOLATION" } }] }),
+  };
   const students = await db.user.findMany({
     where: {
       status: "ACTIVE",
-      attempts: { some: { examId, result: { status: "FINAL" } } },
+      attempts: { some: visible },
     },
     select: {
       id: true,
-      attempts: { where: { examId, result: { status: "FINAL" } }, select: { id: true } },
+      attempts: { where: visible, select: { id: true } },
     },
   });
   const told = await sentKeys(
@@ -279,6 +287,7 @@ export async function notifyResultMarked(
     where: { id: attemptId },
     select: {
       studentId: true,
+      submitReason: true,
       student: { select: { status: true } },
       result: { select: { status: true } },
       exam: { select: EXAM_INFO },
@@ -288,7 +297,7 @@ export async function notifyResultMarked(
     !attempt ||
     attempt.result?.status !== "FINAL" ||
     attempt.student.status !== "ACTIVE" ||
-    !isResultReleased(attempt.exam, now)
+    !attemptRelease(attempt.exam, attempt.submitReason, now).released
   ) {
     return [];
   }

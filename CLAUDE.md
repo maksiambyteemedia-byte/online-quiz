@@ -149,6 +149,11 @@ the ERD source is `docs/erd.mmd`.
 - Drag and drop (Phase 27): `useFileDrop` (`src/hooks/use-file-drop.ts`) takes files dropped on the nearest
   `data-drop-area`; pages that use it also call `useBlockStrayDrops`, so a missed drop never opens the
   file. In an exam a drop gets the same short excuse as the file picker (`use-proctoring.ts`).
+- Exam security (Phase 29): `Exam.closeOnLeave` (form default on; older exams off). `use-proctoring.ts`
+  reports a departure at once, with unsaved answers; signals of one departure share a `leaveId`
+  (`src/lib/domain/leave.ts`). `recordProctorEvents` counts under the attempt lock and closes with
+  `submitReason` VIOLATION at the second. `attemptRelease` hides that result until the window ends: use
+  it, not `isResultReleased`, for anything one student sees. Test: `e2e/exam-security.spec.ts`.
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after

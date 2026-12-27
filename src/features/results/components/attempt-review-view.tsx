@@ -147,7 +147,11 @@ export function AttemptReviewView({
             <CardContent>
               <dl className="grid grid-cols-[7rem_1fr] gap-2 text-sm">
                 <dt className="text-muted-foreground">Status</dt>
-                <dd>{STATUS_LABEL[attempt.status]}</dd>
+                <dd>
+                  {attempt.submitReason === "VIOLATION"
+                    ? "Closed: left the exam a second time"
+                    : STATUS_LABEL[attempt.status]}
+                </dd>
                 <dt className="text-muted-foreground">Started</dt>
                 <dd>
                   <LocalTime
@@ -187,8 +191,9 @@ export function AttemptReviewView({
                 </h2>
               </CardTitle>
               <CardDescription>
-                Recorded for the teacher&apos;s judgement. They never change the grade
-                automatically.
+                {data.exam.closeOnLeave
+                  ? "The first time is a warning, the second time closes the exam. They never change the grade."
+                  : "Recorded for the teacher's judgement. They never change the grade automatically."}
               </CardDescription>
             </CardHeader>
             <CardContent>

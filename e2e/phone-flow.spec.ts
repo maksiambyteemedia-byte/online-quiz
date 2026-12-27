@@ -187,6 +187,8 @@ test("admin, teacher and student do everything on a phone", async ({ browser }) 
   // A second tab that is still saving when the first one submits ends at the result as well.
   const second = await student.context().newPage();
   await second.goto(attemptUrl);
+  // New exams run in fullscreen, also in a tab opened later.
+  await second.getByRole("button", { name: "Continue in fullscreen" }).click();
   await expect(second.getByRole("heading", { name: "Question 1 of 2" })).toBeVisible();
   await second.route("**/answers", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 6_000));

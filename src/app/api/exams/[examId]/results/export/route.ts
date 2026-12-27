@@ -55,7 +55,7 @@ export async function GET(
       student: row.student.name,
       email: row.student.email,
       attempt: row.attemptNo,
-      status: STATUS[row.status],
+      status: row.submitReason === "VIOLATION" ? "closed: left the exam" : STATUS[row.status],
       started: time(row.startedAt),
       submitted: time(row.submittedAt),
       minutes: row.submittedAt

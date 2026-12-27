@@ -29,6 +29,7 @@ export async function getStudentExamLobby(studentId: string, examId: string, now
       maxAttempts: true,
       negativeMarkPercent: true,
       requireFullscreen: true,
+      closeOnLeave: true,
       resultsVisibility: true,
       subject: { select: { code: true, name: true } },
       rules: { select: { count: true } },
@@ -56,6 +57,7 @@ export async function getStudentExamLobby(studentId: string, examId: string, now
     attemptsUsed: exam.attempts.length,
     maxAttempts: exam.maxAttempts,
     hasActiveAttempt: active !== null,
+    closedForLeaving: exam.attempts.some((a) => a.submitReason === "VIOLATION"),
   });
   return {
     exam: {
