@@ -41,6 +41,7 @@ import { QuestionInput } from "./question-input";
 import { QuestionNavigator } from "./question-navigator";
 import { useAnswerPhotos } from "./use-answer-photos";
 import { useAutosave, type SaveStatus } from "./use-autosave";
+import { useBlockStrayDrops } from "@/hooks/use-file-drop";
 import { useProctoring } from "./use-proctoring";
 import { useServerClock } from "./use-server-clock";
 import { useTimeTracking } from "./use-time-tracking";
@@ -348,12 +349,14 @@ function Runner({
     },
     [setAway],
   );
-  const { isFullscreen, enterFullscreen, onPickerOpen, onPickerClose } = useProctoring({
-    attemptId,
-    requireFullscreen,
-    currentPosition: index,
-    onAway,
-  });
+  useBlockStrayDrops();
+  const { isFullscreen, enterFullscreen, onPickerOpen, onPickerClose, onDragStart, onDropped } =
+    useProctoring({
+      attemptId,
+      requireFullscreen,
+      currentPosition: index,
+      onAway,
+    });
 
   // ── Navigation ─────────────────────────────────────────────────────────
   const heading = useRef<HTMLHeadingElement>(null);
@@ -451,6 +454,7 @@ function Runner({
       <div className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <main id="main" className="flex min-w-0 flex-col gap-4">
           <article
+            data-drop-area
             className="rounded-xl border bg-card p-5 sm:p-6"
             aria-labelledby="question-heading"
           >
@@ -500,6 +504,8 @@ function Runner({
                   onRemove={(photoId) => void removePhoto(current.answerId, photoId)}
                   onPickerOpen={onPickerOpen}
                   onPickerClose={onPickerClose}
+                  onDragStart={onDragStart}
+                  onDropped={onDropped}
                 />
               </div>
             ) : null}

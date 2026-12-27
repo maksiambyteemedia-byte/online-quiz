@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { expectNoSeriousA11yViolations } from "./axe";
+import { drop, paste } from "./drop";
 import { AUTH_FILE, PICTURE_QUESTION_PREFIX, readFixture } from "./fixture";
 import { addAll, openPreview } from "./question-upload";
 
@@ -25,7 +26,20 @@ test.describe("teacher", () => {
     await page.goto(`/teacher/exams/${readFixture().draftExamId}/edit`);
     const stem = `${PICTURE_QUESTION_PREFIX} ${Date.now()}: what does it show?`;
     await openPreview(page, [`1. ${stem} [5]`, "Model answer: A rectangle."]);
-    await page.locator("summary").filter({ visible: true, hasText: "Picture" }).click();
+
+    // Dropped on the question, or pasted while writing in it.
+    const card = page.getByRole("group", { name: "Question 1", exact: true });
+    const preview = card.getByAltText("Picture attached to this question");
+    const file = { name: "chart.png", mimeType: "image/png", buffer: await picture() };
+    await drop(card, [{ ...file, name: "a.pdf", mimeType: "application/pdf" }]);
+    await expect(card.getByText(/Only pictures can be added here/)).toBeVisible();
+    await drop(card, [file]);
+    await expect(preview).toBeVisible({ timeout: 15_000 });
+    await card.getByRole("button", { name: "Remove picture" }).click();
+    await expect(preview).toHaveCount(0);
+    await paste(card.getByLabel("Question text"), [file]);
+    await expect(preview).toBeVisible({ timeout: 15_000 });
+    await card.getByRole("button", { name: "Remove picture" }).click();
 
     await page.getByLabel("Choose a picture for the question").setInputFiles({
       name: "chart.png",

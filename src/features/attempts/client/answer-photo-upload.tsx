@@ -2,8 +2,10 @@
 
 import { CameraIcon, Loader2Icon, Trash2Icon } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useFileDrop } from "@/hooks/use-file-drop";
+import { pickPictures } from "@/lib/images/dropped-files";
 import { MAX_PHOTOS_PER_ANSWER, type AnswerPhotoView } from "@/lib/images/answer-photo-view";
 import type { PhotoStatus } from "./use-answer-photos";
 
@@ -19,6 +21,8 @@ export function AnswerPhotoUpload({
   onRemove,
   onPickerOpen,
   onPickerClose,
+  onDragStart,
+  onDropped,
 }: {
   photos: AnswerPhotoView[];
   status: PhotoStatus;
@@ -27,10 +31,15 @@ export function AnswerPhotoUpload({
   /** The camera or file picker opens: leaving the page for it is expected. */
   onPickerOpen: () => void;
   onPickerClose: () => void;
+  /** Photos are dragged in from another window, which is expected in the same way. */
+  onDragStart: () => void;
+  onDropped: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
-  const { busy, error } = status;
+  const [dropError, setDropError] = useState<string | null>(null);
+  const { busy } = status;
+  const error = dropError ?? status.error;
   const full = photos.length >= MAX_PHOTOS_PER_ANSWER;
 
   // React has no typed onCancel for file inputs, so listen to the element itself.
@@ -39,6 +48,18 @@ export function AnswerPhotoUpload({
     input?.addEventListener("cancel", onPickerClose);
     return () => input?.removeEventListener("cancel", onPickerClose);
   }, [onPickerClose]);
+
+  useFileDrop(inputRef, {
+    disabled: busy !== null || full,
+    onDragStart,
+    onDragCancel: onPickerClose,
+    onFiles: (files) => {
+      onDropped();
+      const picked = pickPictures(files, MAX_PHOTOS_PER_ANSWER - photos.length);
+      setDropError(picked.ok ? null : picked.error);
+      if (picked.ok) onUpload(picked.files);
+    },
+  });
 
   return (
     <section aria-label="Photos of your written answer" className="flex flex-col gap-3">
@@ -57,6 +78,7 @@ export function AnswerPhotoUpload({
             const files = Array.from(event.target.files ?? []);
             event.target.value = ""; // so the same file can be chosen again
             onPickerClose();
+            setDropError(null);
             if (files.length > 0) onUpload(files);
           }}
         />
@@ -75,6 +97,7 @@ export function AnswerPhotoUpload({
         </Button>
         <p id={hintId} className="text-xs text-muted-foreground">
           Wrote on paper? Take a clear photo of each page (up to {MAX_PHOTOS_PER_ANSWER}).
+          <span className="max-sm:hidden"> On a computer you can also drop photos here.</span>
         </p>
       </div>
 

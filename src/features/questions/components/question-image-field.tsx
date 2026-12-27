@@ -3,6 +3,8 @@
 import { ImagePlusIcon, Loader2Icon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import Image from "next/image";
 import { useId, useRef, useState, type ComponentProps } from "react";
+import { useFileDrop } from "@/hooks/use-file-drop";
+import { pickPictures } from "@/lib/images/dropped-files";
 import { useFieldId } from "@/hooks/use-field-id";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +49,18 @@ export function QuestionImageField({
     setUploading(false);
     if (inputRef.current) inputRef.current.value = "";
   };
+
+  // A picture dropped or pasted anywhere in the question belongs to it.
+  useFileDrop(inputRef, {
+    disabled: uploading,
+    paste: true,
+    onFiles: (files) => {
+      inputRef.current?.closest("details")?.setAttribute("open", "");
+      const picked = pickPictures(files, 1);
+      if (picked.ok) void upload(picked.files[0]!);
+      else setError(picked.error);
+    },
+  });
 
   return (
     <FieldSet>
@@ -114,6 +128,10 @@ export function QuestionImageField({
           <p className="text-sm text-muted-foreground">
             A diagram, graph or photo shown under the question. JPG, PNG or WebP; phone photos are
             shrunk automatically.
+            <span className="max-sm:hidden">
+              {" "}
+              You can also drop a picture on the question, or copy one and press Ctrl+V.
+            </span>
           </p>
         </div>
       )}

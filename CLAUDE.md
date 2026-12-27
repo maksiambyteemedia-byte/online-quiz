@@ -145,6 +145,9 @@ the ERD source is `docs/erd.mmd`.
   only, stores nothing) → preview with live checks (`src/features/questions/file-review.ts`) →
   `addFileQuestionsAction` (all or none; refuses a question the exam already has). Test:
   `e2e/question-file.spec.ts`.
+- Drag and drop (Phase 27): `useFileDrop` (`src/hooks/use-file-drop.ts`) takes files dropped on the nearest
+  `data-drop-area`; pages that use it also call `useBlockStrayDrops`, so a missed drop never opens the
+  file. In an exam a drop gets the same short excuse as the file picker (`use-proctoring.ts`).
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after

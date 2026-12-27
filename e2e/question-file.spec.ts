@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./axe";
 import { AUTH_FILE, E2E, EXAM_QUESTION_PREFIX as P } from "./fixture";
+import { dragOver, drop } from "./drop";
 import { DOCX, word } from "./question-upload";
 
 /** Word or PDF file → preview → everything added to the exam at once → publish checklist. */
@@ -70,7 +71,18 @@ test("the teacher fixes what is missing, then adds all questions at once", async
   });
   await expect(page.getByText("5 questions ready, 14 marks.")).toBeVisible();
 
-  await fileInput(page).setInputFiles(await word(PAPER));
+  // Dragged in instead of chosen: one file at a time, and never opened by the browser.
+  await page.goto(page.url());
+  const area = page.locator("[data-drop-area]").filter({ visible: true });
+  const paper = await word(PAPER);
+  await dragOver(area, [paper]);
+  await expect(area).toHaveAttribute("data-dropping", "");
+  await drop(area, [paper, paper]);
+  await expect(page.getByText("Drop one file at a time.")).toBeVisible();
+  await expect(area).not.toHaveAttribute("data-dropping", "");
+  expect(await drop(page.locator("body"), [paper])).toEqual([true, true]);
+  await expect(page.getByRole("heading", { name: "Check the questions" })).toHaveCount(0);
+  await drop(area, [paper]);
   await expect(page.getByText("2 of 3 questions need fixing.")).toBeVisible();
   await expect(card(page, 1).getByRole("checkbox", { name: "Option B is correct" })).toBeChecked();
   await expect(card(page, 2).getByText("The answer “C” does not match an option.")).toBeVisible();

@@ -37,6 +37,8 @@ export function useProctoring(opts: {
   const blurAt = useRef<number | null>(null);
   // When the camera or file picker for an answer photo was opened (null = not open).
   const pickerAt = useRef<number | null>(null);
+  // A photo was dropped from another window and the student has not clicked the page yet.
+  const dropped = useRef(false);
   const pickerTimer = useRef<number | undefined>(undefined);
   const [isFullscreen, setIsFullscreen] = useState(
     () => typeof document !== "undefined" && !!document.fullscreenElement,
@@ -60,6 +62,39 @@ export function useProctoring(opts: {
     },
     [endpoint],
   );
+
+  const onPickerOpen = useCallback(() => {
+    window.clearTimeout(pickerTimer.current);
+    pickerAt.current = Date.now();
+  }, []);
+  const onPickerClose = useCallback(() => {
+    window.clearTimeout(pickerTimer.current);
+    pickerTimer.current = window.setTimeout(() => {
+      pickerAt.current = null;
+    }, PICKER_SETTLE_MS);
+  }, []);
+
+  /**
+   * Dragging a photo in means using another window first. It gets the same short time as the file
+   * picker, counted from when the page lost focus; anyone away longer is recorded as usual.
+   */
+  const onDragStart = useCallback(() => {
+    const now = Date.now();
+    const since = blurAt.current ?? now;
+    if (!isPhotoBreak(since, now)) return;
+    window.clearTimeout(pickerTimer.current);
+    pickerAt.current = since;
+  }, []);
+  const onDropped = useCallback(() => {
+    if (blurAt.current === null || !isPhotoBreak(pickerAt.current, Date.now())) {
+      onPickerClose();
+      return;
+    }
+    // The page often gets the focus back only with the next click.
+    window.clearTimeout(pickerTimer.current);
+    blurAt.current = pickerAt.current = Date.now();
+    dropped.current = true;
+  }, [onPickerClose]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -98,6 +133,10 @@ export function useProctoring(opts: {
           questionPosition: position.current,
         });
         onAway({ type: "WINDOW_BLUR", awayMs });
+      }
+      if (dropped.current) {
+        dropped.current = false;
+        onPickerClose();
       }
     };
     const onFullscreen = () => {
@@ -139,7 +178,7 @@ export function useProctoring(opts: {
       document.removeEventListener("fullscreenchange", onFullscreen);
       window.removeEventListener("pagehide", onPageHide);
     };
-  }, [onAway, requireFullscreen, send]);
+  }, [onAway, onPickerClose, requireFullscreen, send]);
 
   const enterFullscreen = useCallback(async () => {
     if (document.fullscreenEnabled && !document.fullscreenElement) {
@@ -147,16 +186,12 @@ export function useProctoring(opts: {
     }
   }, []);
 
-  const onPickerOpen = useCallback(() => {
-    window.clearTimeout(pickerTimer.current);
-    pickerAt.current = Date.now();
-  }, []);
-  const onPickerClose = useCallback(() => {
-    window.clearTimeout(pickerTimer.current);
-    pickerTimer.current = window.setTimeout(() => {
-      pickerAt.current = null;
-    }, PICKER_SETTLE_MS);
-  }, []);
-
-  return { isFullscreen, enterFullscreen, onPickerOpen, onPickerClose };
+  return {
+    isFullscreen,
+    enterFullscreen,
+    onPickerOpen,
+    onPickerClose,
+    onDragStart,
+    onDropped,
+  };
 }
