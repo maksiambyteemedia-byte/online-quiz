@@ -38,9 +38,7 @@ export function ResultsReleaseControls({
   const reviewNote =
     reviewMode === "NONE"
       ? "They see their score only."
-      : reviewMode === "RESPONSES"
-        ? "They see their score and their marked answers."
-        : "They see their score and marked answers; correct answers appear once the exam window has closed.";
+      : "They see their score and their own answers with marks, never the correct answers.";
 
   return (
     <>

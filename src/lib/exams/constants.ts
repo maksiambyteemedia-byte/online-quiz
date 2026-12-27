@@ -7,7 +7,12 @@ export const RESULTS_VISIBILITIES = [
   "AFTER_CLOSE",
   "MANUAL",
 ] as const satisfies readonly ResultsVisibility[];
-export const REVIEW_MODES = ["NONE", "RESPONSES", "FULL"] as const satisfies readonly ReviewMode[];
+/** FULL once also showed correct answers. Older exams still store it; it now means RESPONSES. */
+export const REVIEW_MODES = ["NONE", "RESPONSES"] as const satisfies readonly ReviewMode[];
+
+export function currentReviewMode(stored: ReviewMode): (typeof REVIEW_MODES)[number] {
+  return stored === "FULL" ? "RESPONSES" : stored;
+}
 
 export const RESULTS_VISIBILITY_LABEL: Record<ResultsVisibility, string> = {
   IMMEDIATE: "Automatically, as soon as every answer is marked",
@@ -17,8 +22,8 @@ export const RESULTS_VISIBILITY_LABEL: Record<ResultsVisibility, string> = {
 
 export const REVIEW_MODE_LABEL: Record<ReviewMode, string> = {
   NONE: "Score only",
-  RESPONSES: "Score and their own answers",
-  FULL: "Score, answers, and (after the window closes) correct answers and explanations",
+  RESPONSES: "Score and their own answers with marks",
+  FULL: "Score and their own answers with marks",
 };
 
 export const EXAM_LIMITS = {

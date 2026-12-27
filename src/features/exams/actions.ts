@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { examPermissions, limitedLockViolations, type ExamPermissions } from "@/lib/exams/phase";
 import { marksToCents } from "@/lib/domain/marks";
+import { currentReviewMode } from "@/lib/exams/constants";
 import { examCourseWhere } from "@/lib/exams/course-access";
 import { parseEmailList } from "@/lib/groups/emails";
 import { visibleBanksWhere } from "@/lib/questions/access";
@@ -100,7 +101,7 @@ function toSettings(
     requireFullscreen: exam.requireFullscreen,
     maxAttempts: exam.maxAttempts,
     resultsVisibility: exam.resultsVisibility,
-    reviewMode: exam.reviewMode,
+    reviewMode: currentReviewMode(exam.reviewMode),
   };
 }
 

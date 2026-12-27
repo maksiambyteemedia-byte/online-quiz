@@ -102,24 +102,20 @@ describe("toReviewItem", () => {
     expect(item).toMatchObject({ responseText: "My essay", awarded: null, outcome: "PENDING" });
   });
 
-  it("gives the AI's reason only with the answer key, and only while its mark stands", () => {
-    const essay: QuestionSnapshot = { ...snapshot, type: "ESSAY", options: [] };
+  it("never carries the AI's reason, which gives the model answer away", () => {
     const row = {
       ...answer,
       optionOrder: [],
       response: { kind: "text", text: "My essay" },
       gradingStatus: "AI" as const,
       awardedMarks: "3",
-      aiReason: "One point is missing.",
+      aiReason: "SECRET-REASON",
     };
-    const open = toReviewItem(essay, row, "5", { answerKey: false });
-    expect(open).toMatchObject({ awarded: "3", outcome: "PARTIAL", aiReason: null });
-    expect(toReviewItem(essay, row, "5", { answerKey: true }).aiReason).toBe(
-      "One point is missing.",
-    );
-    expect(
-      toReviewItem(essay, { ...row, gradingStatus: "MANUAL" }, "5", { answerKey: true }).aiReason,
-    ).toBeNull();
+    const item = toReviewItem({ ...snapshot, type: "ESSAY", options: [] }, row, "5", {
+      answerKey: false,
+    });
+    expect(item).toMatchObject({ awarded: "3", outcome: "PARTIAL" });
+    expect(JSON.stringify(item)).not.toContain("SECRET");
   });
 
   it("shows photos of a handwritten answer, which count as answered", () => {

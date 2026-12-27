@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { assignedToStudentWhere, ownedExamWhere } from "@/lib/exams/access";
 import type { ExamAudience } from "@/lib/exams/audience";
+import { currentReviewMode } from "@/lib/exams/constants";
 import { examCourseWhere } from "@/lib/exams/course-access";
 import { examPermissions, examPhase } from "@/lib/exams/phase";
 import type { Difficulty, QuestionType } from "@/lib/questions/constants";
@@ -273,7 +274,7 @@ export function settingsFormValues(exam: ExamBuilderData["exam"]) {
     requireFullscreen: exam.requireFullscreen,
     maxAttempts: String(exam.maxAttempts),
     resultsVisibility: exam.resultsVisibility,
-    reviewMode: exam.reviewMode,
+    reviewMode: currentReviewMode(exam.reviewMode),
   };
 }
 

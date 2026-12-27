@@ -51,23 +51,12 @@ export type ReviewAccess = {
   score: boolean;
   /** The student's own answers with marks per question and teacher feedback. */
   responses: boolean;
-  /** Correct answers and explanations. */
-  answerKey: boolean;
 };
 
 /**
- * Correct answers are shown only once the exam window is over, even in FULL review mode:
- * otherwise a student who finished early could pass the key to classmates still taking it.
+ * What a student may see of a finished attempt. Correct answers and model answers are never part
+ * of it, not even after the exam: FULL (exams made before this rule) means the same as RESPONSES.
  */
-export function reviewAccess(input: {
-  released: boolean;
-  reviewMode: ReviewMode;
-  windowOver: boolean;
-}): ReviewAccess {
-  if (!input.released) return { score: false, responses: false, answerKey: false };
-  return {
-    score: true,
-    responses: input.reviewMode !== "NONE",
-    answerKey: input.reviewMode === "FULL" && input.windowOver,
-  };
+export function reviewAccess(input: { released: boolean; reviewMode: ReviewMode }): ReviewAccess {
+  return { score: input.released, responses: input.released && input.reviewMode !== "NONE" };
 }

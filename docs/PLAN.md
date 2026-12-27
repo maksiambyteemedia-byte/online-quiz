@@ -140,8 +140,8 @@ the hundredth. Blank answers always score 0 and are never penalised.
 5. Deadline = min(startedAt + duration, endsAt); late starters get the remainder (lobby warns);
    saves later than deadline + 5 s are rejected.
 6. Results visibility IMMEDIATE | AFTER_CLOSE | MANUAL (teachers can release early or hide
-   again); review NONE | RESPONSES | FULL (default AFTER_CLOSE + RESPONSES). FULL shows correct
-   answers and explanations only after the exam window closes. Class stats use each student's
+   again); review NONE | RESPONSES. Students never see correct or model answers (Phase 28; FULL is
+   an old stored value that now means RESPONSES). Class stats use each student's
    best attempt.
 7. Negative marking per exam (% of question marks), off by default; totals never below 0.
 8. Times stored in UTC, shown in the viewer's timezone; emails use the system timezone setting.
@@ -269,3 +269,4 @@ the hundredth. Blank answers always score 0 and are never penalised.
 | 2026-12-27 | Phase 22: a new exam opens now and closes the next day; the publish checklist follows the questions on narrow screens                                 | The old default opened tomorrow, and Publish was below all settings.                                                           |
 | 2026-12-27 | Phase 22: teachers get "Answers to mark", at most once an hour per exam (with AI on: only for answers it left to them)                                | Without AI nothing told them that answers were waiting.                                                                        |
 | 2026-12-27 | Phase 26: questions come only from an uploaded Word or PDF file; the pages for typing a new question are removed, correcting saved ones stays         | The supervisor asked for upload instead of typing. Existing questions, exams and results are unchanged.                        |
+| 2026-12-27 | Phase 28: students never see correct answers, model answers, explanations or the AI's reasons, also after an exam closes and for older exams          | The supervisor asked for it. Teachers and admins still see everything. No data changes.                                        |

@@ -15,6 +15,9 @@ export const E2E = {
   subjectCode: "CSE-201",
 } as const;
 
+/** The explanation in the closed exam's question, which only teachers may see. */
+export const EXPLANATION = "E2E explanation for teachers only";
+
 /**
  * Port of the stand-in for the Claude API (e2e/ai-marking.spec.ts starts it). The app under test
  * must run with ANTHROPIC_BASE_URL pointing at it, so tests never send anything to the real API.
@@ -58,8 +61,9 @@ export type E2EFixture = {
   extendExamId: string;
   /** One attempt opened in two tabs. */
   tabsExamId: string;
-  /** Already closed, with an attempt and the answers visible. */
+  /** Already closed, made when students could still see the answers, with one attempt. */
   closedExamId: string;
+  closedAttemptId: string;
   /** A batch the student is waiting to join, and an exam that batch is invited to. */
   join: { groupId: string; examId: string };
   /** A batch with one course and one student, created by someone else than the new teacher. */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { AUTH_FILE, readFixture } from "./fixture";
+import { AUTH_FILE, EXPLANATION, readFixture } from "./fixture";
 
 /** What happens to an attempt that is open while something else changes. */
 test.describe.configure({ mode: "serial" });
@@ -63,6 +63,29 @@ test.describe("teacher", () => {
 
   test("is warned before reopening an exam whose answers were shown", async ({ page }) => {
     await page.goto(`/teacher/exams/${readFixture().closedExamId}/edit`);
-    await expect(page.getByText(/students could see the correct answers/)).toBeVisible();
+    await expect(page.getByText(/students may have seen the correct answers/)).toBeVisible();
   });
+});
+
+test("a student never gets the correct answers, not even of an older exam that closed", async ({
+  page,
+  browser,
+}) => {
+  const { closedExamId, closedAttemptId } = readFixture();
+  const response = await page.goto(`/student/results/${closedAttemptId}`);
+  await expect(page.getByRole("heading", { name: "Question 1", exact: true })).toBeVisible();
+  await expect(page.getByText("Correct", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(EXPLANATION)).toHaveCount(0);
+  // Nor hidden in what the server sends.
+  const html = await response!.text();
+  expect(html).not.toContain(EXPLANATION);
+  expect(html).not.toMatch(/isCorrect|\\?"correct\\?":/);
+
+  // The teacher still sees both.
+  const teacher = await browser.newContext({ storageState: AUTH_FILE.teacher });
+  const review = await teacher.newPage();
+  await review.goto(`/teacher/exams/${closedExamId}/results/${closedAttemptId}`);
+  await expect(review.getByText("Correct", { exact: true }).first()).toBeVisible();
+  await expect(review.getByText(EXPLANATION)).toBeVisible();
+  await teacher.close();
 });

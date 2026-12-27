@@ -17,6 +17,7 @@ import { processQuestionImage } from "../src/lib/images/question-image";
 import {
   E2E,
   EXAM_QUESTION_PREFIX,
+  EXPLANATION,
   FIXTURE_PATH,
   PICTURE_QUESTION_PREFIX,
   type E2EFixture,
@@ -339,6 +340,31 @@ async function prepare() {
       userAgent: null,
     });
     if (!taken.ok) throw new Error(`Could not start the closed exam: ${taken.message}`);
+    const closedAttempt = await db.attempt.findFirstOrThrow({
+      where: { examId: closedExamId, studentId: student.id },
+      select: { id: true },
+    });
+    // Its time ran out too, so the student gets the result page.
+    await db.attempt.update({
+      where: { id: closedAttempt.id },
+      data: {
+        startedAt: new Date(now.getTime() - 120_000),
+        deadlineAt: new Date(now.getTime() - 60_000),
+      },
+    });
+    // The bank question may have no explanation, so this exam's frozen copy gets one.
+    const closedQuestion = await db.examQuestion.findFirstOrThrow({
+      where: { examId: closedExamId },
+    });
+    await db.examQuestion.update({
+      where: { id: closedQuestion.id },
+      data: {
+        snapshot: {
+          ...(closedQuestion.snapshot as Record<string, unknown>),
+          explanation: EXPLANATION,
+        },
+      },
+    });
     await db.exam.update({
       where: { id: closedExamId },
       data: { endsAt: new Date(now.getTime() - 1_000) },
@@ -436,6 +462,7 @@ async function prepare() {
       extendExamId,
       tabsExamId,
       closedExamId,
+      closedAttemptId: closedAttempt.id,
       join: { groupId: batch.id, examId: batchExamId },
       flow: { groupId: flowBatch.id, otherSubjectId: otherSubject.id },
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },

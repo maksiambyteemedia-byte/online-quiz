@@ -85,7 +85,7 @@ describe("limitedLockViolations", () => {
         endsAt: t("2026-12-01T12:00:00Z"),
         maxAttempts: 2,
         resultsVisibility: "MANUAL",
-        reviewMode: "FULL",
+        reviewMode: "NONE",
       }),
     ).toEqual([]);
   });
