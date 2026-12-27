@@ -17,7 +17,6 @@ import {
   automaticReleaseAt,
   canReleaseResults,
   canWithdrawResults,
-  isExamWindowOver,
   isResultReleased,
   reviewAccess,
 } from "@/lib/results/visibility";
@@ -188,18 +187,14 @@ export async function getStudentResult(studentId: string, attemptId: string, now
   }
   const { exam } = attempt;
   const released = isResultReleased(exam, now);
-  const access = reviewAccess({
-    released,
-    reviewMode: exam.reviewMode,
-    windowOver: isExamWindowOver(exam, now),
-  });
+  const access = reviewAccess({ released, reviewMode: exam.reviewMode });
 
   const reviewed = attempt.answers.map((a) =>
     toReviewItem(
       parseQuestionSnapshot(a.examQuestion.snapshot),
       { ...a, awardedMarks: a.awardedMarks === null ? null : decimalString(a.awardedMarks) },
       decimalString(a.examQuestion.marks),
-      { answerKey: access.answerKey },
+      { answerKey: false },
     ),
   );
   const showScore = access.score && attempt.result !== null;
@@ -218,8 +213,6 @@ export async function getStudentResult(studentId: string, attemptId: string, now
       title: exam.title,
       subject: exam.subject,
       passMarks: decimalString(exam.passMarks),
-      reviewMode: exam.reviewMode,
-      endsAt: exam.endsAt,
     },
     released,
     availableAt: automaticReleaseAt(exam, now),

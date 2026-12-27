@@ -60,35 +60,20 @@ describe("release controls", () => {
 
 describe("reviewAccess", () => {
   it("shows nothing before release", () => {
-    expect(reviewAccess({ released: false, reviewMode: "FULL", windowOver: true })).toEqual({
+    expect(reviewAccess({ released: false, reviewMode: "FULL" })).toEqual({
       score: false,
       responses: false,
-      answerKey: false,
     });
   });
 
   it("NONE shows the score only", () => {
-    expect(reviewAccess({ released: true, reviewMode: "NONE", windowOver: true })).toEqual({
+    expect(reviewAccess({ released: true, reviewMode: "NONE" })).toEqual({
       score: true,
       responses: false,
-      answerKey: false,
     });
   });
 
-  it("RESPONSES never shows the answer key", () => {
-    expect(reviewAccess({ released: true, reviewMode: "RESPONSES", windowOver: true })).toEqual({
-      score: true,
-      responses: true,
-      answerKey: false,
-    });
-  });
-
-  it("FULL shows the answer key only once the window is over", () => {
-    expect(reviewAccess({ released: true, reviewMode: "FULL", windowOver: false }).answerKey).toBe(
-      false,
-    );
-    expect(reviewAccess({ released: true, reviewMode: "FULL", windowOver: true }).answerKey).toBe(
-      true,
-    );
+  it.each(["RESPONSES", "FULL"] as const)("%s shows own answers and never a key", (reviewMode) => {
+    expect(reviewAccess({ released: true, reviewMode })).toEqual({ score: true, responses: true });
   });
 });

@@ -1,4 +1,10 @@
-import { ArrowLeftIcon, DownloadIcon, EyeOffIcon, HourglassIcon, InfoIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  DownloadIcon,
+  EyeOffIcon,
+  HourglassIcon,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -15,7 +21,7 @@ import { requireRole } from "@/lib/rbac/guards";
 
 export const metadata: Metadata = { title: "Result" };
 
-function Notice({ icon: Icon, children }: { icon: typeof InfoIcon; children: ReactNode }) {
+function Notice({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <Card>
       <CardContent className="flex items-start gap-3 text-sm">
@@ -104,16 +110,6 @@ export default async function StudentResultPage({
         {released && !access.responses ? (
           <Notice icon={EyeOffIcon}>
             <p>Your teacher has chosen not to show individual questions for this exam.</p>
-          </Notice>
-        ) : null}
-
-        {access.responses && !access.answerKey && exam.reviewMode === "FULL" ? (
-          <Notice icon={InfoIcon}>
-            <p>
-              Correct answers and explanations appear after the exam closes on{" "}
-              <LocalTime iso={exam.endsAt.toISOString()} dateStyle="full" timeStyle="short" />, so
-              they cannot reach classmates who are still taking it.
-            </p>
           </Notice>
         ) : null}
 

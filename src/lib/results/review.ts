@@ -10,7 +10,7 @@ import type { QuestionType } from "@/lib/questions/constants";
 /**
  * One question of a finished attempt, as shown on a result page. Built field by field (an
  * allow-list): correctness flags, accepted answers, the numeric key and the explanation are
- * only copied when `answerKey` is granted (see `reviewAccess`).
+ * only copied when `answerKey` is granted: for teachers and admins, never for students.
  */
 export type ReviewOption = {
   text: string;
@@ -43,8 +43,6 @@ export type ReviewItem = {
   /** Photos of handwritten pages (written answers). */
   photos: AnswerPhotoView[];
   feedback: string | null;
-  /** Why the AI gave this mark. Only with the answer key, as it gives away the model answer. */
-  aiReason: string | null;
   /** Present only with the answer key. */
   key?: ReviewAnswerKey;
 };
@@ -58,7 +56,6 @@ export type ReviewAnswerRow = {
   /** Decimal string, or null when not graded yet. */
   awardedMarks: string | null;
   feedback: string | null;
-  aiReason?: string | null;
   /** Photos of handwritten pages, oldest first; omitted = none. */
   photos?: ReadonlyArray<{ id: string; width: number; height: number }>;
 };
@@ -108,8 +105,6 @@ export function toReviewItem(
           : null,
     photos: (answer.photos ?? []).map(toAnswerPhotoView),
     feedback: answer.feedback,
-    // Once a teacher has changed the mark, the AI's reason no longer explains it.
-    aiReason: access.answerKey && answer.gradingStatus === "AI" ? (answer.aiReason ?? null) : null,
   };
   if (access.answerKey) {
     item.key = {

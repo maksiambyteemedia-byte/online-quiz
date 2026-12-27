@@ -55,7 +55,8 @@ the ERD source is `docs/erd.mmd`.
   grades (`gradeLocked` needs the attempt row lock; `ensureResults` grades anything missed).
   Finalising an attempt grades it afterwards, never inside the closing transaction.
 - Results: release and review rules are `src/lib/results/visibility.ts`; students only get
-  `toReviewItem` (`src/lib/results/review.ts`), which adds the answer key only when allowed.
+  `toReviewItem` (`src/lib/results/review.ts`) with `answerKey: false`: correct and model answers never
+  reach a student, also after the exam (Phase 28; stored `reviewMode` FULL means RESPONSES).
   A PROVISIONAL result reads "Waiting for marking", never 0 or a fail (`src/lib/results/outcome.ts`).
 - The seed simulates finished attempts for the closed diagnostic (`prisma/seed-attempts.ts`).
 - Analytics: pure statistics in `src/lib/domain/analytics.ts`; loading in
@@ -128,8 +129,8 @@ the ERD source is `docs/erd.mmd`.
   teacher); API call: `ai-client.ts` (shared client: `src/lib/server/anthropic.ts`, the only file that uses
   `ANTHROPIC_API_KEY`); trigger:
   `finishResultsAfterResponse` (`ai-queue.ts`). Unreadable, unsure or failed = `Answer.aiFlag`,
-  status stays PENDING_MANUAL, never 0. Never send the student's name or email. Students see
-  `aiReason` only with the answer key. Tests use a local stand-in (`e2e/ai-marking.spec.ts`;
+  status stays PENDING_MANUAL, never 0. Never send the student's name or email. Students never see
+  `aiReason` (it gives the model answer away). Tests use a local stand-in (`e2e/ai-marking.spec.ts`;
   `ANTHROPIC_BASE_URL`), never the real API.
 - Question paper photos: `/teacher/exams/[examId]/questions/paper` uploads pages through
   `/api/question-images`, `POST /api/exams/[examId]/paper-draft` lets Claude copy the questions

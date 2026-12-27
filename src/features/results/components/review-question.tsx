@@ -68,8 +68,8 @@ function OptionRow({
 }
 
 /**
- * One reviewed question. Renders only what the ReviewItem contains: whether the answer key is
- * shown was decided on the server (`reviewAccess`), never here.
+ * One reviewed question. Renders only what the ReviewItem contains: the server leaves the answer
+ * key out of everything a student gets.
  */
 export function ReviewQuestion({
   item,
@@ -161,20 +161,9 @@ export function ReviewQuestion({
         {item.key?.explanation ? (
           <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
             <p className="mb-1 text-xs font-medium text-muted-foreground">
-              {item.type !== "ESSAY"
-                ? "Explanation"
-                : perspective === "teacher"
-                  ? "Marking guidance"
-                  : "What a good answer covers"}
+              {item.type === "ESSAY" ? "Marking guidance" : "Explanation"}
             </p>
             <p className="whitespace-pre-wrap">{item.key.explanation}</p>
-          </div>
-        ) : null}
-
-        {item.aiReason && perspective === "student" ? (
-          <div className="rounded-lg border px-3 py-2 text-sm">
-            <p className="mb-1 text-xs font-medium text-muted-foreground">Why this mark (by AI)</p>
-            <p className="break-words whitespace-pre-wrap">{item.aiReason}</p>
           </div>
         ) : null}
 

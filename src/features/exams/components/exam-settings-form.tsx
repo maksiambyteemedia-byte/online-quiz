@@ -83,7 +83,7 @@ export function defaultSettings(now: Date): SettingsValues {
     requireFullscreen: false,
     maxAttempts: "1",
     resultsVisibility: "IMMEDIATE",
-    reviewMode: "FULL",
+    reviewMode: "RESPONSES",
   };
 }
 
@@ -98,7 +98,7 @@ type Props = {
   kindFixed?: boolean;
   /** Shown next to the pass mark, e.g. the current total of a draft. */
   totalMarksHint?: string;
-  /** The answer key has been visible to students. */
+  /** An older exam that may have shown the answer key to students after it closed. */
   answersShown?: boolean;
   /** Create mode: preselected when they are among the choices. */
   defaultGroupId?: string;
@@ -258,8 +258,8 @@ function SettingsFormInner({
       ) : null}
       {answersShown ? (
         <FormAlert variant="error">
-          This exam has closed and students could see the correct answers. Extending the end time or
-          adding attempts lets them retake it knowing those answers.
+          This older exam has closed and students may have seen the correct answers. Extending the
+          end time or adding attempts could let them retake it knowing those answers.
         </FormAlert>
       ) : null}
       {serverError ? <FormAlert variant="error">{serverError}</FormAlert> : null}
@@ -527,6 +527,9 @@ function SettingsFormInner({
               </FieldSet>
               <FieldSet>
                 <FieldLegend variant="label">…and can review</FieldLegend>
+                <p className="mb-2 text-sm text-muted-foreground">
+                  Students never see the correct answers or model answers.
+                </p>
                 <div className="flex flex-col gap-2 text-sm">
                   {REVIEW_MODES.map((v) => (
                     <label key={v} className="flex items-center gap-2">

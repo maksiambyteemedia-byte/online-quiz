@@ -120,8 +120,8 @@ rate and a score histogram; per question:
 ### 3.5 Results, notifications and administration
 
 - Results are released immediately, after the exam closes, or by the teacher; review shows
-  nothing, the student's answers, or answers plus the key (the key only after the window closes,
-  so early finishers cannot pass it on).
+  the score only, or the score with the student's own answers and marks. Correct answers and model
+  answers are never sent to students, also not after the exam.
 - Notifications (exam assigned, starting within 24 hours, results available) appear in the app
   and by email. Each has a de-duplication key, so retries never notify twice; emails are sent
   after the response and retried by the daily job.
