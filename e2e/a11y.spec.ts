@@ -13,7 +13,7 @@ const TEACHER = [
   "/teacher/classes",
   "/teacher/banks",
   "/teacher/questions",
-  "/teacher/questions/new",
+  "/teacher/questions/import",
   "/teacher/exams",
   "/teacher/grading",
   "/teacher/groups",
@@ -71,7 +71,7 @@ test.describe("dark mode", () => {
 
   test.describe("teacher", () => {
     test.use({ storageState: AUTH_FILE.teacher });
-    for (const path of ["/teacher", "/teacher/exams", "/teacher/questions/new"]) {
+    for (const path of ["/teacher", "/teacher/exams", "/teacher/questions/import"]) {
       test(path, async ({ page }) => check(page, path));
     }
   });

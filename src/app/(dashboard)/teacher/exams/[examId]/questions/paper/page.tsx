@@ -39,7 +39,7 @@ export default async function QuestionPaperPage({
       ) : (
         <FormAlert variant="info">
           Reading photos is not set up yet. Ask the administrator to add the AI key, or go back and
-          type the questions.
+          upload a Word or PDF file.
         </FormAlert>
       )}
     </>

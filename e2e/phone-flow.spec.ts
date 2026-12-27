@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { AI_STUB_PORT, AUTH_FILE, E2E, EXAM_QUESTION_PREFIX } from "./fixture";
+import { addAll, openPreview } from "./question-upload";
 import { signIn } from "./sign-in";
 
 /**
@@ -112,24 +113,21 @@ test("admin, teacher and student do everything on a phone", async ({ browser }) 
   await teacher.getByRole("radio", { name: /Written \+ MCQ/ }).check();
   // "Opens" is left alone: a new exam can be taken as soon as it is published.
   await fits(teacher, "teacher-new-exam");
-  await teacher.getByRole("button", { name: "Next: write questions" }).click();
+  await teacher.getByRole("button", { name: "Next: add questions" }).click();
   await expect(teacher).toHaveURL(/\/edit$/);
 
-  await teacher.getByRole("link", { name: "Add question" }).click();
-  await teacher.getByLabel("Question text").fill(`${EXAM_QUESTION_PREFIX} pick the key.`);
-  for (const [i, text] of ["Primary", "Red", "Blue", "Green"].entries())
-    await teacher.getByLabel(`Option ${"ABCD"[i]} text`).fill(text);
-  await teacher.getByRole("radio", { name: "Option A is the correct answer" }).check();
-  await teacher.getByRole("textbox", { name: "Marks", exact: true }).fill("1");
-  await teacher.getByRole("button", { name: "Add to exam" }).click();
-  await expect(teacher).toHaveURL(/\/edit$/);
-  await teacher.getByRole("link", { name: "Add question" }).click();
-  await teacher.getByRole("radio", { name: /Written answer/ }).check();
-  await teacher.getByLabel("Question text").fill(`${EXAM_QUESTION_PREFIX} explain a key.`);
-  await teacher.getByLabel("Model answer").fill("It identifies one row.");
-  await teacher.getByRole("textbox", { name: "Marks", exact: true }).fill("4");
-  await teacher.getByRole("button", { name: "Add to exam" }).click();
-  await expect(teacher).toHaveURL(/\/edit$/);
+  await openPreview(teacher, [
+    `1. ${EXAM_QUESTION_PREFIX} pick the key. [1]`,
+    "A. Primary",
+    "B. Red",
+    "C. Blue",
+    "D. Green",
+    "Answer: A",
+    `2. ${EXAM_QUESTION_PREFIX} explain a key. [4]`,
+    "Model answer: It identifies one row.",
+  ]);
+  await fits(teacher, "teacher-question-file");
+  await addAll(teacher);
   await expect(teacher.getByText("Ready to publish.")).toBeVisible();
   await fits(teacher, "teacher-questions");
   await teacher.getByRole("button", { name: "Publish" }).click();

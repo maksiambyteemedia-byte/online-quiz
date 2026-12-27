@@ -26,13 +26,7 @@ export default async function EditQuestionPage({
         title="Edit question"
         description="Changes apply to future exams only; published exams keep the version they were built with."
       />
-      <QuestionForm
-        mode="edit"
-        questionId={questionId}
-        initial={draft}
-        banks={banks}
-        subjects={subjects}
-      />
+      <QuestionForm questionId={questionId} initial={draft} banks={banks} subjects={subjects} />
     </>
   );
 }

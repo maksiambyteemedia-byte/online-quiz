@@ -114,8 +114,9 @@ the ERD source is `docs/erd.mmd`.
   batch gets its `ExamAssignment` at once, so publishing notifies the batch. Students choose
   their batch from a list at sign-up and again at sign-in, where it must match one of their
   memberships (`src/lib/auth/login-batch.ts`, checked in `authorizeCredentials`); a student in no
-  batch chooses "I am not in a batch yet". `/student` lists the courses of approved batches. Exam questions are written inside the exam (`saveExamQuestionAction`, private
-  "Exam questions" bank).
+  batch chooses "I am not in a batch yet". `/student` lists the courses of approved batches. Exam questions come only from an uploaded
+  file (Phase 26: no form for typing a new one; `QuestionForm` corrects saved questions and AI drafts) and
+  are stored in a private "Exam questions" bank.
 - Exam types: `Exam.kind` is MCQ or WRITTEN_MCQ (`src/lib/exams/exam-kind.ts`); null = made before
   kinds existed, any type. It is fixed at publish. A written question's model answer is
   `Question.explanation`. `examQuestionSchema` requires it when writing inside an exam; the bank and

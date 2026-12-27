@@ -1,18 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { Document, Packer, Paragraph } from "docx";
 import { expectNoSeriousA11yViolations } from "./axe";
 import { AUTH_FILE, E2E, EXAM_QUESTION_PREFIX as P } from "./fixture";
+import { DOCX, word } from "./question-upload";
 
 /** Word or PDF file → preview → everything added to the exam at once → publish checklist. */
 test.use({ storageState: AUTH_FILE.teacher });
-
-const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-async function word(lines: string[]) {
-  const doc = new Document({ sections: [{ children: lines.map((l) => new Paragraph(l)) }] });
-  return { name: "paper.docx", mimeType: DOCX, buffer: await Packer.toBuffer(doc) };
-}
 
 async function openUpload(page: Page, kind: RegExp): Promise<string> {
   await page.goto("/teacher/exams/new");
@@ -21,7 +14,7 @@ async function openUpload(page: Page, kind: RegExp): Promise<string> {
     .selectOption({ label: `${E2E.subjectCode} — Database Systems` });
   await page.getByLabel("Title").fill(`E2E file ${Date.now()}`);
   await page.getByRole("radio", { name: kind }).check();
-  await page.getByRole("button", { name: "Next: write questions" }).click();
+  await page.getByRole("button", { name: "Next: add questions" }).click();
   await expect(page).toHaveURL(/\/edit$/);
   await page.getByRole("link", { name: "Upload Word or PDF" }).click();
   await expect(page).toHaveURL(/\/questions\/upload$/);

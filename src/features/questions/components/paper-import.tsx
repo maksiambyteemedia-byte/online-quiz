@@ -145,7 +145,6 @@ export function PaperImport({ examId, examKind }: { examId: string; examKind: Ex
         </details>
         <QuestionForm
           key={index}
-          mode="create"
           initial={draftFromPaper(current)}
           banks={[]}
           subjects={[]}

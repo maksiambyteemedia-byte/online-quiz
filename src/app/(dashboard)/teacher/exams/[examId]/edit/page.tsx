@@ -1,11 +1,4 @@
-import {
-  ArrowLeftIcon,
-  CameraIcon,
-  FileUpIcon,
-  LockIcon,
-  PlusIcon,
-  UsersRoundIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, CameraIcon, FileUpIcon, LockIcon, UsersRoundIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -95,11 +88,6 @@ export default async function ExamBuilderPage({
                   <Button asChild>
                     <Link href={`/teacher/exams/${exam.id}/questions/upload`}>
                       <FileUpIcon aria-hidden /> Upload Word or PDF
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <Link href={`/teacher/exams/${exam.id}/questions/new`}>
-                      <PlusIcon aria-hidden /> Add question
                     </Link>
                   </Button>
                   {isAiConfigured() ? (

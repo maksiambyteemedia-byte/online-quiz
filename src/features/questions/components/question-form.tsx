@@ -45,8 +45,8 @@ import { offeredQuestionTypes, type ExamKind } from "@/lib/exams/exam-kind";
 import { examQuestionSchema, questionInputSchema } from "@/lib/validation/question";
 import { cn } from "@/lib/utils";
 import { saveExamQuestionAction } from "@/features/exams/actions";
-import { createQuestionAction, createTopicAction, updateQuestionAction } from "../actions";
-import { draftToInput, emptyDraft, inputPathToDraftPath, type QuestionDraft } from "../draft";
+import { createTopicAction, updateQuestionAction } from "../actions";
+import { draftToInput, inputPathToDraftPath, type QuestionDraft } from "../draft";
 import { QuestionImageField } from "./question-image-field";
 import type { OwnBank, TaughtSubject } from "../queries";
 
@@ -66,8 +66,11 @@ const resolverFor =
 
 const LETTERS = "ABCDEFGH";
 
+/**
+ * Corrects a saved question (`questionId`), or checks a draft the AI read from a photo (`review`).
+ * New questions are not typed here: they come from an uploaded file.
+ */
 export function QuestionForm({
-  mode,
   questionId,
   initial,
   banks,
@@ -76,7 +79,6 @@ export function QuestionForm({
   examKind = null,
   review,
 }: {
-  mode: "create" | "edit";
   questionId?: string;
   initial: QuestionDraft;
   banks: OwnBank[];
@@ -102,7 +104,7 @@ export function QuestionForm({
     [examId, examKind],
   );
   const types = examId
-    ? offeredQuestionTypes(examKind, mode === "edit" ? initial.type : undefined)
+    ? offeredQuestionTypes(examKind, questionId ? initial.type : undefined)
     : QUESTION_TYPES;
   const form = useForm<QuestionDraft>({ defaultValues: initial, resolver });
   const { register, control, setValue, getValues, formState } = form;
@@ -168,63 +170,44 @@ export function QuestionForm({
         ?.scrollIntoView({ block: "center" }),
     );
 
-  const submit = (addAnother: boolean) =>
-    form.handleSubmit((values) => {
-      setServerError(null);
-      startTransition(async () => {
-        const input = draftToInput(values);
-        const result = examId
-          ? await saveExamQuestionAction(
-              examId,
-              mode === "edit" ? (questionId ?? null) : null,
-              input,
-            )
-          : mode === "edit" && questionId
-            ? await updateQuestionAction(questionId, input)
-            : await createQuestionAction(input);
-        if (!result.ok) {
-          setServerError(result.error);
-          for (const [path, messages] of Object.entries(result.fieldErrors ?? {})) {
-            if (path === "_form" || !messages[0]) continue;
-            form.setError(inputPathToDraftPath(path.split(".")) as Path<QuestionDraft>, {
-              type: "server",
-              message: messages[0],
-            });
-          }
-          showFirstError();
-          return;
-        }
-        // No toast here: on a phone it would cover the buttons of the next draft.
-        if (review) {
-          review.onSaved();
-          return;
-        }
-        toast.success(result.message ?? "Saved.");
-        if (addAnother) {
-          form.reset({
-            ...emptyDraft(values.bankId),
-            type: values.type,
-            difficulty: values.difficulty,
-            marks: values.marks,
-            topicIds: values.topicIds,
+  const submit = form.handleSubmit((values) => {
+    setServerError(null);
+    startTransition(async () => {
+      const input = draftToInput(values);
+      const result = examId
+        ? await saveExamQuestionAction(examId, questionId ?? null, input)
+        : await updateQuestionAction(questionId!, input);
+      if (!result.ok) {
+        setServerError(result.error);
+        for (const [path, messages] of Object.entries(result.fieldErrors ?? {})) {
+          if (path === "_form" || !messages[0]) continue;
+          form.setError(inputPathToDraftPath(path.split(".")) as Path<QuestionDraft>, {
+            type: "server",
+            message: messages[0],
           });
-          window.scrollTo({ top: 0, behavior: "smooth" });
-          document.getElementById(fid("stem"))?.focus();
-        } else {
-          router.push(
-            examId ? `/teacher/exams/${examId}/edit` : `/teacher/questions/${result.data.id}`,
-          );
-          router.refresh();
         }
-      });
-    }, showFirstError);
+        showFirstError();
+        return;
+      }
+      // No toast here: on a phone it would cover the buttons of the next draft.
+      if (review) {
+        review.onSaved();
+        return;
+      }
+      toast.success(result.message ?? "Saved.");
+      router.push(
+        examId ? `/teacher/exams/${examId}/edit` : `/teacher/questions/${result.data.id}`,
+      );
+      router.refresh();
+    });
+  }, showFirstError);
 
   const optionsRootError = errors.options?.root?.message ?? errors.options?.message;
 
   return (
     <form
       id={fid("form")}
-      onSubmit={submit(false)}
+      onSubmit={submit}
       noValidate
       className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
     >
@@ -700,13 +683,8 @@ export function QuestionForm({
             <FormAlert variant="error">Not saved yet. Fix what is marked in red.</FormAlert>
           ) : null}
           <SubmitButton pending={pending} pendingLabel="Saving…">
-            {mode === "edit" ? "Save changes" : examId ? "Add to exam" : "Save question"}
+            {questionId ? "Save changes" : "Add to exam"}
           </SubmitButton>
-          {mode === "create" && !review ? (
-            <Button type="button" variant="outline" disabled={pending} onClick={submit(true)}>
-              Save and add another
-            </Button>
-          ) : null}
           {review ? (
             <Button type="button" variant="outline" disabled={pending} onClick={review.onSkip}>
               Skip this question
