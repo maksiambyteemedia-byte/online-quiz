@@ -34,10 +34,17 @@ test("an MCQ exam needs a type, an answer key and marks", async ({ page }) => {
   await page
     .getByLabel("Question text")
     .fill(`${EXAM_QUESTION_PREFIX} which key identifies a row?`);
-  for (const [letter, text] of ["Primary", "Foreign", "Index", "View"].entries())
+  // Three options are enough: the empty last box is left out.
+  for (const [letter, text] of ["Primary", "Foreign", "Index"].entries())
     await page.getByLabel(`Option ${"ABCD"[letter]} text`).fill(text);
+  // Only the key is missing: the message far below the button is brought into view.
+  await marks(page).fill("2");
+  await page.evaluate(() => window.scrollTo(0, 0));
   await addToExam(page);
-  await expect(page.getByText("Mark exactly one option as correct")).toBeVisible();
+  await expect(page.getByText("Mark exactly one option as correct")).toBeInViewport();
+  await expect(page.getByText("Not saved yet. Fix what is marked in red.")).toBeVisible();
+  await expect(page.getByText("Option text is required")).toHaveCount(0);
+  await marks(page).fill("");
   await expect(page.getByText("Marks must be greater than 0")).toBeVisible();
   await expectNoSeriousA11yViolations(page, "question form with missing key and marks");
 

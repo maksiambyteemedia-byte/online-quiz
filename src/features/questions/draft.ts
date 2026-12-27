@@ -67,6 +67,16 @@ export function draftFromPaper(q: PaperQuestion): QuestionDraft {
   };
 }
 
+/**
+ * Boxes left empty at the end are options the teacher did not need. Only the end is cut, so
+ * errors still point at the right box; two always stay, the fewest a question can have.
+ */
+function usedOptions(options: QuestionDraft["options"]): QuestionDraft["options"] {
+  let end = options.length;
+  while (end > 2 && options[end - 1]!.text.trim() === "" && !options[end - 1]!.isCorrect) end--;
+  return options.slice(0, end);
+}
+
 /** Picks the type-relevant fields; validation happens afterwards with questionInputSchema. */
 export function draftToInput(d: QuestionDraft): Record<string, unknown> {
   const common = {
@@ -82,9 +92,9 @@ export function draftToInput(d: QuestionDraft): Record<string, unknown> {
   };
   switch (d.type) {
     case "SINGLE_CHOICE":
-      return { ...common, options: d.options };
+      return { ...common, options: usedOptions(d.options) };
     case "MULTIPLE_CHOICE":
-      return { ...common, options: d.options, scoringMode: d.scoringMode };
+      return { ...common, options: usedOptions(d.options), scoringMode: d.scoringMode };
     case "TRUE_FALSE":
       return { ...common, correctAnswer: d.trueFalseAnswer === "true" };
     case "SHORT_ANSWER":
