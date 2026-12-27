@@ -7,6 +7,7 @@ import { ensureResults } from "@/features/grading/grading-service";
 import { deleteUnusedQuestionImages } from "@/features/questions/image-service";
 import {
   deliverNotificationEmails,
+  notifyAnswersToMark,
   notifyAutomaticReleases,
   notifyExamsStartingSoon,
   notifyUnannouncedResults,
@@ -65,6 +66,14 @@ export async function GET(request: Request): Promise<Response> {
       name: "resultReadyNotices",
       run: async () => {
         const ids = await notifyUnannouncedResults(db, {}, now);
+        created.push(...ids);
+        return ids.length;
+      },
+    },
+    {
+      name: "answersToMarkNotices",
+      run: async () => {
+        const ids = await notifyAnswersToMark(db, {}, now, getAiMarker() !== null);
         created.push(...ids);
         return ids.length;
       },

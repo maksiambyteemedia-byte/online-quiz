@@ -269,7 +269,7 @@ export async function setTeacherSubjectsAction(
     select: { id: true, role: { select: { name: true } } },
   });
   if (!user) return failure(USER_NOT_FOUND);
-  if (user.role.name !== "TEACHER") return failure("Only teachers teach subjects.");
+  if (user.role.name !== "TEACHER") return failure("Only teachers teach courses.");
   const subjects = await db.subject.findMany({
     where: { id: { in: ids.data } },
     select: { id: true },
@@ -286,7 +286,7 @@ export async function setTeacherSubjectsAction(
   await log(auth.user, "user.subjects_change", "User", user.id, {
     subjects: subjects.map((s) => s.id),
   });
-  return success(null, "Subjects saved.");
+  return success(null, "Courses saved.");
 }
 
 // ────────────────────────────── Subjects ──────────────────────────────
@@ -294,7 +294,7 @@ export async function setTeacherSubjectsAction(
 function duplicateSubjectCode(error: unknown) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
     ? failure("Please correct the highlighted fields.", {
-        code: ["Another subject already uses this code"],
+        code: ["Another course already uses this code"],
       })
     : null;
 }
@@ -316,7 +316,7 @@ export async function createSubjectAction(
       select: { id: true },
     });
     await log(auth.user, "subject.create", "Subject", subject.id, { code: parsed.data.code });
-    return success({ id: subject.id }, "Subject created.");
+    return success({ id: subject.id }, "Course created.");
   } catch (error) {
     const dup = duplicateSubjectCode(error);
     if (dup) return dup;
@@ -331,7 +331,7 @@ export async function updateSubjectAction(
   const auth = await authorizeAdmin("subject:manage");
   if (!auth.ok) return auth.result;
   const id = entityIdSchema.safeParse(subjectId);
-  if (!id.success) return failure("Unknown subject.");
+  if (!id.success) return failure("Unknown course.");
   const parsed = parseInput(subjectSchema, input);
   if (!parsed.ok) return parsed.result;
   try {
@@ -343,14 +343,14 @@ export async function updateSubjectAction(
         description: parsed.data.description ?? null,
       },
     });
-    if (count === 0) return failure("Unknown subject.");
+    if (count === 0) return failure("Unknown course.");
   } catch (error) {
     const dup = duplicateSubjectCode(error);
     if (dup) return dup;
     throw error;
   }
   await log(auth.user, "subject.update", "Subject", id.data, { code: parsed.data.code });
-  return success(null, "Subject saved.");
+  return success(null, "Course saved.");
 }
 
 export async function setSubjectArchivedAction(
@@ -360,16 +360,16 @@ export async function setSubjectArchivedAction(
   const auth = await authorizeAdmin("subject:manage");
   if (!auth.ok) return auth.result;
   const id = entityIdSchema.safeParse(subjectId);
-  if (!id.success) return failure("Unknown subject.");
+  if (!id.success) return failure("Unknown course.");
   const { count } = await db.subject.updateMany({
     where: { id: id.data },
     data: { archived: Boolean(archived) },
   });
-  if (count === 0) return failure("Unknown subject.");
+  if (count === 0) return failure("Unknown course.");
   await log(auth.user, "subject.update", "Subject", id.data, { archived: Boolean(archived) });
   return success(
     null,
-    archived ? "Subject archived. Existing exams and results are kept." : "Subject restored.",
+    archived ? "Course archived. Existing exams and results are kept." : "Course restored.",
   );
 }
 
@@ -383,7 +383,7 @@ export async function setSubjectTeachersAction(
   const ids = idListSchema.safeParse(teacherIds);
   if (!id.success || !ids.success) return failure("Invalid selection.");
   const subject = await db.subject.findUnique({ where: { id: id.data }, select: { id: true } });
-  if (!subject) return failure("Unknown subject.");
+  if (!subject) return failure("Unknown course.");
   const teachers = await db.user.findMany({
     where: { id: { in: ids.data }, role: { name: "TEACHER" } },
     select: { id: true },

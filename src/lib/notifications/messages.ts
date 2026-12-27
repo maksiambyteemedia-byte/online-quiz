@@ -9,6 +9,8 @@ export type NotificationMessage = { title: string; body: string; link: string };
 
 export type NotificationKind = "EXAM_ASSIGNED" | "EXAM_STARTING" | "RESULT_PUBLISHED" | "SYSTEM";
 
+export const answersToMarkPrefix = (examId: string) => `to-mark:${examId}:`;
+
 export const dedupeKeys = {
   examAssigned: (examId: string, userId: string) => `exam-assigned:${examId}:${userId}`,
   examStarting: (examId: string, userId: string) => `exam-starting:${examId}:${userId}`,
@@ -17,6 +19,9 @@ export const dedupeKeys = {
   /** At most one per hour, so changing several marks in a row sends one notice. */
   resultChanged: (attemptId: string, now: Date) =>
     `result-changed:${attemptId}:${Math.floor(now.getTime() / 3_600_000)}`,
+  /** At most one per exam and hour, so a whole batch submitting sends one notice. */
+  answersToMark: (examId: string, now: Date) =>
+    `${answersToMarkPrefix(examId)}${Math.floor(now.getTime() / 3_600_000)}`,
   teacherApproved: (teacherId: string) => `teacher-approved:${teacherId}`,
   batchRequest: (groupId: string, studentId: string, adminId: string) =>
     `batch-request:${groupId}:${studentId}:${adminId}`,
@@ -120,6 +125,19 @@ export function resultNotice(input: {
   const told = input.readySent || (input.publishedSent && input.wasFinal);
   if (!told) return "ready";
   return input.scoreChanged ? "changed" : null;
+}
+
+/** Tells a teacher that students handed in written answers that need a mark. */
+export function answersToMarkMessage(exam: {
+  id: string;
+  title: string;
+  subjectCode: string;
+}): NotificationMessage {
+  return {
+    title: `Answers to mark: ${exam.title}`,
+    body: `Written answers of ${exam.title} (${exam.subjectCode}) are waiting for your marks. Students see their result when every answer is marked.`,
+    link: `/teacher/grading?exam=${exam.id}`,
+  };
 }
 
 /** Tells admins a self-registered teacher is waiting for approval (they cannot sign in before). */

@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import {
   deliverNotificationEmails,
+  notifyAnswersToMark,
   notifyResultMarked,
   notifyUnannouncedResults,
 } from "@/features/notifications/notification-service";
@@ -26,7 +27,8 @@ export async function notifyCompleted(run: AiRunSummary, now: Date): Promise<str
  * already marked, flagged or being marked are skipped, and nobody is told twice. Teacher pages and
  * the daily job do the same, which picks up whatever an earlier run did not reach.
  *
- * `submitted`: the attempt was closed just now, so its student is told even in an older exam.
+ * `submitted`: the attempt was closed just now, so its student is told even in an older exam, and
+ * its teacher hears about answers left to mark.
  */
 export function finishResultsAfterResponse(
   scope: AiScope,
@@ -56,6 +58,13 @@ export function finishResultsAfterResponse(
           await markWaitingAnswers(db, marker, scope, { limit: 100, budgetMs: 90_000 }),
           new Date(),
         ),
+      );
+    }
+    // Last, so an answer the AI has just marked is not announced as waiting.
+    const { submitted } = options;
+    if (submitted) {
+      await step("answers to mark", () =>
+        notifyAnswersToMark(db, { attemptId: submitted }, new Date(), marker !== null),
       );
     }
     if (ids.length > 0) await deliverNotificationEmails(db, { ids });

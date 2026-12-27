@@ -209,8 +209,8 @@ export function TeacherSubjectsForm({
         hint: s.archived ? "Archived" : undefined,
       }))}
       initial={initial}
-      saveLabel="Save subjects"
-      emptyText="No subjects exist yet. Create one under Subjects."
+      saveLabel="Save courses"
+      emptyText="No courses exist yet. Create one under Courses."
       onSave={(ids) => setTeacherSubjectsAction(userId, ids)}
     />
   );

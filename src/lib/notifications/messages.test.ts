@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  answersToMarkMessage,
   dayKey,
   dedupeKeys,
   examAssignedMessage,
@@ -54,6 +55,16 @@ describe("notification messages", () => {
     expect(dedupeKeys.resultsPublished("e1", "u2")).toBe("result-published:e1:u2");
     expect(dedupeKeys.teacherSignedUp("t1", "a1")).toBe("teacher-signup:t1:a1");
     expect(dedupeKeys.resultMarked("a9")).toBe("result-marked:a9");
+  });
+
+  it("tells the teacher about waiting answers at most once an hour per exam", () => {
+    expect(answersToMarkMessage(exam)).toMatchObject({
+      title: "Answers to mark: SQL quiz",
+      link: "/teacher/grading?exam=e1",
+    });
+    const key = (time: string) => dedupeKeys.answersToMark("e1", new Date(time));
+    expect(key("2026-12-01T03:59:00Z")).toBe(key("2026-12-01T03:01:00Z"));
+    expect(key("2026-12-01T04:01:00Z")).not.toBe(key("2026-12-01T03:59:00Z"));
   });
 
   it("tells a student their result is ready", () => {

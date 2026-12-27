@@ -1,9 +1,11 @@
 import "server-only";
-import type { NotificationType, PrismaClient } from "@/generated/prisma/client";
+import type { NotificationType, Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getSetting } from "@/features/settings/settings";
 import { getEnv } from "@/lib/env";
 import { notificationEmail } from "@/lib/email/templates";
 import {
+  answersToMarkMessage,
+  answersToMarkPrefix,
   dedupeKeys,
   examAssignedMessage,
   examStartingMessage,
@@ -345,6 +347,76 @@ export async function notifyUnannouncedResults(
   for (const { id } of attempts) {
     if (!sent.has(dedupeKeys.resultMarked(id)))
       ids.push(...(await notifyResultMarked(db, id, now)));
+  }
+  return ids;
+}
+
+/**
+ * "Answers to mark" for the teacher of each exam with written answers only a teacher can mark.
+ * With AI marking on, answers the AI has yet to look at do not count.
+ *
+ * With `attemptId`: that attempt was closed just now. Without (daily): exams whose newest waiting
+ * answers came in after the last notice, e.g. attempts that simply ran out of time.
+ */
+export async function notifyAnswersToMark(
+  db: Db,
+  where: { attemptId?: string },
+  now: Date,
+  aiOn: boolean,
+): Promise<string[]> {
+  const waiting: Prisma.AnswerWhereInput = {
+    gradingStatus: "PENDING_MANUAL",
+    ...(aiOn
+      ? {
+          OR: [
+            { aiFlag: { not: null } },
+            { attempt: { exam: { kind: null } } },
+            { attempt: { exam: { kind: "MCQ" } } },
+          ],
+        }
+      : {}),
+  };
+  const attempts = await db.attempt.findMany({
+    where: {
+      ...(where.attemptId
+        ? { id: where.attemptId }
+        : { submittedAt: { gt: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) } }),
+      status: { not: "IN_PROGRESS" },
+      answers: { some: waiting },
+      exam: { createdBy: { status: "ACTIVE" } },
+    },
+    select: {
+      submittedAt: true,
+      exam: {
+        select: { id: true, title: true, createdById: true, subject: { select: { code: true } } },
+      },
+    },
+    // The first row of each exam is its newest.
+    orderBy: { submittedAt: "desc" },
+    distinct: ["examId"],
+  });
+  const ids: string[] = [];
+  for (const { exam, submittedAt } of attempts) {
+    if (!where.attemptId && submittedAt) {
+      const told = await db.notification.count({
+        where: {
+          userId: exam.createdById,
+          dedupeKey: { startsWith: answersToMarkPrefix(exam.id) },
+          createdAt: { gte: submittedAt },
+        },
+      });
+      if (told > 0) continue;
+    }
+    ids.push(
+      ...(await createNotifications(db, [
+        {
+          ...answersToMarkMessage({ ...exam, subjectCode: exam.subject.code }),
+          userId: exam.createdById,
+          type: "SYSTEM",
+          dedupeKey: dedupeKeys.answersToMark(exam.id, now),
+        },
+      ])),
+    );
   }
   return ids;
 }

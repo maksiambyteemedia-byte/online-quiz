@@ -616,7 +616,7 @@ export function QuestionForm({
                   <FieldLegend variant="label">Topics</FieldLegend>
                   {!subject ? (
                     <FieldDescription>
-                      Choose a bank to see its subject&apos;s topics.
+                      Choose a bank to see its course&apos;s topics.
                     </FieldDescription>
                   ) : (
                     <>

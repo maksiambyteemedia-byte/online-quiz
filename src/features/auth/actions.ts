@@ -297,7 +297,15 @@ export async function verifyEmailAction(rawToken: string, password: string): Pro
   notifyAfterResponse("open exams for a new student", (now) =>
     notifyStudentOfOpenExams(db, result.userId, now),
   );
-  return success(null, "Your email is confirmed. You can sign in now.");
+  const waitingTeacher = await db.user.count({
+    where: { id: result.userId, role: { name: "TEACHER" }, approvedAt: null },
+  });
+  return success(
+    null,
+    waitingTeacher > 0
+      ? "Your email is confirmed. An administrator must approve your teacher account before you can sign in. You will get an email when that is done."
+      : "Your email is confirmed. You can sign in now.",
+  );
 }
 
 export async function resendVerificationAction(input: EmailOnlyInput): Promise<ActionResult> {

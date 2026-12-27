@@ -95,14 +95,14 @@ export default async function AdminReportsPage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>By subject</h2>
+              <h2>By course</h2>
             </CardTitle>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Subject</TableHead>
+                  <TableHead>Course</TableHead>
                   <TableHead className="text-right">Exams</TableHead>
                   <TableHead className="hidden text-right sm:table-cell">Attempts</TableHead>
                   <TableHead className="text-right">Average</TableHead>

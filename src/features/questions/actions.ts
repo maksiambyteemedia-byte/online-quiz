@@ -58,7 +58,7 @@ export async function createBankAction(input: BankInputRaw): Promise<ActionResul
 
   if (!(await teachesSubject(auth.user.id, data.subjectId))) {
     return failure("Please correct the highlighted fields.", {
-      subjectId: ["You do not teach this subject"],
+      subjectId: ["You do not teach this course"],
     });
   }
   const bank = await db.questionBank.create({
@@ -83,12 +83,12 @@ export async function updateBankAction(bankId: string, input: BankInputRaw): Pro
   // Topics belong to a subject, so a bank that already has questions cannot change subject.
   if (bank.subjectId !== parsed.data.subjectId && bank._count.questions > 0) {
     return failure("Please correct the highlighted fields.", {
-      subjectId: ["The subject cannot change once the bank has questions"],
+      subjectId: ["The course cannot change once the bank has questions"],
     });
   }
   if (!(await teachesSubject(auth.user.id, parsed.data.subjectId))) {
     return failure("Please correct the highlighted fields.", {
-      subjectId: ["You do not teach this subject"],
+      subjectId: ["You do not teach this course"],
     });
   }
   await db.questionBank.update({
@@ -146,7 +146,7 @@ export async function createTopicAction(input: {
 
 // ────────────────────────────── Questions ──────────────────────────────
 
-/** Bank must be owned by the user, and every topic must belong to the bank's subject. */
+/** Bank must be owned by the user, and every topic must belong to the bank's course. */
 async function checkQuestionTargets(
   user: CurrentUser,
   input: QuestionInput,
@@ -167,7 +167,7 @@ async function checkQuestionTargets(
     });
     if (valid !== topicIds.length) {
       return failure("Please correct the highlighted fields.", {
-        topicIds: ["Topics must belong to the bank's subject"],
+        topicIds: ["Topics must belong to the bank's course"],
       });
     }
   }

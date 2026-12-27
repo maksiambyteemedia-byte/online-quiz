@@ -96,7 +96,7 @@ const GROUPS = [
 
 const SETTINGS: Array<{ key: string; value: boolean | string }> = [
   { key: "auth.selfRegistration", value: true },
-  { key: "app.timezone", value: "UTC" },
+  { key: "app.timezone", value: "Asia/Dhaka" },
   { key: "email.enabled", value: true },
 ];
 

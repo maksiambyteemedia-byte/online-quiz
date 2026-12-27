@@ -148,6 +148,12 @@ test("the AI marks a clear answer, says why, and the teacher can change it", asy
   await expect.poll(() => notices(browser, "Result ready")).toBe(1);
   expect(await notices(browser, "Result updated")).toBe(0);
 
+  // Nothing is left for the teacher, so they are not told.
+  const inbox = await teacherPage(browser);
+  await inbox.goto("/notifications");
+  await expect(inbox.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+  await expect(inbox.getByText(`Answers to mark: ${readFixture().ai.examTitle}`)).toHaveCount(0);
+
   // One request, with the photo, and nothing that says who the student is.
   expect(received).toHaveLength(1);
   expect(received[0]!.images).toBeGreaterThanOrEqual(1);
@@ -199,6 +205,15 @@ for (const [word, notice] of [
     await expect(result.getByText(/not passed/i)).toHaveCount(0);
 
     expect(await notices(browser, "Result ready")).toBe(before);
+
+    // The teacher is told, once an hour at most however many answers wait.
+    await expect(async () => {
+      await page.goto("/notifications");
+      const told = page.getByText(`Answers to mark: ${readFixture().ai.examTitle}`);
+      await expect(told.first()).toBeVisible({ timeout: 2_000 });
+      // Two only if the hour changed during the run.
+      expect(await told.count()).toBeLessThanOrEqual(2);
+    }).toPass({ timeout: 20_000 });
 
     // It waits under Grading with the reason, and the teacher's mark finishes it.
     await page.goto(`/teacher/grading?exam=${readFixture().ai.examId}`);
