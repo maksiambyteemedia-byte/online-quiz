@@ -22,6 +22,7 @@ export function StartAttemptButton({
   attemptNo,
   requireFullscreen,
   closeOnLeave,
+  timeLeft,
 }: {
   examId: string;
   durationMinutes: number;
@@ -29,6 +30,8 @@ export function StartAttemptButton({
   attemptNo: number;
   requireFullscreen: boolean;
   closeOnLeave: boolean;
+  /** Set when the teacher reopened the exam: continue with this much time. */
+  timeLeft?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -52,15 +55,16 @@ export function StartAttemptButton({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="lg">
-          <PlayIcon aria-hidden /> {attemptNo > 1 ? `Start attempt ${attemptNo}` : "Start exam"}
+          <PlayIcon aria-hidden />{" "}
+          {timeLeft ? "Continue exam" : attemptNo > 1 ? `Start attempt ${attemptNo}` : "Start exam"}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Start the exam now?</DialogTitle>
+          <DialogTitle>{timeLeft ? "Continue the exam now?" : "Start the exam now?"}</DialogTitle>
           <DialogDescription>
             The timer starts immediately and cannot be paused. You will have{" "}
-            <strong>{minutesAvailable} minutes</strong>.
+            <strong>{timeLeft ?? `${minutesAvailable} minutes`}</strong>.
           </DialogDescription>
         </DialogHeader>
         {late ? (
@@ -99,7 +103,7 @@ export function StartAttemptButton({
             ) : (
               <PlayIcon aria-hidden />
             )}
-            {pending ? "Starting…" : "Start now"}
+            {pending ? "Starting…" : timeLeft ? "Continue now" : "Start now"}
           </Button>
         </DialogFooter>
       </DialogContent>

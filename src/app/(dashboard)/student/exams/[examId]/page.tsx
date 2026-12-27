@@ -19,6 +19,7 @@ import { StartAttemptButton } from "@/features/attempts/components/start-attempt
 import { getStudentExamLobby } from "@/features/attempts/queries";
 import { ExamPhaseBadge } from "@/features/exams/components/exam-phase-badge";
 import { getLobbyScores, type ResultView } from "@/features/results/queries";
+import { formatDuration } from "@/lib/domain/timing";
 import { requireRole } from "@/lib/rbac/guards";
 import { provisionalScoreText } from "@/lib/results/outcome";
 import { firstParam } from "@/lib/search-params";
@@ -259,7 +260,23 @@ export default async function StudentExamPage({
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 text-sm">
-            {active ? (
+            {active && active.resumeMs !== null ? (
+              <>
+                <p>
+                  <strong>Your teacher reopened your exam.</strong> Your answers are kept and you
+                  have {formatDuration(active.resumeMs)} left. The clock starts when you continue.
+                </p>
+                <StartAttemptButton
+                  examId={exam.id}
+                  durationMinutes={exam.durationMinutes}
+                  minutesAvailable={exam.durationMinutes}
+                  attemptNo={active.attemptNo}
+                  requireFullscreen={exam.requireFullscreen}
+                  closeOnLeave={exam.closeOnLeave}
+                  timeLeft={formatDuration(active.resumeMs)}
+                />
+              </>
+            ) : active ? (
               <>
                 <p>You have an attempt in progress. The timer kept running while you were away.</p>
                 <Button asChild size="lg">

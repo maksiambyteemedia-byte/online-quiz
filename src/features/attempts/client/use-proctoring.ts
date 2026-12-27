@@ -120,7 +120,11 @@ export function useProctoring(opts: {
     window.clearTimeout(retry.current);
     const sent = [...queue.current];
     try {
-      const body = JSON.stringify({ events: sent.map(([, e]) => e), answers: unsavedAnswers() });
+      const body = JSON.stringify({
+        sentAt: new Date().toISOString(),
+        events: sent.map(([, e]) => e),
+        answers: unsavedAnswers(),
+      });
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

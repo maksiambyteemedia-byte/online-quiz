@@ -1,6 +1,8 @@
 "use server";
 
+import { reopenAttempt } from "@/features/attempts/attempt-service";
 import {
+  notifyAttemptReopened,
   notifyResultMarked,
   notifyResultsPublished,
 } from "@/features/notifications/notification-service";
@@ -8,6 +10,7 @@ import { notifyAfterResponse } from "@/features/notifications/queue";
 import { finishResultsAfterResponse } from "@/features/grading/ai-queue";
 import { setManualGrade, type ManualGradeOutcome } from "@/features/grading/grading-service";
 import { centsToMarks, marksToCents } from "@/lib/domain/marks";
+import { formatDuration } from "@/lib/domain/timing";
 import { ownedExamWhere } from "@/lib/exams/access";
 import { authorizeRequest } from "@/lib/rbac/guards";
 import { canReleaseResults, canWithdrawResults } from "@/lib/results/visibility";
@@ -179,4 +182,35 @@ export async function releaseResultsAction(examId: string): Promise<ActionResult
 
 export async function withdrawResultsAction(examId: string): Promise<ActionResult> {
   return setResultsReleased(examId, false);
+}
+
+/** Reopens an exam the student was closed out of for leaving it, and tells the student. */
+export async function reopenAttemptAction(attemptId: string): Promise<ActionResult> {
+  const authz = await authorizeRequest({ permission: "grading:manage" });
+  if (!authz.ok) return failure(authz.error);
+  const id = entityIdSchema.safeParse(attemptId);
+  if (!id.success) return failure("Unknown attempt.");
+
+  const outcome = await reopenAttempt(db, {
+    attemptId: id.data,
+    teacherId: authz.user.id,
+    now: new Date(),
+  });
+  if (!outcome.ok) return failure(outcome.error);
+
+  const { ip, userAgent } = await getRequestContext();
+  await audit({
+    actorId: authz.user.id,
+    action: "attempt.reopen",
+    entityType: "Attempt",
+    entityId: id.data,
+    metadata: { examId: outcome.examId, timeLeftMs: outcome.resumeMs },
+    ip,
+    userAgent,
+  });
+  notifyAfterResponse("exam reopened", (at) => notifyAttemptReopened(db, id.data, at));
+  return success(
+    null,
+    `Reopened with ${formatDuration(outcome.resumeMs)} left. The student is told.`,
+  );
 }

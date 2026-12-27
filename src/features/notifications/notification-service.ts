@@ -5,6 +5,7 @@ import { getEnv } from "@/lib/env";
 import { notificationEmail } from "@/lib/email/templates";
 import {
   answersToMarkMessage,
+  attemptReopenedMessage,
   answersToMarkPrefix,
   dedupeKeys,
   examAssignedMessage,
@@ -19,6 +20,7 @@ import {
   batchRequestMessage,
   type NotificationMessage,
 } from "@/lib/notifications/messages";
+import { formatDuration } from "@/lib/domain/timing";
 import { attemptRelease, isExamWindowOver, isResultReleased } from "@/lib/results/visibility";
 import { sendEmail } from "@/lib/server/email";
 
@@ -319,6 +321,28 @@ export async function notifyResultMarked(
       userId: attempt.studentId,
       type: "RESULT_PUBLISHED",
       dedupeKey: notice === "ready" ? readyKey : dedupeKeys.resultChanged(attemptId, now),
+    },
+  ]);
+}
+
+/** Tells the student that they can continue an exam they were closed out of. */
+export async function notifyAttemptReopened(
+  db: Db,
+  attemptId: string,
+  now: Date,
+): Promise<string[]> {
+  const attempt = await db.attempt.findUnique({
+    where: { id: attemptId },
+    select: { studentId: true, resumeMs: true, exam: { select: EXAM_INFO } },
+  });
+  if (!attempt || attempt.resumeMs === null) return [];
+  const exam = { ...attempt.exam, subjectCode: attempt.exam.subject.code };
+  return createNotifications(db, [
+    {
+      ...attemptReopenedMessage(exam, formatDuration(attempt.resumeMs)),
+      userId: attempt.studentId,
+      type: "EXAM_ASSIGNED",
+      dedupeKey: dedupeKeys.attemptReopened(attemptId, now),
     },
   ]);
 }

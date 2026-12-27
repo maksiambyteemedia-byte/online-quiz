@@ -89,6 +89,8 @@ export const proctorBatchSchema = z.object({
     )
     .min(1)
     .max(50),
+  /** The browser's clock when this was sent, to correct the times above. */
+  sentAt: z.iso.datetime().optional().catch(undefined),
   /** Unsaved answers travel along, so closing the exam cannot lose them. Never a reason to refuse. */
   answers: saveBatchSchema.shape.answers.optional().catch(undefined),
 });
@@ -96,3 +98,20 @@ export type ProctorBatch = z.infer<typeof proctorBatchSchema>;
 
 /** Hard cap so a misbehaving client cannot flood the table. */
 export const MAX_PROCTOR_EVENTS_PER_ATTEMPT = 500;
+
+/** Only an exam closed for leaving can be reopened, and only while others can still take it. */
+export function canReopenAttempt(
+  attempt: { submitReason: string | null; exam: { status: string; endsAt: Date } },
+  now: Date,
+): { ok: true } | { ok: false; message: string } {
+  if (attempt.submitReason !== "VIOLATION") {
+    return {
+      ok: false,
+      message: "Only an exam closed because the student left it can be reopened.",
+    };
+  }
+  if (attempt.exam.status !== "PUBLISHED" || attempt.exam.endsAt.getTime() <= now.getTime()) {
+    return { ok: false, message: "The exam window is over, so this attempt cannot be reopened." };
+  }
+  return { ok: true };
+}

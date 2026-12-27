@@ -15,6 +15,8 @@ export default async function AttemptPage({ params }: PageProps<"/attempt/[attem
   const view = await getAttemptForStudent(db, attemptId, user.id, now);
   if (!view) notFound();
   if (view.status !== "IN_PROGRESS") redirect(`/student/exams/${view.examId}?submitted=${view.id}`);
+  // Reopened: the clock starts from the exam page, with a click that also allows fullscreen.
+  if (view.waiting) redirect(`/student/exams/${view.examId}`);
 
   return (
     <ExamRunner

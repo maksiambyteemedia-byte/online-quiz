@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canStartAttempt, proctorBatchSchema, saveBatchSchema } from "./attempt-rules";
+import {
+  canReopenAttempt,
+  canStartAttempt,
+  proctorBatchSchema,
+  saveBatchSchema,
+} from "./attempt-rules";
 
 describe("canStartAttempt", () => {
   const base = {
@@ -64,5 +69,20 @@ describe("request schemas", () => {
       }).success,
     ).toBe(false);
     expect(proctorBatchSchema.safeParse({ events: [] }).success).toBe(false);
+  });
+});
+
+describe("canReopenAttempt", () => {
+  const now = new Date("2026-12-28T09:00:00Z");
+  const exam = { status: "PUBLISHED", endsAt: new Date("2026-12-28T10:00:00Z") };
+  it("allows an exam closed for leaving, until the window ends", () => {
+    expect(canReopenAttempt({ submitReason: "VIOLATION", exam }, now)).toEqual({ ok: true });
+    expect(canReopenAttempt({ submitReason: "VIOLATION", exam }, exam.endsAt).ok).toBe(false);
+  });
+  it("refuses attempts that ended in another way, or an archived exam", () => {
+    expect(canReopenAttempt({ submitReason: "STUDENT", exam }, now).ok).toBe(false);
+    expect(canReopenAttempt({ submitReason: null, exam }, now).ok).toBe(false);
+    const archived = { ...exam, status: "ARCHIVED" };
+    expect(canReopenAttempt({ submitReason: "VIOLATION", exam: archived }, now).ok).toBe(false);
   });
 });

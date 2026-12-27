@@ -154,6 +154,10 @@ the ERD source is `docs/erd.mmd`.
   (`src/lib/domain/leave.ts`). `recordProctorEvents` counts under the attempt lock and closes with
   `submitReason` VIOLATION at the second. `attemptRelease` hides that result until the window ends: use
   it, not `isResultReleased`, for anything one student sees. Test: `e2e/exam-security.spec.ts`.
+- Reopening (Phase 31): `reopenAttempt` puts a VIOLATION attempt back IN_PROGRESS with its clock stopped
+  (`Attempt.resumeMs`); `startClock` (`locks.ts`) starts it at the student's first action, so call it after
+  `lockAttempt` wherever a student writes. Time used = finished - started - `pausedMs`. The teacher's
+  timeline is `leaveLog` (`src/lib/domain/leave-log.ts`).
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after

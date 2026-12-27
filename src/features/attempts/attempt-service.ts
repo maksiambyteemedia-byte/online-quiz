@@ -7,6 +7,7 @@ import { assignedToStudentWhere } from "@/lib/exams/access";
 import { buildAttemptLayout, type LayoutQuestion } from "@/lib/exams/attempt-layout";
 import {
   MAX_PROCTOR_EVENTS_PER_ATTEMPT,
+  canReopenAttempt,
   canStartAttempt,
   type ProctorBatch,
   type SaveBatch,
@@ -22,7 +23,7 @@ import {
 import { parseQuestionSnapshot } from "@/lib/exams/snapshot";
 import { toStudentQuestion, type StudentQuestion } from "@/lib/exams/student-view";
 import { decimalString } from "@/lib/questions/persist";
-import { lockAttempt } from "./locks";
+import { lockAttempt, pausedUntil, startClock, type LockedAttempt } from "./locks";
 
 /**
  * Attempt lifecycle. The Prisma client is passed in so the same logic serves Server Actions,
@@ -38,7 +39,7 @@ export type FinalizeOutcome = { status: "SUBMITTED" | "EXPIRED"; alreadyFinal: b
 /** Closes an attempt exactly once. TIMEOUT/SYSTEM count as submitted at the deadline. */
 async function finalizeLocked(
   tx: Tx,
-  attempt: { id: string; status: string; deadlineAt: Date },
+  attempt: LockedAttempt,
   reason: SubmitReason,
   now: Date,
 ): Promise<FinalizeOutcome> {
@@ -50,8 +51,24 @@ async function finalizeLocked(
   const submittedAt = early ? now : new Date(Math.min(now.getTime(), attempt.deadlineAt.getTime()));
   await tx.attempt.update({
     where: { id: attempt.id },
-    data: { status, submitReason: reason, submittedAt, activeLock: null },
+    data: {
+      status,
+      submitReason: reason,
+      submittedAt,
+      activeLock: null,
+      resumeMs: null,
+      pausedAt: null,
+      // Reopened, but the student never continued.
+      pausedMs: pausedUntil(attempt, submittedAt),
+    },
   });
+  if (reason === "VIOLATION") {
+    // Just after the leave that caused it, so the log reads in order.
+    const at = new Date(now.getTime() + 1);
+    await tx.proctorEvent.create({
+      data: { attemptId: attempt.id, type: "EXAM_CLOSED", occurredAt: at, receivedAt: at },
+    });
+  }
   return { status, alreadyFinal: false };
 }
 
@@ -123,12 +140,20 @@ export async function startAttempt(
   const [active, attemptsUsed, closedForLeaving] = await Promise.all([
     db.attempt.findFirst({
       where: { examId, studentId, status: "IN_PROGRESS" },
-      select: { id: true },
+      select: { id: true, resumeMs: true },
     }),
     db.attempt.count({ where: { examId, studentId } }),
     db.attempt.count({ where: { examId, studentId, submitReason: "VIOLATION" } }),
   ]);
-  if (active) return { ok: true, attemptId: active.id, resumed: true };
+  if (active) {
+    if (active.resumeMs !== null) {
+      await db.$transaction(async (tx) => {
+        const attempt = await lockAttempt(tx, active.id);
+        if (attempt) await startClock(tx, attempt, now);
+      });
+    }
+    return { ok: true, attemptId: active.id, resumed: true };
+  }
 
   const check = canStartAttempt({
     phase: examPhase(exam, now),
@@ -234,6 +259,8 @@ export type AttemptView = {
   requireFullscreen: boolean;
   closeOnLeave: boolean;
   leaveCount: number;
+  /** Reopened by the teacher: the clock starts when the student continues from the exam page. */
+  waiting: boolean;
   startedAt: Date;
   deadlineAt: Date;
   flagCount: number;
@@ -265,6 +292,7 @@ export async function getAttemptForStudent(
       deadlineAt: true,
       flagCount: true,
       leaveCount: true,
+      resumeMs: true,
       exam: { select: { id: true, title: true, requireFullscreen: true, closeOnLeave: true } },
       answers: {
         orderBy: { position: "asc" },
@@ -294,6 +322,7 @@ export async function getAttemptForStudent(
     requireFullscreen: attempt.exam.requireFullscreen,
     closeOnLeave: attempt.exam.closeOnLeave,
     leaveCount: attempt.leaveCount,
+    waiting: attempt.status === "IN_PROGRESS" && attempt.resumeMs !== null,
     startedAt: attempt.startedAt,
     deadlineAt: attempt.deadlineAt,
     flagCount: attempt.flagCount,
@@ -353,8 +382,9 @@ export async function saveAnswers(
   let closedNow = false;
   const outcome = await db.$transaction(
     async (tx) => {
-      const attempt = await lockAttempt(tx, attemptId);
-      if (!attempt || attempt.studentId !== studentId) return { status: "NOT_FOUND" as const };
+      const locked = await lockAttempt(tx, attemptId);
+      if (!locked || locked.studentId !== studentId) return { status: "NOT_FOUND" as const };
+      const attempt = await startClock(tx, locked, now);
       if (attempt.status !== "IN_PROGRESS") return { status: "CLOSED" as const };
       if (!acceptsWrites(attempt.deadlineAt, now)) {
         closedNow = !(await finalizeLocked(tx, attempt, "TIMEOUT", now))?.alreadyFinal;
@@ -462,9 +492,9 @@ export async function recordProctorEvents(
 ): Promise<LeaveOutcome> {
   const { attemptId, studentId, batch, now } = input;
   const outcome = await db.$transaction(async (tx) => {
-    const attempt = await lockAttempt(tx, attemptId);
-    if (!attempt || attempt.studentId !== studentId || attempt.status !== "IN_PROGRESS")
-      return null;
+    const locked = await lockAttempt(tx, attemptId);
+    if (!locked || locked.studentId !== studentId || locked.status !== "IN_PROGRESS") return null;
+    const attempt = await startClock(tx, locked, now);
     // Time is up: whoever looks next closes it as such.
     if (!acceptsWrites(attempt.deadlineAt, now)) return null;
     const { leaveCount: before, exam } = await tx.attempt.findUniqueOrThrow({
@@ -475,6 +505,12 @@ export async function recordProctorEvents(
       where: { attemptId },
       select: { id: true, type: true, leaveId: true, counted: true, awayMs: true },
     });
+    // The browser's clock may be wrong; how far is known from when it sent this.
+    const skew = batch.sentAt ? now.getTime() - Date.parse(batch.sentAt) : 0;
+    const serverTime = (iso: string) =>
+      new Date(
+        Math.min(now.getTime(), Math.max(attempt.startedAt.getTime(), Date.parse(iso) + skew)),
+      );
     let flags = 0;
     let leaveCount = before;
     for (const e of batch.events) {
@@ -501,7 +537,7 @@ export async function recordProctorEvents(
           data: {
             ...row,
             attemptId,
-            occurredAt: new Date(e.occurredAt),
+            occurredAt: serverTime(e.occurredAt),
             receivedAt: now,
             questionPosition: e.questionPosition ?? null,
           },
@@ -520,6 +556,86 @@ export async function recordProctorEvents(
   });
   if (outcome?.closed) await gradeAttemptSafely(db, attemptId);
   return outcome;
+}
+
+// ─────────────────────────────── Reopen ───────────────────────────────
+
+/** Nobody can do anything useful with a few seconds. */
+const MIN_RESUME_MS = 60_000;
+
+export type ReopenOutcome =
+  { ok: true; examId: string; resumeMs: number } | { ok: false; error: string };
+
+/**
+ * Reopens an attempt that was closed because the student left the exam, for the exam's teacher.
+ * Answers and photos stay. The student gets the time that was left when it was closed, from the
+ * moment they continue, and a new warning. Marks are removed: the answers can change again.
+ */
+export async function reopenAttempt(
+  db: Db,
+  input: { attemptId: string; teacherId: string; now: Date },
+): Promise<ReopenOutcome> {
+  const { attemptId, teacherId, now } = input;
+  return db.$transaction(async (tx) => {
+    const own = await tx.attempt.findFirst({
+      where: { id: attemptId, exam: { createdById: teacherId } },
+      select: { id: true },
+    });
+    const attempt = own ? await lockAttempt(tx, attemptId) : null;
+    if (!attempt) return { ok: false, error: "This attempt does not exist or is not yours." };
+    const { exam, submitReason, submittedAt } = await tx.attempt.findUniqueOrThrow({
+      where: { id: attemptId },
+      select: {
+        submitReason: true,
+        submittedAt: true,
+        exam: { select: { status: true, endsAt: true } },
+      },
+    });
+    const check = canReopenAttempt({ submitReason, exam }, now);
+    if (!check.ok || !submittedAt) {
+      return { ok: false, error: check.ok ? "This attempt is still open." : check.message };
+    }
+
+    const resumeMs = timeLeftAtClose(attempt.deadlineAt, submittedAt);
+    await tx.result.deleteMany({ where: { attemptId } });
+    await tx.answer.updateMany({
+      where: { attemptId },
+      data: {
+        gradingStatus: "UNGRADED",
+        awardedMarks: null,
+        feedback: null,
+        gradedById: null,
+        gradedAt: null,
+        aiMarks: null,
+        aiReason: null,
+        aiFlag: null,
+        aiAttempts: 0,
+        aiStartedAt: null,
+      },
+    });
+    await tx.attempt.update({
+      where: { id: attemptId },
+      data: {
+        status: "IN_PROGRESS",
+        activeLock: true,
+        submitReason: null,
+        submittedAt: null,
+        leaveCount: 0,
+        resumeMs,
+        pausedAt: submittedAt,
+        deadlineAt: new Date(Math.max(exam.endsAt.getTime(), now.getTime() + resumeMs)),
+      },
+    });
+    await tx.proctorEvent.create({
+      data: { attemptId, type: "EXAM_REOPENED", occurredAt: now, receivedAt: now },
+    });
+    return { ok: true, examId: attempt.examId, resumeMs };
+  });
+}
+
+/** What the student gets back after reopening. */
+export function timeLeftAtClose(deadlineAt: Date, submittedAt: Date): number {
+  return Math.max(MIN_RESUME_MS, deadlineAt.getTime() - submittedAt.getTime());
 }
 
 // ─────────────────────────────── Extension ───────────────────────────────

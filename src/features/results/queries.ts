@@ -1,5 +1,7 @@
 import "server-only";
-import { finalizeExpiredAttempts } from "@/features/attempts/attempt-service";
+import { finalizeExpiredAttempts, timeLeftAtClose } from "@/features/attempts/attempt-service";
+import { leaveLog } from "@/lib/domain/leave-log";
+import { canReopenAttempt } from "@/lib/exams/attempt-rules";
 import { ensureResults, gradeAttemptSafely } from "@/features/grading/grading-service";
 import { isAiConfigured } from "@/lib/server/anthropic";
 import { aiNotice, isAiMarkable, type AiFlag } from "@/lib/domain/ai-marking";
@@ -307,6 +309,7 @@ export async function getExamResults(user: CurrentUser, examId: string, now: Dat
       submitReason: true,
       startedAt: true,
       submittedAt: true,
+      pausedMs: true,
       flagCount: true,
       student: { select: { id: true, name: true, email: true } },
       result: { select: RESULT_SELECT },
@@ -320,6 +323,7 @@ export async function getExamResults(user: CurrentUser, examId: string, now: Dat
     status: a.status,
     submitReason: a.submitReason,
     startedAt: a.startedAt,
+    pausedMs: a.pausedMs,
     submittedAt: a.submittedAt,
     flagCount: a.flagCount,
     student: a.student,
@@ -405,10 +409,20 @@ export async function getAttemptReviewForTeacher(
       submittedAt: true,
       deadlineAt: true,
       flagCount: true,
+      resumeMs: true,
+      pausedMs: true,
       userAgent: true,
       student: { select: { id: true, name: true, email: true } },
       exam: {
-        select: { id: true, title: true, passMarks: true, kind: true, closeOnLeave: true },
+        select: {
+          id: true,
+          title: true,
+          passMarks: true,
+          kind: true,
+          closeOnLeave: true,
+          status: true,
+          endsAt: true,
+        },
       },
       result: { select: RESULT_SELECT },
       proctorEvents: {
@@ -417,8 +431,10 @@ export async function getAttemptReviewForTeacher(
         select: {
           id: true,
           type: true,
+          leaveId: true,
+          counted: true,
           photo: true,
-          receivedAt: true,
+          occurredAt: true,
           awayMs: true,
           questionPosition: true,
         },
@@ -455,8 +471,19 @@ export async function getAttemptReviewForTeacher(
       submittedAt: attempt.submittedAt,
       deadlineAt: attempt.deadlineAt,
       flagCount: attempt.flagCount,
+      pausedMs: attempt.pausedMs,
+      /** Reopened, and the student has not continued yet. */
+      waiting: attempt.status === "IN_PROGRESS" && attempt.resumeMs !== null,
       userAgent: attempt.userAgent,
     },
+    /** Only for an exam closed because the student left it. */
+    reopen:
+      attempt.submitReason === "VIOLATION" && attempt.submittedAt
+        ? {
+            check: canReopenAttempt(attempt, now),
+            timeLeftMs: timeLeftAtClose(attempt.deadlineAt, attempt.submittedAt),
+          }
+        : null,
     student: attempt.student,
     exam: {
       id: attempt.exam.id,
@@ -465,7 +492,7 @@ export async function getAttemptReviewForTeacher(
       closeOnLeave: attempt.exam.closeOnLeave,
     },
     result: attempt.result ? resultView(attempt.result) : null,
-    events: attempt.proctorEvents,
+    log: leaveLog(attempt.proctorEvents),
     items: attempt.answers.map((a) => {
       const snapshot = parseQuestionSnapshot(a.examQuestion.snapshot);
       const waiting = attempt.status !== "IN_PROGRESS" && a.gradingStatus === "PENDING_MANUAL";

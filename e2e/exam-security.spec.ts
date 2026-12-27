@@ -142,9 +142,79 @@ test.describe("teacher", () => {
     // The answer given right before leaving is there.
     await expect(page.getByText("No answer", { exact: true })).toHaveCount(0);
 
+    // The log: when, for how long, and what followed.
+    const log = page.getByRole("list", { name: "Integrity log" }).getByRole("listitem");
+    await expect(log).toHaveCount(3);
+    await expect(log.nth(0)).toContainText("Warning");
+    await expect(log.nth(0)).toContainText(/\d{1,2}:\d{2}:\d{2}/);
+    await expect(log.nth(1)).toContainText("2nd time");
+    await expect(log.nth(2)).toContainText("Exam submitted and closed");
+    await expectNoSeriousA11yViolations(page, "closed attempt review");
+
     await page.goto("/teacher/exams/new");
     await page.getByText("More settings (optional)").click();
     await expect(page.getByRole("checkbox", { name: /runs in fullscreen/ })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: /Leaving the exam/ })).toBeChecked();
+  });
+});
+
+test.describe("reopening", () => {
+  test("the teacher reopens it; the student continues with the time that was left", async ({
+    browser,
+  }) => {
+    const { secureExamId } = readFixture();
+    const teacher = await (await browser.newContext({ storageState: AUTH_FILE.teacher })).newPage();
+    const student = await (await browser.newContext({ storageState: AUTH_FILE.student })).newPage();
+    const review = `/teacher/exams/${secureExamId}/results/${attemptId}`;
+
+    await teacher.goto(review);
+    await teacher.getByRole("button", { name: "Reopen exam" }).click();
+    await expect(teacher.getByText(/They get one new warning/)).toBeVisible();
+    await expectNoSeriousA11yViolations(teacher, "reopen dialog");
+    await teacher.getByRole("button", { name: "Reopen", exact: true }).click();
+    await expect(teacher.getByText(/^Reopened with 2\d min .* left/)).toBeVisible();
+    await expect(teacher.getByText("Reopened: waiting for the student")).toBeVisible();
+    await expect(teacher.getByRole("button", { name: "Reopen exam" })).toHaveCount(0);
+
+    // The student is told. The exam opens only from its page, and the clock waits until then.
+    await expect(async () => {
+      await student.goto("/notifications");
+      await expect(student.getByText(/^Exam reopened: /).first()).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await student.goto(`/attempt/${attemptId}`);
+    await expect(student).toHaveURL(new RegExp(`/student/exams/${secureExamId}`));
+    const note = student.getByText(/Your teacher reopened your exam/).locator("..");
+    const left = await note.innerText();
+    await student.waitForTimeout(3_000);
+    await student.reload();
+    expect(await note.innerText()).toBe(left);
+    await expectNoSeriousA11yViolations(student, "reopened exam");
+    await student.getByRole("button", { name: "Continue exam" }).click();
+    await student.getByRole("button", { name: "Continue now" }).click();
+    await expect(student.getByRole("heading", { name: "Question 1 of 1" })).toBeVisible();
+    const [, minutes, seconds] = /(\d+) min (\d+) s/.exec(left)!;
+    const [m, s] = (await student.getByRole("timer").innerText()).split(":").map(Number);
+    const lost = Number(minutes) * 60 + Number(seconds) - (m! * 60 + s!);
+    expect(lost).toBeGreaterThanOrEqual(-1);
+    expect(lost).toBeLessThan(15);
+    // The answer from before is there, and one new warning.
+    await expect(student.locator("article").getByRole("radio").first()).toBeChecked();
+    const reply = leaveReply(student);
+    await show(student, "hidden");
+    expect(await (await reply).json()).toEqual({ leaveCount: 1, closed: false });
+    await show(student, "visible");
+    await student.getByRole("button", { name: "Back to the exam" }).click();
+    await student.getByRole("banner").getByRole("button", { name: "Submit" }).click();
+    await student.getByRole("button", { name: "Submit now" }).click();
+    await expect(student).toHaveURL(/submitted=/);
+    await expect(student.getByRole("link", { name: "See your result" })).toBeVisible();
+
+    await teacher.goto(review);
+    await expect(teacher.getByText("Submitted by the student")).toBeVisible();
+    await expect(teacher.getByText("Reopened by the teacher")).toBeVisible();
+    await expect(teacher.getByText("Integrity events (3)")).toBeVisible();
+    await expect(teacher.getByRole("button", { name: "Reopen exam" })).toHaveCount(0);
+    await teacher.context().close();
+    await student.context().close();
   });
 });

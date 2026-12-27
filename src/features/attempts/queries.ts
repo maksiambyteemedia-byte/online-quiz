@@ -44,6 +44,7 @@ export async function getStudentExamLobby(studentId: string, examId: string, now
           startedAt: true,
           submittedAt: true,
           submitReason: true,
+          resumeMs: true,
         },
       },
     },
