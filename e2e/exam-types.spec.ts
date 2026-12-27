@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./axe";
 import { AUTH_FILE, E2E, EXAM_QUESTION_PREFIX } from "./fixture";
+import { addAll, openPreview } from "./question-upload";
 
 test.use({ storageState: AUTH_FILE.teacher });
 
@@ -11,47 +12,55 @@ async function newExam(page: Page, title: string, kind: RegExp | null) {
     .selectOption({ label: `${E2E.subjectCode} — Database Systems` });
   await page.getByLabel("Title").fill(title);
   if (kind) await page.getByRole("radio", { name: kind }).check();
-  await page.getByRole("button", { name: "Next: write questions" }).click();
+  await page.getByRole("button", { name: "Next: add questions" }).click();
 }
 
 const marks = (page: Page) => page.getByRole("textbox", { name: "Marks", exact: true });
-const addToExam = (page: Page) => page.getByRole("button", { name: "Add to exam" }).click();
 
 test("an MCQ exam needs a type, an answer key and marks", async ({ page }) => {
   const title = `E2E MCQ only ${Date.now()}`;
   await newExam(page, title, null);
   await expect(page.getByText("Choose the exam type")).toBeVisible();
   await page.getByRole("radio", { name: /MCQ only/ }).check();
-  await page.getByRole("button", { name: "Next: write questions" }).click();
+  await page.getByRole("button", { name: "Next: add questions" }).click();
   await expect(page).toHaveURL(/\/edit$/);
   await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
 
-  // Only MCQ is offered, and no option starts as the correct one.
-  await page.getByRole("link", { name: "Add question" }).click();
-  await expect(page.getByRole("radio", { name: /Single choice/ })).toBeVisible();
-  await expect(page.getByRole("radio", { name: /Written answer/ })).toHaveCount(0);
-  await expect(page.getByRole("radio", { name: /Short answer/ })).toHaveCount(0);
-  await page
-    .getByLabel("Question text")
-    .fill(`${EXAM_QUESTION_PREFIX} which key identifies a row?`);
-  // Three options are enough: the empty last box is left out.
-  for (const [letter, text] of ["Primary", "Foreign", "Index"].entries())
-    await page.getByLabel(`Option ${"ABCD"[letter]} text`).fill(text);
-  // Only the key is missing: the message far below the button is brought into view.
-  await marks(page).fill("2");
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await addToExam(page);
-  await expect(page.getByText("Mark exactly one option as correct")).toBeInViewport();
-  await expect(page.getByText("Not saved yet. Fix what is marked in red.")).toBeVisible();
-  await expect(page.getByText("Option text is required")).toHaveCount(0);
-  await marks(page).fill("");
-  await expect(page.getByText("Marks must be greater than 0")).toBeVisible();
-  await expectNoSeriousA11yViolations(page, "question form with missing key and marks");
+  // Questions come from a file only: there is no form to type a new one.
+  await expect(page.getByRole("link", { name: "Add question" })).toHaveCount(0);
+  const typing = await page.request.get(page.url().replace(/edit$/, "questions/new"));
+  expect(typing.status()).toBe(404);
 
-  await page.getByRole("radio", { name: "Option A is the correct answer" }).check();
+  // A missing key or missing marks stops the questions from being added.
+  await openPreview(page, [
+    `1. ${EXAM_QUESTION_PREFIX} which key identifies a row?`,
+    "A. Primary",
+    "B. Foreign",
+  ]);
+  await expect(page.getByText("Tick the correct option")).toBeVisible();
+  await expect(page.getByText("Marks must be greater than 0")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add all to exam" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Option A is correct" }).check();
   await marks(page).fill("2");
-  await addToExam(page);
+  await addAll(page);
+  await expect(page.getByText("Ready to publish.")).toBeVisible();
+
+  // A saved question can still be corrected; the message is brought into view.
+  await page.getByRole("link", { name: "Edit question 1" }).click();
+  await expect(page.getByLabel("Option B text")).toHaveValue("Foreign");
+  await page.getByLabel("Option B text").fill("");
+  await page.getByLabel("Option B text").blur();
+  await marks(page).fill("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Option text is required")).toBeInViewport();
+  await expect(page.getByText("Not saved yet. Fix what is marked in red.")).toBeVisible();
+  await expect(page.getByText("Marks must be greater than 0")).toBeVisible();
+  await expectNoSeriousA11yViolations(page, "question form with missing option and marks");
+  await page.getByLabel("Option B text").fill("Candidate");
+  await marks(page).fill("3");
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(/\/edit$/, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Questions", exact: true })).toBeVisible();
   await expect(page.getByText("Ready to publish.")).toBeVisible();
   // Results publish on their own unless the teacher chooses otherwise.
   await page.locator("summary").filter({ visible: true, hasText: "More settings" }).click();
@@ -78,18 +87,9 @@ test("an MCQ exam needs a type, an answer key and marks", async ({ page }) => {
 test("a written question needs a model answer", async ({ page }) => {
   await newExam(page, `E2E written type ${Date.now()}`, /Written \+ MCQ/);
   await expect(page).toHaveURL(/\/edit$/);
-  await page.getByRole("link", { name: "Add question" }).click();
-  await page.getByRole("radio", { name: /Written answer/ }).check();
-  await page.getByLabel("Question text").fill(`${EXAM_QUESTION_PREFIX} explain a foreign key.`);
-  await marks(page).fill("5");
-  await addToExam(page);
+  await openPreview(page, [`1. ${EXAM_QUESTION_PREFIX} explain a foreign key. [5]`]);
   await expect(page.getByText("Write the model answer")).toBeVisible();
-  await page.setViewportSize({ width: 375, height: 812 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
   await page.getByLabel("Model answer").fill("A column that points to another table's key.");
-  await addToExam(page);
-  await expect(page).toHaveURL(/\/edit$/, { timeout: 15_000 });
+  await addAll(page);
   await expect(page.getByText("Ready to publish.")).toBeVisible();
 });

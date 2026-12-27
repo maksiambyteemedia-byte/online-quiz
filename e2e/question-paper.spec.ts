@@ -119,7 +119,7 @@ async function openPaperPage(page: Page, kind: RegExp): Promise<string> {
     .selectOption({ label: `${E2E.subjectCode} — Database Systems` });
   await page.getByLabel("Title").fill(`E2E paper ${Date.now()}`);
   await page.getByRole("radio", { name: kind }).check();
-  await page.getByRole("button", { name: "Next: write questions" }).click();
+  await page.getByRole("button", { name: "Next: add questions" }).click();
   await expect(page).toHaveURL(/\/edit$/);
   await page.getByRole("link", { name: "Upload question paper" }).click();
   await expect(page).toHaveURL(/\/questions\/paper$/);

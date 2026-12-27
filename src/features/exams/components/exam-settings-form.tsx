@@ -549,7 +549,7 @@ function SettingsFormInner({
 
       {lock !== "all" ? (
         <SubmitButton pending={pending} pendingLabel="Saving…" className="self-start">
-          {mode === "create" ? "Next: write questions" : "Save settings"}
+          {mode === "create" ? "Next: add questions" : "Save settings"}
         </SubmitButton>
       ) : null}
     </form>

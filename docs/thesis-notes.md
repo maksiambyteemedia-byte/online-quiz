@@ -138,7 +138,7 @@ page still works by URL and nothing was deleted.
    administrator gives the teacher a **class** (a subject), the teacher sees no batch or student.
 2. The class page lists the class's batches and the teacher's exams; "New exam" starts an exam
    for that class with only the essential settings (the rest are under "More settings").
-3. Questions of every type are written inside the exam (stored in a private "Exam questions"
+3. Questions are uploaded as a Word or PDF file inside the exam (stored in a private "Exam questions"
    bank, so validation and publish snapshots are unchanged).
 4. The teacher invites whole **batches** or picks students (search by name, email or batch);
    invited students get an in-app and email notification.

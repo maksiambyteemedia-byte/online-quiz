@@ -2,8 +2,7 @@
 
 import { ImagePlusIcon, Loader2Icon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import Image from "next/image";
-import { useId, useRef, useState } from "react";
-import type { UseFormRegisterReturn } from "react-hook-form";
+import { useId, useRef, useState, type ComponentProps } from "react";
 import { useFieldId } from "@/hooks/use-field-id";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +27,7 @@ export function QuestionImageField({
 }: {
   imageId: string;
   onImageChange: (imageId: string) => void;
-  altRegistration: UseFormRegisterReturn;
+  altRegistration: ComponentProps<"input">;
   altError?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);

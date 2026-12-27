@@ -53,7 +53,7 @@ export default async function BanksPage() {
           <EmptyState
             icon={LibraryBigIcon}
             title="You have no question banks yet"
-            description="Create a bank for one of your subjects, then add or import questions into it."
+            description="Create a bank for one of your subjects, then import questions into it."
             action={
               <Button asChild>
                 <Link href="/teacher/banks/new">Create your first bank</Link>
@@ -117,7 +117,7 @@ function BankGrid({ banks }: { banks: Awaited<ReturnType<typeof listBanks>> }) {
               {bank.isMine ? (
                 <>
                   <Button asChild size="sm" variant="ghost">
-                    <Link href={`/teacher/questions/new?bank=${bank.id}`}>Add question</Link>
+                    <Link href="/teacher/questions/import">Import</Link>
                   </Button>
                   <Button asChild size="sm" variant="ghost" className="ml-auto">
                     <Link href={`/teacher/banks/${bank.id}`} aria-label={`Edit bank ${bank.name}`}>

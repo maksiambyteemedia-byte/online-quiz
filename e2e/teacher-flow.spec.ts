@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./axe";
 import { E2E, readFixture } from "./fixture";
+import { addAll, openPreview } from "./question-upload";
 import { signIn } from "./sign-in";
 
 test("a teacher opens a batch, creates an exam there, and publishing invites the batch", async ({
@@ -44,16 +45,14 @@ test("a teacher opens a batch, creates an exam there, and publishing invites the
 
   await page.getByLabel("Title").fill(title);
   await page.getByRole("radio", { name: /Written \+ MCQ/ }).check();
-  await page.getByRole("button", { name: "Next: write questions" }).click();
+  await page.getByRole("button", { name: "Next: add questions" }).click();
   await expect(page).toHaveURL(/\/teacher\/exams\/[^/]+\/edit$/);
 
-  await page.getByRole("link", { name: "Add question" }).click();
-  await page.getByRole("radio", { name: /Written answer/ }).check();
-  await page.getByLabel("Question text").fill("Explain normalisation.");
-  await page.getByLabel("Model answer").fill("Splitting tables to avoid repeated data.");
-  await page.getByRole("textbox", { name: "Marks", exact: true }).fill("5");
-  await page.getByRole("button", { name: "Add to exam" }).click();
-  await expect(page).toHaveURL(/\/edit$/, { timeout: 15_000 });
+  await openPreview(page, [
+    "1. Explain normalisation. [5]",
+    "Model answer: Splitting tables to avoid repeated data.",
+  ]);
+  await addAll(page);
 
   // The batch hears nothing before the exam is published.
   const context = await browser.newContext();

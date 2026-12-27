@@ -4,18 +4,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { getExamQuestionContext } from "@/features/exams/queries";
-import { QuestionForm } from "@/features/questions/components/question-form";
-import { emptyDraft } from "@/features/questions/draft";
+import { QuestionFileImport } from "@/features/questions/components/question-file-import";
 import { requireRole } from "@/lib/rbac/guards";
 
-export const metadata: Metadata = { title: "Add question" };
+export const metadata: Metadata = { title: "Upload questions" };
 
-/** Placeholder bank id: the server files exam questions into the teacher's automatic bank. */
-const AUTO_BANK = "exam";
-
-export default async function NewExamQuestionPage({
+export default async function UploadQuestionsPage({
   params,
-}: PageProps<"/teacher/exams/[examId]/questions/new">) {
+}: PageProps<"/teacher/exams/[examId]/questions/upload">) {
   const user = await requireRole("TEACHER");
   const { examId } = await params;
   const context = await getExamQuestionContext(user, examId, null, new Date());
@@ -25,7 +21,7 @@ export default async function NewExamQuestionPage({
   return (
     <>
       <PageHeader
-        title="Add question"
+        title="Upload questions"
         description={
           <Link
             href={`/teacher/exams/${examId}/edit`}
@@ -36,15 +32,7 @@ export default async function NewExamQuestionPage({
           </Link>
         }
       />
-      <QuestionForm
-        mode="create"
-        // Marks start empty: the teacher decides them for every question.
-        initial={{ ...emptyDraft(AUTO_BANK), marks: "" }}
-        banks={[]}
-        subjects={[]}
-        examId={examId}
-        examKind={context.exam.kind}
-      />
+      <QuestionFileImport examId={examId} examKind={context.exam.kind} />
     </>
   );
 }

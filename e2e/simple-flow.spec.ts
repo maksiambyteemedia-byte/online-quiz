@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { expectNoSeriousA11yViolations } from "./axe";
 import { AUTH_FILE, E2E, EXAM_QUESTION_PREFIX, readFixture } from "./fixture";
+import { addAll, openPreview } from "./question-upload";
 
 /**
  * The simple flow: sign-up asks students for their batch; a teacher sees their class and
@@ -39,7 +40,7 @@ test("sign-up asks students, not teachers, for their batch", async ({ page }) =>
 test.describe("teacher", () => {
   test.use({ storageState: AUTH_FILE.teacher });
 
-  test("sees their course and writes a question inside an exam", async ({ page }) => {
+  test("sees their course and adds a question to an exam", async ({ page }) => {
     const { draftExamId } = readFixture();
 
     await page.goto("/teacher/classes");
@@ -50,20 +51,13 @@ test.describe("teacher", () => {
     await expectNoSeriousA11yViolations(page, "course details");
 
     await page.goto(`/teacher/exams/${draftExamId}/edit`);
-    await page.getByRole("link", { name: "Add question" }).click();
-    await expect(page).toHaveURL(new RegExp(`/teacher/exams/${draftExamId}/questions/new$`));
-    await page.getByRole("radio", { name: /Written answer/ }).check();
     const stem = `${EXAM_QUESTION_PREFIX} ${Date.now()}: explain normalisation.`;
-    await page.getByLabel("Question text").fill(stem);
-    await page.getByLabel("Model answer").fill("Splitting tables to avoid repeated data.");
-    await page.getByRole("textbox", { name: "Marks", exact: true }).fill("5");
-    await expectNoSeriousA11yViolations(page, "question inside an exam");
-    await page.getByRole("button", { name: "Add to exam" }).click();
-
-    await expect(page).toHaveURL(new RegExp(`/teacher/exams/${draftExamId}/edit$`), {
-      timeout: 15_000,
-    });
-    await expect(page.getByText(stem)).toBeVisible();
+    await openPreview(page, [
+      `1. ${stem} [5]`,
+      "Model answer: Splitting tables to avoid repeated data.",
+    ]);
+    await addAll(page);
+    await expect(page.getByRole("listitem").filter({ hasText: stem })).toBeVisible();
   });
 });
 

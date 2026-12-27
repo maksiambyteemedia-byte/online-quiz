@@ -38,7 +38,6 @@ export default async function EditExamQuestionPage({
         }
       />
       <QuestionForm
-        mode="edit"
         questionId={questionId}
         initial={draft}
         banks={[]}

@@ -49,7 +49,7 @@ export function FixedQuestionsPanel({
   if (rows.length === 0) {
     return (
       <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-        No questions yet. Click “Add question” to write the first one.
+        No questions yet. Upload a Word or PDF file with your questions.
       </p>
     );
   }

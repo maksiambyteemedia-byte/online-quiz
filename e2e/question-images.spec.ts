@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 import { expectNoSeriousA11yViolations } from "./axe";
-import { AUTH_FILE, PICTURE_QUESTION_PREFIX } from "./fixture";
+import { AUTH_FILE, PICTURE_QUESTION_PREFIX, readFixture } from "./fixture";
+import { addAll, openPreview } from "./question-upload";
 
 /**
  * Question pictures: a teacher uploads one in the editor (it must be described), sees it in the
@@ -21,11 +22,10 @@ test.describe("teacher", () => {
   test.use({ storageState: AUTH_FILE.teacher });
 
   test("uploads a picture, has to describe it, and sees it in the preview", async ({ page }) => {
-    await page.goto("/teacher/questions/new");
-    await page.getByRole("radio", { name: /Written answer/ }).check();
-    await page
-      .getByLabel("Question text")
-      .fill(`${PICTURE_QUESTION_PREFIX} ${Date.now()}: what does the picture show?`);
+    await page.goto(`/teacher/exams/${readFixture().draftExamId}/edit`);
+    const stem = `${PICTURE_QUESTION_PREFIX} ${Date.now()}: what does it show?`;
+    await openPreview(page, [`1. ${stem} [5]`, "Model answer: A rectangle."]);
+    await page.locator("summary").filter({ visible: true, hasText: "Picture" }).click();
 
     await page.getByLabel("Choose a picture for the question").setInputFiles({
       name: "chart.png",
@@ -37,13 +37,15 @@ test.describe("teacher", () => {
     });
 
     // A picture without a description is refused.
-    await page.getByRole("button", { name: "Save question" }).click();
+    await page.getByRole("button", { name: "Show what to fix" }).click();
     await expect(page.getByText(/Describe the picture \(at least 3 characters\)/)).toBeVisible();
     await page.getByLabel("Describe the picture", { exact: true }).fill("A green rectangle");
     await expectNoSeriousA11yViolations(page, "question editor with a picture");
 
-    await page.getByRole("button", { name: "Save question" }).click();
-    await expect(page).toHaveURL(/\/teacher\/questions\/[^/]+$/, { timeout: 15_000 });
+    await addAll(page);
+    const row = page.getByRole("listitem").filter({ hasText: stem });
+    const edit = await row.getByRole("link", { name: /^Edit/ }).getAttribute("href");
+    await page.goto(`/teacher/questions/${edit!.split("/").at(-2)}`);
     const shown = page.locator('img[alt="A green rectangle"]');
     await expect(shown).toBeVisible();
     pictureSrc = (await shown.getAttribute("src")) ?? "";

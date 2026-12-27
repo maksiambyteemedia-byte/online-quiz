@@ -1,4 +1,4 @@
-import { DownloadIcon, FileQuestionIcon, FileUpIcon, PlusIcon } from "lucide-react";
+import { DownloadIcon, FileQuestionIcon, FileUpIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
@@ -39,10 +39,6 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/teache
     getOwnBanks(user.id),
   ]);
   const exportQuery = filtersToQuery(filters, { page: 1 });
-  const newHref =
-    filters.bank && ownBanks.some((b) => b.id === filters.bank)
-      ? `/teacher/questions/new?bank=${filters.bank}`
-      : "/teacher/questions/new";
   const isFiltered = exportQuery !== "";
 
   return (
@@ -78,14 +74,9 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/teache
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button asChild variant="outline">
+            <Button asChild>
               <Link href="/teacher/questions/import">
                 <FileUpIcon aria-hidden /> Import
-              </Link>
-            </Button>
-            <Button asChild disabled={ownBanks.length === 0}>
-              <Link href={newHref}>
-                <PlusIcon aria-hidden /> New question
               </Link>
             </Button>
           </>
@@ -102,8 +93,8 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/teache
             isFiltered
               ? "Try removing a filter, or search for different words."
               : ownBanks.length === 0
-                ? "Create a question bank first, then add or import questions."
-                : "Write your first question, or import many at once from a spreadsheet."
+                ? "Create a question bank first, then import questions."
+                : "Import questions from a spreadsheet."
           }
           action={
             isFiltered ? (
@@ -116,7 +107,7 @@ export default async function QuestionsPage({ searchParams }: PageProps<"/teache
               </Button>
             ) : (
               <Button asChild>
-                <Link href={newHref}>New question</Link>
+                <Link href="/teacher/questions/import">Import questions</Link>
               </Button>
             )
           }

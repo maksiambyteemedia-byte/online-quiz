@@ -114,8 +114,9 @@ the ERD source is `docs/erd.mmd`.
   batch gets its `ExamAssignment` at once, so publishing notifies the batch. Students choose
   their batch from a list at sign-up and again at sign-in, where it must match one of their
   memberships (`src/lib/auth/login-batch.ts`, checked in `authorizeCredentials`); a student in no
-  batch chooses "I am not in a batch yet". `/student` lists the courses of approved batches. Exam questions are written inside the exam (`saveExamQuestionAction`, private
-  "Exam questions" bank).
+  batch chooses "I am not in a batch yet". `/student` lists the courses of approved batches. Exam questions come only from an uploaded
+  file (Phase 26: no form for typing a new one; `QuestionForm` corrects saved questions and AI drafts) and
+  are stored in a private "Exam questions" bank.
 - Exam types: `Exam.kind` is MCQ or WRITTEN_MCQ (`src/lib/exams/exam-kind.ts`); null = made before
   kinds existed, any type. It is fixed at publish. A written question's model answer is
   `Question.explanation`. `examQuestionSchema` requires it when writing inside an exam; the bank and
@@ -135,6 +136,15 @@ the ERD source is `docs/erd.mmd`.
   (rules and prompt: `src/lib/domain/question-paper.ts`), and the teacher checks each draft in
   `QuestionForm` (`review`). Drafts are never stored or saved unchecked. Key, model answer and marks
   are filled only when the paper shows them. Test: `e2e/question-paper.spec.ts` (stand-in).
+- Question files (Phase 24, no AI): `readQuestionFile` (`src/lib/questions/document/read-file.ts`) reads
+  a .docx (`docx.ts`, own reader, works out automatic numbers) or a PDF (`pdf.ts`, unpdf) into lines;
+  the layout rules are pure in `src/lib/domain/question-file.ts`. Nothing is guessed: what is missing
+  goes to `problems`. The teachers' template is `public/templates/question-paper-template.docx`, made by
+  `npx tsx scripts/make-question-template.ts`. Try a file: `npx tsx scripts/read-question-file.ts <file>`.
+  Upload: `/teacher/exams/[examId]/questions/upload` → `POST /api/exams/[examId]/question-file` (reads
+  only, stores nothing) → preview with live checks (`src/features/questions/file-review.ts`) →
+  `addFileQuestionsAction` (all or none; refuses a question the exam already has). Test:
+  `e2e/question-file.spec.ts`.
 - Answer photos: `AnswerPhoto` rows (bytes in Postgres) for ESSAY answers only, max 6. Upload:
   `POST /api/attempts/[attemptId]/answers/[answerId]/photos`; logic with the attempt row lock in
   `src/features/attempts/answer-photos.ts`; served by `GET /api/answer-photos/[photoId]` after
