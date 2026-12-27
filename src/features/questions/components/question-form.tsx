@@ -158,6 +158,16 @@ export function QuestionForm({
     });
   };
 
+  // The first problem can be far from the button (or have no box to focus, like a missing answer
+  // key), so bring it into view: otherwise pressing the button seems to do nothing.
+  const showFirstError = () =>
+    requestAnimationFrame(() =>
+      document
+        .getElementById(fid("form"))
+        ?.querySelector('[data-slot="field-error"]')
+        ?.scrollIntoView({ block: "center" }),
+    );
+
   const submit = (addAnother: boolean) =>
     form.handleSubmit((values) => {
       setServerError(null);
@@ -181,6 +191,7 @@ export function QuestionForm({
               message: messages[0],
             });
           }
+          showFirstError();
           return;
         }
         // No toast here: on a phone it would cover the buttons of the next draft.
@@ -206,12 +217,13 @@ export function QuestionForm({
           router.refresh();
         }
       });
-    });
+    }, showFirstError);
 
   const optionsRootError = errors.options?.root?.message ?? errors.options?.message;
 
   return (
     <form
+      id={fid("form")}
       onSubmit={submit(false)}
       noValidate
       className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
@@ -287,28 +299,14 @@ export function QuestionForm({
                 {errors.stem?.message ? <FieldError>{errors.stem.message}</FieldError> : null}
               </Field>
 
-              <QuestionImageField
-                imageId={imageId}
-                onImageChange={(id) => {
-                  setValue("imageId", id, validateOpts);
-                  if (!id) setValue("imageAlt", "", validateOpts);
-                }}
-                altRegistration={register("imageAlt")}
-                altError={errors.imageAlt?.message}
-              />
-
               {isChoice ? (
                 <FieldSet>
-                  <FieldLegend variant="label">
-                    Options{" "}
-                    <span className="font-normal text-muted-foreground">
-                      (
-                      {type === "SINGLE_CHOICE"
-                        ? "select the one correct answer"
-                        : "tick every correct answer"}
-                      )
-                    </span>
-                  </FieldLegend>
+                  <FieldLegend variant="label">Options</FieldLegend>
+                  <FieldDescription>
+                    {type === "SINGLE_CHOICE"
+                      ? "Write the options, then press “Correct” beside the right one. Leave the last boxes empty if you need fewer."
+                      : "Write the options, then tick “Correct” beside every right one. Leave the last boxes empty if you need fewer."}
+                  </FieldDescription>
                   <ol className="flex flex-col gap-2">
                     {options.fields.map((field, index) => {
                       const textError = errors.options?.[index]?.text?.message;
@@ -321,26 +319,6 @@ export function QuestionForm({
                           >
                             {label}
                           </span>
-                          {/* Distinct keys: React must not reuse the controlled radio as the uncontrolled checkbox. */}
-                          {type === "SINGLE_CHOICE" ? (
-                            <input
-                              key="single"
-                              type="radio"
-                              name="correct-option"
-                              checked={watchedOptions[index]?.isCorrect ?? false}
-                              onChange={() => markOnlyCorrect(index)}
-                              aria-label={`Option ${label} is the correct answer`}
-                              className="mt-2.5 size-4 shrink-0 accent-primary"
-                            />
-                          ) : (
-                            <input
-                              key="multiple"
-                              type="checkbox"
-                              aria-label={`Option ${label} is correct`}
-                              className="mt-2.5 size-4 shrink-0 accent-primary"
-                              {...register(`options.${index}.isCorrect`)}
-                            />
-                          )}
                           <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <Input
                               aria-label={`Option ${label} text`}
@@ -350,6 +328,29 @@ export function QuestionForm({
                             />
                             {textError ? <FieldError>{textError}</FieldError> : null}
                           </div>
+                          <label className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-sm has-checked:border-primary has-checked:bg-primary/10 has-checked:font-medium has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+                            {/* Distinct keys: React must not reuse the controlled radio as the uncontrolled checkbox. */}
+                            {type === "SINGLE_CHOICE" ? (
+                              <input
+                                key="single"
+                                type="radio"
+                                name="correct-option"
+                                checked={watchedOptions[index]?.isCorrect ?? false}
+                                onChange={() => markOnlyCorrect(index)}
+                                aria-label={`Option ${label} is the correct answer`}
+                                className="size-4 shrink-0 accent-primary"
+                              />
+                            ) : (
+                              <input
+                                key="multiple"
+                                type="checkbox"
+                                aria-label={`Option ${label} is correct`}
+                                className="size-4 shrink-0 accent-primary"
+                                {...register(`options.${index}.isCorrect`)}
+                              />
+                            )}
+                            <span aria-hidden>Correct</span>
+                          </label>
                           <Button
                             type="button"
                             variant="ghost"
@@ -490,6 +491,16 @@ export function QuestionForm({
                   marked against your model answer, and you can change any mark.
                 </p>
               ) : null}
+
+              <QuestionImageField
+                imageId={imageId}
+                onImageChange={(id) => {
+                  setValue("imageId", id, validateOpts);
+                  if (!id) setValue("imageAlt", "", validateOpts);
+                }}
+                altRegistration={register("imageAlt")}
+                altError={errors.imageAlt?.message}
+              />
 
               <Field data-invalid={errors.explanation ? true : undefined}>
                 <FieldLabel htmlFor={fid("explanation")}>
@@ -685,6 +696,9 @@ export function QuestionForm({
         )}
 
         <div className="flex flex-col gap-2 lg:sticky lg:top-20">
+          {isSubmitted && Object.keys(errors).length > 0 ? (
+            <FormAlert variant="error">Not saved yet. Fix what is marked in red.</FormAlert>
+          ) : null}
           <SubmitButton pending={pending} pendingLabel="Saving…">
             {mode === "edit" ? "Save changes" : examId ? "Add to exam" : "Save question"}
           </SubmitButton>

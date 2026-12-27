@@ -21,7 +21,7 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
 };
 
 export const QUESTION_TYPE_HINT: Record<QuestionType, string> = {
-  SINGLE_CHOICE: "Exactly one correct option.",
+  SINGLE_CHOICE: "Normal MCQ: one correct option.",
   MULTIPLE_CHOICE: "One or more correct options; optional partial credit.",
   TRUE_FALSE: "A statement that is either true or false.",
   SHORT_ANSWER: "A word or phrase matched against accepted answers.",
