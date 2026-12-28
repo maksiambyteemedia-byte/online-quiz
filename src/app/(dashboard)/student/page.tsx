@@ -75,7 +75,7 @@ export default async function StudentHomePage({ searchParams }: PageProps<"/stud
           ) : waiting.length > 0 ? (
             `Waiting for an administrator to approve you for ${waiting.map((g) => g.name).join(", ")}.`
           ) : (
-            "You are not in a batch yet. Your administrator can add you."
+            "You are not in a batch yet. Sign out and choose your batch when you sign in, or ask your administrator."
           )
         }
       />

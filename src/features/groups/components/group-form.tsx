@@ -2,21 +2,20 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ComponentProps } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { useFieldId } from "@/hooks/use-field-id";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormAlert } from "@/components/forms/form-alert";
 import { applyFieldErrors } from "@/components/forms/server-errors";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { TextField } from "@/components/forms/text-field";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldGroup } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { groupInputSchema, type GroupInput } from "@/lib/validation/group";
-import { createGroupAction, deleteGroupAction, updateGroupAction } from "../actions";
+import { createGroupAction, updateGroupAction } from "../actions";
+import { DeleteBatchButton } from "./delete-batch-dialog";
 
 export function GroupForm({
   basePath = "/teacher/groups",
@@ -25,6 +24,7 @@ export function GroupForm({
   subjects,
   createdPath = "",
   keptCourses = [],
+  remove,
 }: {
   groupId?: string;
   initial?: GroupInput;
@@ -36,12 +36,13 @@ export function GroupForm({
   subjects: { id: string; code: string; name: string }[];
   /** Courses the batch also has but this user cannot change (archived, or not theirs). */
   keptCourses?: { id: string; code: string }[];
+  /** What the delete button needs to know about an existing batch. */
+  remove?: Pick<ComponentProps<typeof DeleteBatchButton>, "batch" | "targets">;
 }) {
   const router = useRouter();
   const fid = useFieldId();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const form = useForm({
     resolver: zodResolver(groupInputSchema),
     defaultValues: initial ?? {
@@ -152,37 +153,12 @@ export function GroupForm({
         <SubmitButton pending={pending} pendingLabel="Saving…">
           {groupId ? "Save batch" : "Create batch"}
         </SubmitButton>
-        {groupId ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="ml-auto text-destructive"
-            onClick={() => setConfirmDelete(true)}
-          >
-            Delete batch
-          </Button>
+        {remove ? (
+          <div className="ml-auto">
+            <DeleteBatchButton {...remove} listPath={basePath} />
+          </div>
         ) : null}
       </div>
-      {groupId ? (
-        <ConfirmDialog
-          open={confirmDelete}
-          onOpenChange={setConfirmDelete}
-          title="Delete this batch?"
-          description="Students keep their accounts; only the batch and its member list are removed. Batches invited to exams cannot be deleted."
-          confirmLabel="Delete batch"
-          destructive
-          onConfirm={async () => {
-            const result = await deleteGroupAction(groupId);
-            if (!result.ok) {
-              toast.error(result.error);
-              return;
-            }
-            toast.success(result.message ?? "Deleted.");
-            router.push(basePath);
-            router.refresh();
-          }}
-        />
-      ) : null}
     </form>
   );
 }

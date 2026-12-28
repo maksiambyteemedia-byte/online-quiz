@@ -25,6 +25,7 @@ export function ConfirmDialog({
   confirmLabel = "Confirm",
   destructive = false,
   onConfirm,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -33,6 +34,8 @@ export function ConfirmDialog({
   confirmLabel?: string;
   destructive?: boolean;
   onConfirm: () => Promise<void>;
+  /** A choice that belongs to the decision, between the text and the buttons. */
+  children?: ReactNode;
 }) {
   const [pending, startTransition] = useTransition();
   return (
@@ -42,6 +45,7 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <Button

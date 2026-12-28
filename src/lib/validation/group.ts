@@ -20,4 +20,6 @@ export const groupInputSchema = z.object({
 export type GroupInput = z.input<typeof groupInputSchema>;
 
 const id = z.string().min(1).max(64);
+export const deleteGroupSchema = z.object({ groupId: id, targetId: id.nullable() });
+
 export const moveStudentSchema = z.object({ fromGroupId: id, studentId: id, toGroupId: id });
