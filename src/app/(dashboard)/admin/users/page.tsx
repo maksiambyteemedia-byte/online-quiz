@@ -45,7 +45,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   return (
     <>
       <PageHeader
-        title="Users"
+        title={filters.role ? `${ROLE_LABEL[filters.role]}s` : "Users"}
         description="Create teacher and admin accounts, change roles and suspend access."
         actions={
           <Button asChild>
@@ -56,7 +56,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         }
       />
 
+      {/* The key refills the fields when a link opens this page with other filters. */}
       <form
+        key={query(1)}
         method="get"
         action="/admin/users"
         className="mb-4 flex flex-wrap items-end gap-2"
