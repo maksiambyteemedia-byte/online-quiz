@@ -44,7 +44,7 @@ export async function tablesToXlsx(
   sheets: readonly ExportSheet[],
 ): Promise<Uint8Array<ArrayBuffer>> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "ExamFlow";
+  workbook.creator = "KYAU ExamFlow";
   for (const sheet of sheets) {
     const ws = workbook.addWorksheet(sheet.name.slice(0, 31), {
       views: [{ state: "frozen", ySplit: 1 }],

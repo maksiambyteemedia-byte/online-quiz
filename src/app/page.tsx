@@ -4,9 +4,10 @@ import { Suspense } from "react";
 import { EmojiTile } from "@/components/emoji";
 import { Area } from "@/components/layout/area";
 import { Brand } from "@/components/layout/brand";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { Button } from "@/components/ui/button";
 import { getSetting } from "@/features/settings/settings";
-import { APP_NAME, APP_TAGLINE } from "@/lib/config";
+import { UNIVERSITY_NAME } from "@/lib/config";
 
 const FEATURES = [
   {
@@ -82,8 +83,11 @@ async function HeroActions() {
 export default function LandingPage() {
   return (
     <Area name="public" className="flex min-h-dvh flex-col [background-image:var(--area-hero)]">
-      <header className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-5xl items-center justify-between rounded-xl bg-card p-3 pl-4 ring-1 ring-foreground/5">
-        <Brand />
+      <header
+        data-tone="brand"
+        className="flex items-center justify-between gap-2 bg-background px-4 py-3 text-foreground sm:px-6"
+      >
+        <Brand seal />
         <nav aria-label="Account" className="flex items-center gap-2">
           <Button asChild variant="ghost">
             <Link href="/login">Sign in</Link>
@@ -97,14 +101,14 @@ export default function LandingPage() {
       <main id="main" className="flex-1">
         <section className="mx-auto max-w-5xl px-4 pt-12 pb-12 text-center sm:px-6 sm:pt-28">
           <p className="mb-6 inline-flex items-center gap-1.5 rounded-lg bg-(--area-tint) px-3 py-1.5 text-sm font-medium text-primary">
-            Online Examination &amp; Quiz System
+            {UNIVERSITY_NAME}
           </p>
           <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-[-0.025em] text-balance sm:text-6xl sm:leading-[1.2]">
             Run exams online. Get grades in seconds.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-muted-foreground">
-            {APP_TAGLINE} Teachers create an exam for a batch and all its students are invited;
-            students take it and see their auto-graded result.
+            Instant, transparent auto-grading. Teachers create an exam for a batch and all its
+            students are invited; students take it and see their auto-graded result.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Suspense fallback={<SignInButton />}>
@@ -132,9 +136,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t py-8 text-center text-sm text-muted-foreground">
-        {APP_NAME} · University thesis project
-      </footer>
+      <SiteFooter />
     </Area>
   );
 }

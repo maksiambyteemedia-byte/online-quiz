@@ -1,26 +1,42 @@
 "use client";
 
+import {
+  ArchiveIcon,
+  BellIcon,
+  BookOpenIcon,
+  ChartColumnIcon,
+  CircleQuestionMarkIcon,
+  ClipboardCheckIcon,
+  ClipboardListIcon,
+  HouseIcon,
+  SchoolIcon,
+  ScrollTextIcon,
+  SettingsIcon,
+  TrophyIcon,
+  UserIcon,
+  UsersIcon,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Emoji, type EmojiName } from "@/components/emoji";
 import { cn } from "@/lib/utils";
 import type { NavIcon, NavItem } from "./nav-config";
 
-const ICONS: Record<NavIcon, EmojiName> = {
-  dashboard: "house",
-  users: "busts",
-  subjects: "books",
-  groups: "school",
-  reports: "bar-chart",
-  audit: "scroll",
-  settings: "gear",
-  questions: "question",
-  banks: "card-file-box",
-  exams: "memo",
-  grading: "check-mark",
-  results: "trophy",
-  profile: "smiling-face",
-  notifications: "bell",
+const ICONS: Record<NavIcon, LucideIcon> = {
+  dashboard: HouseIcon,
+  users: UsersIcon,
+  subjects: BookOpenIcon,
+  groups: SchoolIcon,
+  reports: ChartColumnIcon,
+  audit: ScrollTextIcon,
+  settings: SettingsIcon,
+  questions: CircleQuestionMarkIcon,
+  banks: ArchiveIcon,
+  exams: ClipboardListIcon,
+  grading: ClipboardCheckIcon,
+  results: TrophyIcon,
+  profile: UserIcon,
+  notifications: BellIcon,
 };
 
 function isActive(pathname: string, href: string, isRoot: boolean): boolean {
@@ -42,6 +58,7 @@ export function SidebarNav({
   const rootHref = items[0]?.href;
 
   const renderItem = (item: NavItem) => {
+    const Icon = ICONS[item.icon];
     const active = isActive(pathname, item.href, item.href === rootHref);
     return (
       <li key={item.href}>
@@ -53,10 +70,10 @@ export function SidebarNav({
             "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
             active
               ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+              : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
           )}
         >
-          <Emoji name={ICONS[item.icon]} size={20} />
+          <Icon className="size-5 shrink-0" aria-hidden />
           {item.label}
         </Link>
       </li>

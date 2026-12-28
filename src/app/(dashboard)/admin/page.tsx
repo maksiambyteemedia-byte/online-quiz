@@ -36,6 +36,7 @@ export default async function AdminOverviewPage() {
   return (
     <>
       <PageHeader
+        welcome
         title={`Welcome, ${user.name.split(" ")[0]}`}
         description="Platform-wide overview."
       />

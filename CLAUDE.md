@@ -86,17 +86,17 @@ the ERD source is `docs/erd.mmd`.
   first, so the build never runs (or freezes) them.
 - If a CSS change does not show up in dev, Turbopack's cache is stale: stop the server and delete
   `.next/dev`.
-- Look (modelled on a Learny-style template): tokens in `globals.css` (#FAFAFA page, white 18px
-  cards, #262626 text, radius scale lg 6px / xl 18px). Inter for body text; Plus Jakarta Sans for
-  the site name and headings (`font-display` / `font-heading`). The logo is the owner's artwork in
-  `public/logo.png` (favicon, `icon.png`, `apple-icon.png` and the email header use it).
-- Area accents: layouts set `data-area` (public, admin, teacher, student, insights = results and
-  analytics, exam) via `components/layout/area.tsx`; the dashboard frame (`data-frame`) and main
-  column (`data-scope`) take the colour through `:has()`. `--primary`, `--ring`, `--sidebar-*`,
-  `--area-tint/-wash/-gradient/-hero` derive from `--area` in `globals.css`; never hard-code accent
+- Look (Phase 32, the owner's KYAU design): green #054a20 bars, gold accents, white 18px cards. Tokens are in
+  `globals.css`: one accent `--area` (green) and `--area-2` (gold); the `data-area` attributes only switch
+  decoration. Header, sidebar and footer are `data-tone="brand"`, which gives any component inside
+  them light text and gold accents. Gold text on white must be `--brand-gold` and large (contrast). Logos:
+  `public/kyau-examflow.png`, `kyau-examflow-on-dark.png` and `kyau-seal.png`, used through
+  `components/layout/brand.tsx`; `logo.png` is for emails; the PDF slip has the seal inlined
+  (`results/pdf/seal.ts`). The seal is a redrawing until the owner supplies the official file. Inter for body
+  text, Plus Jakarta Sans for the name and headings (`font-display` / `font-heading`). Never hard-code accent
   colours in components. Dark mode follows `prefers-color-scheme` (the `dark:` variant). Emoji are Fluent 3D PNGs in
   `public/emoji` (MIT) via `src/components/emoji.tsx`; `StatCard`/`EmptyState` turn the Lucide
-  icon they receive into an emoji (`emojiForIcon`).
+  icon they receive into an emoji (`emojiForIcon`); the menu uses Lucide line icons.
 - Question pictures: `QuestionImage` rows (bytes in Postgres) are uploaded via
   `POST /api/question-images` and re-encoded by `src/lib/images/question-image.ts` (sharp; never
   import it into client code: browser-safe helpers are in `question-image-view.ts`). They are

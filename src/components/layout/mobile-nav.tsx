@@ -5,8 +5,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { AreaName } from "./area";
-import { Brand } from "./brand";
 import type { NavItem } from "./nav-config";
+import { SidebarBrand } from "./sidebar-brand";
 import { SidebarNav } from "./sidebar-nav";
 
 export function MobileNav({
@@ -29,11 +29,16 @@ export function MobileNav({
           <MenuIcon />
         </Button>
       </SheetTrigger>
-      <SheetContent data-area={area} side="left" className="flex w-72 flex-col bg-sidebar p-0">
-        <SheetHeader className="border-b px-4 py-3">
+      <SheetContent
+        data-area={area}
+        data-tone="brand"
+        side="left"
+        className="flex w-72 flex-col overflow-y-auto bg-sidebar p-0 text-sidebar-foreground"
+      >
+        <SheetHeader className="p-0">
           <SheetTitle asChild>
             <div>
-              <Brand href={home} />
+              <SidebarBrand href={home} />
             </div>
           </SheetTitle>
         </SheetHeader>

@@ -11,7 +11,7 @@ describe("parseServerEnv", () => {
     const env = parseServerEnv(base);
     expect(env.EMAIL_PROVIDER).toBe("console");
     expect(env.appUrl).toBe("http://localhost:3000");
-    expect(env.emailFrom).toBe("ExamFlow <no-reply@examflow.test>");
+    expect(env.emailFrom).toBe("KYAU ExamFlow <no-reply@examflow.test>");
   });
 
   it("uses the Vercel production domain when APP_URL is not set", () => {
@@ -32,7 +32,7 @@ describe("parseServerEnv", () => {
     expect(env.SMTP_HOST).toBe("smtp.gmail.com");
     expect(env.SMTP_PORT).toBe(465);
     expect(env.SMTP_PASS).toBe("abcdefghijklmnop");
-    expect(env.emailFrom).toBe("ExamFlow <teacher.school@gmail.com>");
+    expect(env.emailFrom).toBe("KYAU ExamFlow <teacher.school@gmail.com>");
   });
 
   it("keeps an explicit sender and custom server", () => {
@@ -79,7 +79,7 @@ describe("parseServerEnv", () => {
     expect(env.appUrl).toBe("http://localhost:3000");
     expect(env.SMTP_HOST).toBe("smtp.gmail.com");
     expect(env.SMTP_PORT).toBe(465);
-    expect(env.emailFrom).toBe("ExamFlow <teacher.school@gmail.com>");
+    expect(env.emailFrom).toBe("KYAU ExamFlow <teacher.school@gmail.com>");
     expect(() => parseServerEnv({ ...base, EMAIL_PROVIDER: "" })).not.toThrow();
   });
 

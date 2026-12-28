@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ROLE_AREA } from "@/components/layout/area";
 import { Brand } from "@/components/layout/brand";
+import { SidebarBrand } from "@/components/layout/sidebar-brand";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { COMMON_NAV_ITEMS, NAV_ITEMS } from "@/components/layout/nav-config";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
@@ -8,6 +9,7 @@ import { UserMenu } from "@/components/layout/user-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { countUnreadNotifications } from "@/features/notifications/queries";
+import { UNIVERSITY_NAME } from "@/lib/config";
 import { getCurrentUser } from "@/lib/rbac/guards";
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/rbac/permissions";
 
@@ -67,25 +69,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     // data-frame: the sidebar and header take the accent of the area shown inside (globals.css).
     <div data-frame className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-sidebar [background-image:linear-gradient(180deg,var(--area-tint),transparent_16rem)] md:flex">
-        <div className="flex h-16 items-center border-b px-5">
-          <Brand href="/dashboard" />
-        </div>
+      <aside
+        data-tone="brand"
+        className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto bg-sidebar text-sidebar-foreground md:flex"
+      >
+        <SidebarBrand href="/dashboard" />
         <Suspense fallback={<NavSkeleton />}>
           <DesktopNav />
         </Suspense>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-backdrop-filter:bg-background/80 md:px-10">
-          <span
-            aria-hidden
-            className="absolute inset-x-0 top-0 h-[3px] [background-image:var(--area-gradient)]"
-          />
+        <header
+          data-tone="brand"
+          className="sticky top-0 z-30 flex h-16 items-center gap-2 bg-background px-4 text-foreground md:px-10"
+        >
+          <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-primary" />
           <Suspense fallback={<Skeleton className="size-9 md:hidden" />}>
             <MobileNavForUser />
           </Suspense>
           <Brand href="/dashboard" className="md:hidden" />
+          <p className="hidden truncate text-sm font-medium md:block">{UNIVERSITY_NAME}</p>
           <div className="flex-1" />
           <Suspense fallback={<Skeleton className="size-9" />}>
             <NotificationBellForUser />

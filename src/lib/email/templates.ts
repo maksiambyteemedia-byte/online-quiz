@@ -32,9 +32,9 @@ function header(link: string): string {
   const logo = logoUrlFor(link);
   // Decorative image (alt=""): the name next to it is the text, and stays when images are blocked.
   const img = logo
-    ? `<img src="${escapeHtml(logo)}" alt="" width="34" height="30" style="display:inline-block;vertical-align:middle;margin-right:8px;border:0">`
+    ? `<img src="${escapeHtml(logo)}" alt="" width="33" height="30" style="display:inline-block;vertical-align:middle;margin-right:8px;border:0">`
     : "";
-  return `<p style="margin:0 0 20px;font-size:18px;font-weight:700;color:#0b2a6f;line-height:30px">${img}<span style="vertical-align:middle">${escapeHtml(APP_NAME)}</span></p>`;
+  return `<p style="margin:0 0 20px;font-size:18px;font-weight:700;color:#02481e;line-height:30px">${img}<span style="vertical-align:middle">${escapeHtml(APP_NAME)}</span></p>`;
 }
 
 function layout(title: string, bodyHtml: string, link: string): string {
@@ -53,7 +53,7 @@ function layout(title: string, bodyHtml: string, link: string): string {
 }
 
 function button(url: string, label: string): string {
-  return `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${escapeHtml(label)}</a></p>
+  return `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#0b5d2a;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${escapeHtml(label)}</a></p>
 <p style="font-size:13px;color:#555">If the button does not work, paste this link into your browser:<br><span style="word-break:break-all">${escapeHtml(url)}</span></p>`;
 }
 

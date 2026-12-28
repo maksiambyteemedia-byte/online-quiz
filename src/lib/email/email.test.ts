@@ -51,13 +51,13 @@ describe("email templates", () => {
   it("shows the logo from the site the email links to, next to the name", () => {
     const email = passwordResetEmail({ name: "Ana", url: "https://exam.example.org/reset?t=1" });
     expect(email.html).toContain('<img src="https://exam.example.org/logo.png" alt=""');
-    expect(email.html).toContain(">ExamFlow</span>");
+    expect(email.html).toContain(">KYAU ExamFlow</span>");
   });
 
   it("keeps a text-only header when the link is not an absolute web address", () => {
     const email = passwordResetEmail({ name: "Ana", url: "/reset?t=1" });
     expect(email.html).not.toContain("<img");
-    expect(email.html).toContain(">ExamFlow</span>");
+    expect(email.html).toContain(">KYAU ExamFlow</span>");
     expect(verificationEmail({ name: "A", url: "javascript:alert(1)" }).html).not.toContain("<img");
   });
 });

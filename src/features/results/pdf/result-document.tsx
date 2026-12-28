@@ -1,6 +1,6 @@
 import "server-only";
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { APP_NAME } from "@/lib/config";
+import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { APP_NAME, UNIVERSITY_MOTTO, UNIVERSITY_NAME } from "@/lib/config";
 import type { GradeOutcome } from "@/lib/domain/grading";
 import {
   breakdownText,
@@ -10,6 +10,7 @@ import {
   type OutcomeCounts,
 } from "@/lib/results/outcome";
 import { pdfSafe, truncate } from "@/lib/results/pdf-text";
+import { SEAL_PNG } from "./seal";
 
 /** Everything the result slip shows. Built by the route from an allow-listed view. */
 export type ResultSlip = {
@@ -53,12 +54,48 @@ const OUTCOME: Record<GradeOutcome, string> = {
 const INK = "#1d1d1f";
 const MUTED = "#5f5f66";
 const LINE = "#d9d9de";
-const ACCENT = "#3b3bb3";
+const GREEN = "#02481e";
+const GOLD = "#e0a02a";
 
 const styles = StyleSheet.create({
   page: { padding: 40, paddingBottom: 56, fontSize: 10, color: INK, fontFamily: "Helvetica" },
-  brand: { fontSize: 10, color: ACCENT, fontFamily: "Helvetica-Bold" },
-  title: { fontSize: 18, fontFamily: "Helvetica-Bold", marginTop: 6 },
+  frame: {
+    position: "absolute",
+    top: 14,
+    left: 14,
+    right: 14,
+    bottom: 14,
+    borderWidth: 2,
+    borderColor: GOLD,
+  },
+  innerFrame: {
+    position: "absolute",
+    top: 18,
+    left: 18,
+    right: 18,
+    bottom: 18,
+    borderWidth: 1,
+    borderColor: GREEN,
+  },
+  head1: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: GOLD,
+    paddingBottom: 10,
+  },
+  seal: { width: 68, height: 68, marginRight: 14 },
+  university: { fontSize: 20, color: GREEN, fontFamily: "Times-Bold" },
+  motto: { fontSize: 11, color: GREEN, fontFamily: "Times-Italic", marginTop: 3 },
+  heading: {
+    fontSize: 20,
+    color: GREEN,
+    fontFamily: "Times-Bold",
+    textAlign: "center",
+    marginTop: 14,
+  },
+  powered: { fontSize: 9, color: GREEN, textAlign: "center", marginTop: 3 },
+  title: { fontSize: 16, fontFamily: "Helvetica-Bold", marginTop: 14 },
   subtitle: { color: MUTED, marginTop: 2 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16 },
   cell: { width: "50%", marginBottom: 8 },
@@ -92,7 +129,7 @@ const styles = StyleSheet.create({
   small: { color: MUTED, fontSize: 9, marginTop: 2 },
   footer: {
     position: "absolute",
-    bottom: 24,
+    bottom: 28,
     left: 40,
     right: 40,
     flexDirection: "row",
@@ -119,7 +156,18 @@ function ResultDocument({ slip }: { slip: ResultSlip }) {
   return (
     <Document title={pdfSafe(`${slip.examTitle} — ${slip.studentName}`)} author={APP_NAME}>
       <Page size="A4" style={styles.page}>
-        <Text style={styles.brand}>{pdfSafe(APP_NAME)} · Result slip</Text>
+        <View style={styles.frame} fixed />
+        <View style={styles.innerFrame} fixed />
+        <View style={styles.head1}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF image has no alt attribute */}
+          <Image src={SEAL_PNG} style={styles.seal} />
+          <View>
+            <Text style={styles.university}>{UNIVERSITY_NAME}</Text>
+            <Text style={styles.motto}>{UNIVERSITY_MOTTO}</Text>
+          </View>
+        </View>
+        <Text style={styles.heading}>Exam Result</Text>
+        <Text style={styles.powered}>Powered by {APP_NAME}</Text>
         <Text style={styles.title}>{pdfSafe(slip.examTitle)}</Text>
         <Text style={styles.subtitle}>{pdfSafe(slip.subject)}</Text>
 
