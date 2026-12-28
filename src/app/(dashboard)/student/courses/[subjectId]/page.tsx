@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { getStudentCourse } from "@/features/dashboard/queries";
 import {
   groupStudentExams,
-  StudentExamSection,
+  StudentExamCards,
 } from "@/features/exams/components/student-exam-section";
 import { listStudentExams } from "@/features/exams/queries";
 import { requireRole } from "@/lib/rbac/guards";
@@ -25,7 +25,6 @@ export default async function StudentCoursePage({
   ]);
   if (!course) notFound();
   const exams = allExams.filter((e) => e.subject.id === course.id);
-  const { open, upcoming, closed } = groupStudentExams(exams);
 
   return (
     <>
@@ -51,11 +50,7 @@ export default async function StudentCoursePage({
           description="You get a notification when your teacher publishes one."
         />
       ) : (
-        <>
-          <StudentExamSection id="open-heading" title="Open now" exams={open} />
-          <StudentExamSection id="upcoming-heading" title="Upcoming" exams={upcoming} />
-          <StudentExamSection id="closed-heading" title="Past exams" exams={closed} />
-        </>
+        <StudentExamCards exams={groupStudentExams(exams).all} />
       )}
     </>
   );
