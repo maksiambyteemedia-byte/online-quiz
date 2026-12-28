@@ -66,6 +66,15 @@ export default async function AdminGroupPage({ params }: PageProps<"/admin/group
                 subjectIds: courses.filter((c) => editable.has(c.id)).map((c) => c.id),
               }}
               keptCourses={courses.filter((c) => !editable.has(c.id))}
+              remove={{
+                batch: {
+                  id: group.id,
+                  name: group.name,
+                  students: group.members.length,
+                  exams: group._count.assignments,
+                },
+                targets: moveTargets,
+              }}
             />
           </CardContent>
         </Card>

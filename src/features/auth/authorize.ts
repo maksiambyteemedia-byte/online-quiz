@@ -9,6 +9,8 @@ import {
   InvalidCredentialsError,
   LoginRateLimitedError,
 } from "@/lib/auth/errors";
+import { notifyBatchRequest } from "@/features/notifications/notification-service";
+import { notifyAfterResponse } from "@/features/notifications/queue";
 import { checkLoginBatch } from "@/lib/auth/login-batch";
 import { verifyAgainstDummy, verifyPassword } from "@/lib/auth/password";
 import { audit } from "@/lib/server/audit";
@@ -17,6 +19,18 @@ import { db } from "@/lib/server/db";
 import { rateLimit, rateLimitAll, rateLimitKey } from "@/lib/server/rate-limit";
 import { RATE_LIMITS } from "@/lib/server/rate-limit-window";
 import { loginSchema } from "@/lib/validation/auth";
+
+/** Puts a student who is in no batch on the waiting list of the one they chose; false if it is gone. */
+async function askToJoin(studentId: string, groupId: string): Promise<boolean> {
+  const group = await db.group.findUnique({ where: { id: groupId }, select: { id: true } });
+  if (!group) return false;
+  await db.groupMember.createMany({
+    data: [{ groupId, studentId, approvedAt: null }],
+    skipDuplicates: true,
+  });
+  notifyAfterResponse("batch request", () => notifyBatchRequest(db, studentId));
+  return true;
+}
 
 /**
  * Credentials check used by Auth.js. Rate limiting lives *here* (not only in the login
@@ -112,10 +126,11 @@ export async function authorizeCredentials(
     });
     throw new AccountPendingError();
   }
-  const batch = checkLoginBatch(
+  let batch = checkLoginBatch(
     { role: user.role.name, groupIds: user.groupMemberships.map((m) => m.groupId) },
     batchId,
   );
+  if (batch === "join") batch = (await askToJoin(user.id, batchId!)) ? "ok" : "mismatch";
   if (batch !== "ok") {
     await audit({
       actorId: user.id,

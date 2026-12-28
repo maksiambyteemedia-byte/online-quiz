@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DeleteBatchButton } from "@/features/groups/components/delete-batch-dialog";
 import { listAllGroups } from "@/features/groups/queries";
 import { requireRole } from "@/lib/rbac/guards";
 
@@ -20,6 +21,7 @@ export const metadata: Metadata = { title: "Batches" };
 export default async function AdminGroupsPage() {
   await requireRole("ADMIN");
   const groups = await listAllGroups();
+  const targets = groups.map(({ id, code, name }) => ({ id, code, name }));
 
   return (
     <>
@@ -49,6 +51,9 @@ export default async function AdminGroupsPage() {
               <TableHead className="hidden md:table-cell">Created by</TableHead>
               <TableHead className="text-right">Students</TableHead>
               <TableHead className="hidden text-right sm:table-cell">Exams</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Delete</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -77,6 +82,18 @@ export default async function AdminGroupsPage() {
                 <TableCell className="text-right tabular-nums">{g._count.members}</TableCell>
                 <TableCell className="hidden text-right tabular-nums sm:table-cell">
                   {g._count.assignments}
+                </TableCell>
+                <TableCell className="text-right">
+                  <DeleteBatchButton
+                    compact
+                    targets={targets}
+                    batch={{
+                      id: g.id,
+                      name: g.name,
+                      students: g._count.members,
+                      exams: g._count.assignments,
+                    }}
+                  />
                 </TableCell>
               </TableRow>
             ))}

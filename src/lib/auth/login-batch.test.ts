@@ -14,11 +14,11 @@ describe("checkLoginBatch", () => {
     expect(checkLoginBatch(student, undefined)).toBe("required");
   });
 
-  it("lets a student without any batch in, but not with someone else's", () => {
+  it("lets a student without any batch in, asking for the batch they pick", () => {
     const none = { role: "STUDENT", groupIds: [] };
     expect(checkLoginBatch(none, NO_BATCH)).toBe("ok");
     expect(checkLoginBatch(none, undefined)).toBe("ok");
-    expect(checkLoginBatch(none, "g13")).toBe("mismatch");
+    expect(checkLoginBatch(none, "g13")).toBe("join");
   });
 
   it("ignores the batch of teachers and admins", () => {

@@ -15,6 +15,8 @@ export const E2E = {
   /** Approved, but no administrator gave them a course; and a student of their test batch. */
   newTeacherEmail: "e2e-new-teacher@examflow.test",
   batchStudentEmail: "e2e-batch-student@examflow.test",
+  /** The only student of a batch that is deleted during a test. */
+  oldStudentEmail: "e2e-old-student@examflow.test",
   /** Created by the sign-up test, removed again by prepare-db. */
   signupStudentEmail: "e2e-signup-student@examflow.test",
   subjectCode: "CSE-201",
@@ -79,6 +81,8 @@ export type E2EFixture = {
   join: { groupId: string; examId: string };
   /** A batch with one course and one student, created by someone else than the new teacher. */
   flow: { groupId: string; otherSubjectId: string };
+  /** An open exam for the batch that is deleted. */
+  old: { examId: string; examTitle: string };
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */
   invite: { examId: string; examTitle: string };
 };

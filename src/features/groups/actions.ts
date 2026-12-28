@@ -14,7 +14,13 @@ import { failure, parseInput, success, type ActionResult } from "@/lib/server/ac
 import { audit, type AuditAction } from "@/lib/server/audit";
 import { db } from "@/lib/server/db";
 import { getRequestContext } from "@/lib/server/request-context";
-import { groupInputSchema, moveStudentSchema, type GroupInput } from "@/lib/validation/group";
+import {
+  deleteGroupSchema,
+  groupInputSchema,
+  moveStudentSchema,
+  type GroupInput,
+} from "@/lib/validation/group";
+import { deleteBatch } from "./delete-batch";
 import { moveStudent } from "./move-student";
 
 const NOT_FOUND = "This batch no longer exists or you do not manage it.";
@@ -148,20 +154,53 @@ export async function updateGroupAction(groupId: string, input: GroupInput): Pro
   return success(null, "Batch saved.");
 }
 
-export async function deleteGroupAction(groupId: string): Promise<ActionResult> {
+/** Admins delete any batch (see `deleteBatch`); teachers only their own that no exam uses. */
+export async function deleteGroupAction(
+  groupId: string,
+  targetId: string | null = null,
+): Promise<ActionResult> {
   const auth = await authorizeTeacher();
   if (!auth.ok) return auth.result;
+  const ids = deleteGroupSchema.safeParse({ groupId, targetId });
+  if (!ids.success) return failure(NOT_FOUND);
+  const isAdmin = auth.user.role === "ADMIN";
   const group = await db.group.findFirst({
-    where: manageable(auth.user, groupId),
-    select: { code: true, _count: { select: { assignments: true } } },
+    where: manageable(auth.user, ids.data.groupId),
+    select: { _count: { select: { assignments: true } } },
   });
   if (!group) return failure(NOT_FOUND);
-  if (group._count.assignments > 0) {
-    return failure("This batch is invited to exams. Remove those invitations before deleting it.");
+  if (!isAdmin && group._count.assignments > 0) {
+    return failure("This batch is invited to exams. Ask an administrator to delete it.");
   }
-  await db.group.delete({ where: { id: groupId } });
-  await log(auth.user, "group.delete", groupId, { code: group.code });
-  return success(null, "Batch deleted.");
+  const target = isAdmin ? ids.data.targetId : null;
+  const outcome = await deleteBatch(db, { groupId: ids.data.groupId, targetId: target });
+  if (outcome.status === "NOT_FOUND") return failure(NOT_FOUND);
+  if (outcome.status === "NO_TARGET") return failure(MOVE_PROBLEMS.NO_TARGET);
+  await log(auth.user, "group.delete", ids.data.groupId, {
+    code: outcome.code,
+    students: outcome.students,
+    ...(target ? { movedTo: target } : {}),
+  });
+  if (target) notifyBatchOfOpenExams(target);
+  return success(
+    null,
+    outcome.targetName && outcome.students > 0
+      ? `${outcome.name} deleted. ${outcome.students} student${outcome.students === 1 ? " is" : "s are"} now in ${outcome.targetName}.`
+      : `${outcome.name} deleted.`,
+  );
+}
+
+/** New members get the batch's open exams like everyone else. */
+function notifyBatchOfOpenExams(groupId: string) {
+  notifyAfterResponse("exam assigned", async (now) => {
+    const exams = await db.exam.findMany({
+      where: { status: "PUBLISHED", endsAt: { gt: now }, assignments: { some: { groupId } } },
+      select: { id: true },
+    });
+    const ids: string[] = [];
+    for (const exam of exams) ids.push(...(await notifyExamAssigned(db, exam.id, now)));
+    return ids;
+  });
 }
 
 export async function addGroupMembersAction(
@@ -205,16 +244,7 @@ export async function addGroupMembersAction(
   const count = created.count + approved;
   if (count > 0) {
     await log(auth.user, "group.members_add", groupId, { added: count });
-    // New members get the class's open exams like everyone else.
-    notifyAfterResponse("exam assigned", async (now) => {
-      const exams = await db.exam.findMany({
-        where: { status: "PUBLISHED", endsAt: { gt: now }, assignments: { some: { groupId } } },
-        select: { id: true },
-      });
-      const ids: string[] = [];
-      for (const exam of exams) ids.push(...(await notifyExamAssigned(db, exam.id, now)));
-      return ids;
-    });
+    notifyBatchOfOpenExams(groupId);
   }
   const parts = [`Added ${count} student${count === 1 ? "" : "s"}.`];
   if (students.length > count) parts.push(`${students.length - count} already in the batch.`);

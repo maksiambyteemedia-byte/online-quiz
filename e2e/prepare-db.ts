@@ -488,6 +488,38 @@ async function prepare() {
     });
     await db.notification.deleteMany({ where: { userId: batchStudent.id } });
     await db.user.deleteMany({ where: { email: E2E.signupStudentEmail } });
+
+    // A batch with a student and an open exam that a test deletes, and an empty new batch.
+    const oldStudent = await db.user.upsert({
+      where: { email: E2E.oldStudentEmail },
+      update: { status: "ACTIVE", emailVerifiedAt: now },
+      create: {
+        email: E2E.oldStudentEmail,
+        name: "E2E Old Student",
+        passwordHash: await hashPassword(password),
+        roleId: studentRole.id,
+        emailVerifiedAt: now,
+      },
+    });
+    await db.groupMember.deleteMany({ where: { studentId: oldStudent.id } });
+    await db.group.deleteMany({ where: { code: { in: ["E2E-OLD", "E2E-NEW", "E2E-LAST"] } } });
+    const oldBatch = await db.group.create({
+      data: {
+        name: "E2E old batch",
+        code: "E2E-OLD",
+        createdById: teacher.id,
+        members: { create: { studentId: oldStudent.id, approvedAt: now } },
+      },
+    });
+    await db.group.create({
+      data: { name: "E2E new batch", code: "E2E-NEW", createdById: teacher.id },
+    });
+    const oldExamId = await extra("old batch", 180);
+    await db.examAssignment.deleteMany({ where: { examId: oldExamId } });
+    await db.examAssignment.create({
+      data: { examId: oldExamId, groupId: oldBatch.id, assignedById: teacher.id },
+    });
+    const oldExam = await db.exam.findUniqueOrThrow({ where: { id: oldExamId } });
     await db.group.deleteMany({ where: { code: "E2E-FLOW" } });
     const flowBatch = await db.group.create({
       data: {
@@ -526,6 +558,7 @@ async function prepare() {
       closedAttemptId: closedAttempt.id,
       join: { groupId: batch.id, examId: batchExamId },
       flow: { groupId: flowBatch.id, otherSubjectId: otherSubject.id },
+      old: { examId: oldExam.id, examTitle: oldExam.title },
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
     writeFileSync(FIXTURE_PATH, JSON.stringify(fixture, null, 2));
