@@ -1,27 +1,61 @@
-import { CalendarClockIcon, ChevronRightIcon } from "lucide-react";
+import {
+  CalendarClockIcon,
+  ClipboardCheckIcon,
+  ClipboardListIcon,
+  PlayIcon,
+  TrophyIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
+import { CoursePerformance } from "@/features/dashboard/components/course-performance";
 import { getStudentOverview } from "@/features/dashboard/queries";
 import {
   groupStudentExams,
-  StudentExamSection,
+  StudentExamCards,
 } from "@/features/exams/components/student-exam-section";
 import { listStudentExams } from "@/features/exams/queries";
+import { StudentResultsTable } from "@/features/results/components/student-results-table";
+import { listStudentResults } from "@/features/results/queries";
+import { performance } from "@/lib/domain/student-progress";
 import { requireRole } from "@/lib/rbac/guards";
+import { firstParam } from "@/lib/search-params";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "My exams" };
 
-export default async function StudentHomePage() {
+const TABS = [
+  { key: "all", label: "All" },
+  { key: "active", label: "Active" },
+  { key: "upcoming", label: "Upcoming" },
+  { key: "completed", label: "Completed" },
+] as const;
+
+const tabHref = (key: string) => (key === "all" ? "/student" : `/student?tab=${key}`);
+
+export default async function StudentHomePage({ searchParams }: PageProps<"/student">) {
   const user = await requireRole("STUDENT");
   const now = new Date();
+  const tabKey = firstParam(await searchParams, "tab");
+  const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
+  // First, because it closes and marks attempts whose time ran out.
+  const results = await listStudentResults(user.id, now);
   const [{ groups, courses, waiting }, exams] = await Promise.all([
     getStudentOverview(user.id),
     listStudentExams(user.id, now),
   ]);
-  const { open, upcoming, closed } = groupStudentExams(exams);
+  const grouped = groupStudentExams(exams);
+  const progress = performance(
+    results.map((r) => ({
+      examId: r.exam.id,
+      course: r.exam.subject,
+      percentage: r.result?.status === "FINAL" ? Number(r.result.percentage) : null,
+    })),
+  );
+  const inProgress = grouped.active.filter((e) => e.state === "IN_PROGRESS").length;
 
   return (
     <>
@@ -46,50 +80,92 @@ export default async function StudentHomePage() {
         }
       />
 
-      {exams.length === 0 ? (
-        <EmptyState
-          icon={CalendarClockIcon}
-          title="No exams assigned yet"
-          description="When a teacher assigns you an exam it will show up here, with its date and time."
+      <section aria-label="Summary" className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard
+          label="Active exams"
+          value={grouped.active.length}
+          hint={inProgress > 0 ? `${inProgress} in progress` : undefined}
+          icon={PlayIcon}
         />
-      ) : (
-        <>
-          <StudentExamSection id="open-heading" title="Open now" exams={open} />
-          <StudentExamSection id="upcoming-heading" title="Upcoming" exams={upcoming} />
-        </>
-      )}
+        <StatCard label="Upcoming" value={grouped.upcoming.length} icon={CalendarClockIcon} />
+        <StatCard label="Completed" value={grouped.completed.length} icon={ClipboardCheckIcon} />
+        <StatCard
+          label="Average score"
+          value={progress.average === null ? "—" : `${progress.average}%`}
+          hint={
+            progress.exams > 0
+              ? `${progress.exams} exam${progress.exams === 1 ? "" : "s"} marked`
+              : "No results yet"
+          }
+          icon={TrophyIcon}
+        />
+      </section>
 
-      {courses.length > 0 ? (
-        <section aria-labelledby="courses-heading" className="my-8">
-          <h2 id="courses-heading" className="mb-3 text-lg font-medium">
-            My courses
-          </h2>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {courses.map((c) => {
-              const active = [...open, ...upcoming].filter((e) => e.subject.id === c.id).length;
-              return (
-                <li key={c.id}>
+      <section aria-labelledby="exams-heading" className="mb-8">
+        <h2 id="exams-heading" className="mb-3 text-lg font-medium">
+          My exams
+        </h2>
+        {exams.length === 0 ? (
+          <EmptyState
+            icon={CalendarClockIcon}
+            title="No exams assigned yet"
+            description="When a teacher assigns you an exam it will show up here, with its date and time."
+          />
+        ) : (
+          <>
+            <nav aria-label="Exam status" className="mb-4 flex overflow-x-auto border-b">
+              {TABS.map((t) => {
+                const active = t.key === tab.key;
+                return (
                   <Link
-                    href={`/student/courses/${c.id}`}
-                    className="flex h-full items-center justify-between gap-3 rounded-xl border bg-card p-4 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    key={t.key}
+                    href={tabHref(t.key)}
+                    scroll={false}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 shrink-0 items-center border-b-2 px-2.5 text-sm font-medium sm:px-4",
+                      active
+                        ? "border-primary text-foreground"
+                        : "border-transparent text-muted-foreground hover:text-foreground",
+                    )}
                   >
-                    <span className="min-w-0">
-                      <span className="block font-medium wrap-break-word">{c.name}</span>
-                      <span className="block text-sm text-muted-foreground">
-                        {c.code}
-                        {active > 0 ? ` · ${active} open or upcoming` : ""}
-                      </span>
+                    {t.label}{" "}
+                    <span className="ml-1 text-xs text-muted-foreground tabular-nums">
+                      {grouped[t.key].length}
                     </span>
-                    <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
                   </Link>
-                </li>
-              );
-            })}
-          </ul>
+                );
+              })}
+            </nav>
+            {grouped[tab.key].length === 0 ? (
+              <EmptyState icon={ClipboardListIcon} title={`No ${tab.label.toLowerCase()} exams`} />
+            ) : (
+              <StudentExamCards exams={grouped[tab.key]} />
+            )}
+          </>
+        )}
+      </section>
+
+      {results.length > 0 ? (
+        <section aria-labelledby="results-heading" className="mb-8">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="results-heading" className="text-lg font-medium">
+              Previous results
+            </h2>
+            <Link
+              href="/student/results"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+            >
+              See all results
+            </Link>
+          </div>
+          <div className="rounded-xl border bg-card">
+            <StudentResultsTable rows={results.slice(0, 5)} />
+          </div>
         </section>
       ) : null}
 
-      <StudentExamSection id="closed-heading" title="Past exams" exams={closed} />
+      <CoursePerformance courses={courses} byCourse={progress.byCourse} />
     </>
   );
 }

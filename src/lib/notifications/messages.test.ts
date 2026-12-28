@@ -20,13 +20,14 @@ const exam = {
   startsAt: new Date("2026-12-01T03:00:00Z"),
   endsAt: new Date("2026-12-01T05:00:00Z"),
   durationMinutes: 45,
+  marks: "30",
 };
 
 describe("notification messages", () => {
   it("describes an upcoming exam in the system timezone", () => {
     const m = examAssignedMessage(exam, new Date("2026-11-25T00:00:00Z"), "Asia/Dhaka");
     expect(m.title).toBe("New exam: SQL quiz");
-    expect(m.body).toContain("CSE301 · 45 minutes once you start.");
+    expect(m.body).toContain("CSE301 · 30 marks · 45 minutes");
     expect(m.body).toContain("opens Tue, 1 Dec 2026, 09:00 (Asia/Dhaka)");
     expect(m.body).toContain("closes Tue, 1 Dec 2026, 11:00 (Asia/Dhaka)");
     expect(m.link).toBe("/student/exams/e1");

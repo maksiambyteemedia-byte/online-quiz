@@ -118,6 +118,9 @@ the ERD source is `docs/erd.mmd`.
   batch chooses "I am not in a batch yet". `/student` lists the courses of approved batches. Exam questions come only from an uploaded
   file (Phase 26: no form for typing a new one; `QuestionForm` corrects saved questions and AI drafts) and
   are stored in a private "Exam questions" bank.
+- Student dashboard (Phase 33): what an exam is to the student (in progress, not started, completed, missed) and
+  the averages are pure in `src/lib/domain/student-progress.ts`. A submitted exam is completed while its
+  window is still open. Averages use only released, fully marked results, so a hidden score stays hidden.
 - Exam types: `Exam.kind` is MCQ or WRITTEN_MCQ (`src/lib/exams/exam-kind.ts`); null = made before
   kinds existed, any type. It is fixed at publish. A written question's model answer is
   `Question.explanation`. `examQuestionSchema` requires it when writing inside an exam; the bank and

@@ -44,7 +44,13 @@ type ExamInfo = {
   startsAt: Date;
   endsAt: Date;
   durationMinutes: number;
+  /** Total marks as a plain number, e.g. "30". */
+  marks: string;
 };
+
+function marks(n: string): string {
+  return n === "1" ? "1 mark" : `${n} marks`;
+}
 
 function minutes(n: number): string {
   return n === 1 ? "1 minute" : `${n} minutes`;
@@ -61,7 +67,7 @@ export function examAssignedMessage(
       : `It opens ${formatReadable(exam.startsAt, timeZone)} and closes ${formatReadable(exam.endsAt, timeZone)}.`;
   return {
     title: `New exam: ${exam.title}`,
-    body: `${exam.subjectCode} · ${minutes(exam.durationMinutes)} once you start.\n${window}`,
+    body: `${exam.subjectCode} · ${marks(exam.marks)} · ${minutes(exam.durationMinutes)}\n${window}`,
     link: `/student/exams/${exam.id}`,
   };
 }
@@ -69,7 +75,7 @@ export function examAssignedMessage(
 export function examStartingMessage(exam: ExamInfo, timeZone: string): NotificationMessage {
   return {
     title: `Starting soon: ${exam.title}`,
-    body: `${exam.subjectCode} · opens ${formatReadable(exam.startsAt, timeZone)} and closes ${formatReadable(exam.endsAt, timeZone)}.\nYou will have ${minutes(exam.durationMinutes)} once you start.`,
+    body: `${exam.subjectCode} · opens ${formatReadable(exam.startsAt, timeZone)} and closes ${formatReadable(exam.endsAt, timeZone)}.\n${marks(exam.marks)} · ${minutes(exam.durationMinutes)} once you start.`,
     link: `/student/exams/${exam.id}`,
   };
 }

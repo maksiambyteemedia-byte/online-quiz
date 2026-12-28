@@ -4,6 +4,8 @@ import { assignedToStudentWhere, ownedExamWhere } from "@/lib/exams/access";
 import type { ExamAudience } from "@/lib/exams/audience";
 import { currentReviewMode } from "@/lib/exams/constants";
 import { examCourseWhere } from "@/lib/exams/course-access";
+import { finalizeExpiredAttempts } from "@/features/attempts/attempt-service";
+import { canStartAgain, studentExamState } from "@/lib/domain/student-progress";
 import { examPermissions, examPhase } from "@/lib/exams/phase";
 import type { Difficulty, QuestionType } from "@/lib/questions/constants";
 import { visibleBanksWhere } from "@/lib/questions/access";
@@ -446,6 +448,7 @@ export async function getExamAssignments(user: CurrentUser, examId: string, now:
 
 /** Published exams assigned to a student (directly or via a group), newest window first. */
 export async function listStudentExams(studentId: string, now: Date) {
+  await finalizeExpiredAttempts(db, { studentId }, now);
   const exams = await db.exam.findMany({
     where: { status: "PUBLISHED", ...assignedToStudentWhere(studentId) },
     orderBy: { startsAt: "asc" },
@@ -460,16 +463,27 @@ export async function listStudentExams(studentId: string, now: Date) {
       maxAttempts: true,
       status: true,
       subject: { select: { id: true, code: true, name: true } },
-      attempts: { where: { studentId }, select: { id: true, status: true } },
+      attempts: { where: { studentId }, select: { id: true, status: true, submitReason: true } },
     },
   });
-  return exams.map(({ attempts, ...e }) => ({
-    ...e,
-    phase: examPhase(e, now),
-    totalMarks: decimalString(e.totalMarks),
-    attemptsUsed: attempts.length,
-    activeAttemptId: attempts.find((a) => a.status === "IN_PROGRESS")?.id ?? null,
-  }));
+  return exams.map(({ attempts, ...e }) => {
+    const progress = {
+      phase: examPhase(e, now),
+      attemptsUsed: attempts.length,
+      activeAttemptId: attempts.find((a) => a.status === "IN_PROGRESS")?.id ?? null,
+    };
+    return {
+      ...e,
+      ...progress,
+      totalMarks: decimalString(e.totalMarks),
+      state: studentExamState(progress),
+      canStartAgain: canStartAgain({
+        ...progress,
+        maxAttempts: e.maxAttempts,
+        closedForLeaving: attempts.some((a) => a.submitReason === "VIOLATION"),
+      }),
+    };
+  });
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   type NotificationMessage,
 } from "@/lib/notifications/messages";
 import { formatDuration } from "@/lib/domain/timing";
+import { decimalString } from "@/lib/questions/persist";
 import { attemptRelease, isExamWindowOver, isResultReleased } from "@/lib/results/visibility";
 import { sendEmail } from "@/lib/server/email";
 
@@ -88,17 +89,24 @@ const EXAM_INFO = {
   startsAt: true,
   endsAt: true,
   durationMinutes: true,
+  totalMarks: true,
   resultsVisibility: true,
   resultsPublishedAt: true,
   subject: { select: { code: true } },
 } as const;
+
+function examInfo<T extends { subject: { code: string }; totalMarks: { toString(): string } }>(
+  exam: T,
+) {
+  return { ...exam, subjectCode: exam.subject.code, marks: decimalString(exam.totalMarks) };
+}
 
 /** "New exam" for every assigned student of a published exam that has not closed yet. */
 export async function notifyExamAssigned(db: Db, examId: string, now: Date): Promise<string[]> {
   const exam = await db.exam.findUnique({ where: { id: examId }, select: EXAM_INFO });
   if (!exam || exam.status !== "PUBLISHED" || exam.endsAt.getTime() <= now.getTime()) return [];
   const timeZone = await getSetting("app.timezone");
-  const message = examAssignedMessage({ ...exam, subjectCode: exam.subject.code }, now, timeZone);
+  const message = examAssignedMessage(examInfo(exam), now, timeZone);
   const students = await assignedStudents(db, examId);
   return createNotifications(
     db,
@@ -150,7 +158,7 @@ export async function notifyStudentOfOpenExams(
   return createNotifications(
     db,
     exams.map((exam) => ({
-      ...examAssignedMessage({ ...exam, subjectCode: exam.subject.code }, now, timeZone),
+      ...examAssignedMessage(examInfo(exam), now, timeZone),
       userId: student.id,
       type: "EXAM_ASSIGNED",
       dedupeKey: dedupeKeys.examAssigned(exam.id, student.id),
@@ -467,7 +475,7 @@ export async function notifyExamsStartingSoon(db: Db, now: Date): Promise<string
   const timeZone = await getSetting("app.timezone");
   const ids: string[] = [];
   for (const exam of exams) {
-    const message = examStartingMessage({ ...exam, subjectCode: exam.subject.code }, timeZone);
+    const message = examStartingMessage(examInfo(exam), timeZone);
     const students = await assignedStudents(db, exam.id);
     ids.push(
       ...(await createNotifications(

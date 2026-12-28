@@ -46,7 +46,8 @@ test.describe("student takes an exam", () => {
     const fixture = readFixture();
 
     await page.goto("/student");
-    await page.getByRole("link", { name: fixture.examTitle }).click();
+    const card = page.getByRole("article").filter({ hasText: fixture.examTitle });
+    await card.getByRole("link", { name: fixture.examTitle }).click();
     await expect(page.getByRole("heading", { name: fixture.examTitle })).toBeVisible();
     await expectNoSeriousA11yViolations(page, "exam lobby");
 
@@ -119,6 +120,25 @@ test.describe("student takes an exam", () => {
         timeout: 2_000,
       });
     }).toPass({ timeout: 20_000 });
+
+    // The dashboard: completed although the exam is still open, with the score and the average.
+    await page.goto("/student?tab=active");
+    await expect(page.getByRole("link", { name: /^Active/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(card).toHaveCount(0);
+    await page.getByRole("link", { name: /^Completed/ }).click();
+    await expect(card.getByText("Completed", { exact: true })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Start again" })).toBeVisible();
+    await expect(
+      page.getByRole("row", { name: new RegExp(fixture.examTitle) }).first(),
+    ).toContainText("100%");
+    const courses = page.getByRole("region", { name: "My courses and performance" });
+    await expect(courses.getByRole("listitem").filter({ hasText: E2E.subjectCode })).toContainText(
+      /\d+ exams? marked.*%.*average/,
+    );
+    await expectNoSeriousA11yViolations(page, "student dashboard");
     await page.goto(resultPage);
 
     // The result slip is a real PDF.
