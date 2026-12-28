@@ -8,6 +8,7 @@ import {
 import { notifyAfterResponse } from "@/features/notifications/queue";
 import { planCourseChange } from "@/lib/groups/courses";
 import { parseEmailList } from "@/lib/groups/emails";
+import { waitingStudentWhere } from "@/lib/groups/waiting";
 import type { CurrentUser } from "@/lib/rbac/access";
 import { authorizeRequest } from "@/lib/rbac/guards";
 import { failure, parseInput, success, type ActionResult } from "@/lib/server/action-result";
@@ -286,6 +287,77 @@ export async function approveGroupMembersAction(
   return success(null, `Approved ${count} student${count === 1 ? "" : "s"}.`);
 }
 
+/** Admin only: the student is genuine, and belongs to this batch (which may not be what they wrote). */
+export async function approveStudentAction(
+  studentId: string,
+  groupId: string,
+): Promise<ActionResult> {
+  const auth = await authorizeTeacher();
+  if (!auth.ok) return auth.result;
+  if (auth.user.role !== "ADMIN") return failure("Only an administrator can approve students.");
+  const [student, group] = await Promise.all([
+    db.user.findFirst({
+      where: { id: String(studentId), ...waitingStudentWhere() },
+      select: { id: true, name: true },
+    }),
+    db.group.findUnique({ where: { id: String(groupId) }, select: { id: true, name: true } }),
+  ]);
+  if (!student) return failure("This student is no longer waiting. Reload the page.");
+  if (!group) return failure("Choose a batch.");
+  const approvedAt = new Date();
+  await db.$transaction([
+    db.groupMember.deleteMany({
+      where: { studentId: student.id, approvedAt: null, groupId: { not: group.id } },
+    }),
+    db.groupMember.upsert({
+      where: { groupId_studentId: { groupId: group.id, studentId: student.id } },
+      create: { groupId: group.id, studentId: student.id, approvedAt },
+      update: { approvedAt },
+    }),
+  ]);
+  await log(auth.user, "group.members_approve", group.id, { approved: 1, studentId: student.id });
+  notifyAfterResponse("batch approved", (now) => notifyStudentOfOpenExams(db, student.id, now));
+  return success(null, `${student.name} is approved for ${group.name}.`);
+}
+
+/**
+ * Admin only: a fake sign-up. The account is suspended, never deleted, and gives up its student ID
+ * so that the real student can sign up with it.
+ */
+export async function rejectStudentAction(studentId: string): Promise<ActionResult> {
+  const auth = await authorizeTeacher();
+  if (!auth.ok) return auth.result;
+  if (auth.user.role !== "ADMIN") return failure("Only an administrator can reject students.");
+  const student = await db.user.findFirst({
+    where: {
+      id: String(studentId),
+      AND: [waitingStudentWhere(), { groupMemberships: { none: { approvedAt: { not: null } } } }],
+    },
+    select: { id: true, name: true, studentNo: true },
+  });
+  if (!student) {
+    return failure("This student is not waiting, or is already approved for a batch.");
+  }
+  await db.$transaction([
+    db.groupMember.deleteMany({ where: { studentId: student.id, approvedAt: null } }),
+    db.user.update({
+      where: { id: student.id },
+      data: { status: "SUSPENDED", studentNo: null, sessionVersion: { increment: 1 } },
+    }),
+  ]);
+  const { ip, userAgent } = await getRequestContext();
+  await audit({
+    actorId: auth.user.id,
+    action: "user.reject",
+    entityType: "User",
+    entityId: student.id,
+    metadata: { studentNo: student.studentNo },
+    ip,
+    userAgent,
+  });
+  return success(null, `${student.name} is rejected and cannot sign in.`);
+}
+
 export async function removeGroupMemberAction(
   groupId: string,
   studentId: string,
@@ -298,6 +370,11 @@ export async function removeGroupMemberAction(
   });
   if (!group) return failure(NOT_FOUND);
   await db.groupMember.deleteMany({ where: { groupId, studentId } });
+  // Decided: without a batch they are asked again at their next sign-in, not listed as waiting.
+  await db.user.updateMany({
+    where: { id: studentId, groupMemberships: { none: {} } },
+    data: { batchText: null },
+  });
   await log(auth.user, "group.members_remove", groupId, { studentId });
   return success(null, "Student removed from the batch.");
 }

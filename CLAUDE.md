@@ -113,13 +113,19 @@ the ERD source is `docs/erd.mmd`.
   and creates exams in any of its courses (`src/lib/exams/course-access.ts`), but changes only
   batches they created (`/teacher/groups/[groupId]/manage`). `SubjectTeacher` only matters for
   shared question banks and the courses a teacher may add to their own batch. An exam created for a
-  batch gets its `ExamAssignment` at once, so publishing notifies the batch. Students choose
-  their batch from a list at sign-up and again at sign-in, where it must match one of their
-  memberships (`src/lib/auth/login-batch.ts`, checked in `authorizeCredentials`); a student in no
-  batch chooses "I am not in a batch yet", or any batch, which puts them on its waiting list. Deleting a
+  batch gets its `ExamAssignment` at once, so publishing notifies the batch. See
+  "Student ID" below for how students get into a batch. Deleting a
   batch (`src/features/groups/delete-batch.ts`) first assigns its exams to its students one by one. `/student` lists the courses of approved batches. Exam questions come only from an uploaded
   file (Phase 26: no form for typing a new one; `QuestionForm` corrects saved questions and AI drafts) and
   are stored in a private "Exam questions" bank.
+- Student ID (Phase 39): students sign up with a department (`Department`, list in admin Settings), the 16-digit
+  `User.studentNo` (text, leading 0; unique) and their batch in their own words (`User.batchText`). There is no
+  public batch list. `src/lib/groups/batch-text.ts` decides whether the words clearly mean one `Group` (then the
+  student is on its waiting list); otherwise the admin chooses. `/admin/approvals` lists everyone waiting
+  (`waitingStudentWhere`): approve into a batch, or reject (suspends, frees the ID, deletes nothing). Students
+  sign in with ID + written batch (`login-batch.ts`); the email works only while an account has no ID, and
+  `requireStudent` sends such accounts to `/student/details` (not from exam pages). An unconfirmed sign-up
+  does not keep an ID (`claimStudentNo`). Test: `e2e/student-id.spec.ts`.
 - Student dashboard (Phase 33): what an exam is to the student (in progress, not started, completed, missed) and
   the averages are pure in `src/lib/domain/student-progress.ts`. A submitted exam is completed while its
   window is still open. Averages use only released, fully marked results, so a hidden score stays hidden.

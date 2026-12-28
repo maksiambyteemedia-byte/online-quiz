@@ -8,6 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApproveTeacher } from "@/features/admin/components/approve-teacher";
 import { AccountActions, TeacherSubjectsForm } from "@/features/admin/components/user-admin-panel";
+import { updateStudentDetailsAction } from "@/features/admin/actions";
+import { StudentDetailsForm } from "@/features/auth/components/student-details-form";
+import { listDepartments } from "@/features/departments/queries";
 import { getUserDetail } from "@/features/admin/queries";
 import { canChangeRole } from "@/lib/admin/user-policy";
 import { requireRole } from "@/lib/rbac/guards";
@@ -18,7 +21,7 @@ export const metadata: Metadata = { title: "User" };
 export default async function AdminUserPage({ params }: PageProps<"/admin/users/[userId]">) {
   const admin = await requireRole("ADMIN");
   const { userId } = await params;
-  const data = await getUserDetail(userId);
+  const [data, departments] = await Promise.all([getUserDetail(userId), listDepartments()]);
   if (!data) notFound();
   const { user, activity, activeAdmins, subjects, recent } = data;
   const target = {
@@ -131,6 +134,31 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
             </dl>
           </CardContent>
         </Card>
+
+        {user.role.name === "STUDENT" ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2>Student details</h2>
+              </CardTitle>
+              <CardDescription>
+                {user.batchText
+                  ? `Wrote as batch: ${user.batchText}.`
+                  : "The student signs in with this ID."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StudentDetailsForm
+                departments={departments}
+                initial={{
+                  studentNo: user.studentNo ?? "",
+                  departmentId: user.departmentId ?? "",
+                }}
+                save={updateStudentDetailsAction.bind(null, user.id)}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
 
         {user.role.name === "TEACHER" ? (
           <Card>

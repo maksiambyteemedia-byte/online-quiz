@@ -4,12 +4,14 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { CreateUserForm } from "@/features/admin/components/create-user-form";
+import { listDepartments } from "@/features/departments/queries";
 import { requireRole } from "@/lib/rbac/guards";
 
 export const metadata: Metadata = { title: "New user" };
 
 export default async function NewUserPage() {
   await requireRole("ADMIN");
+  const departments = await listDepartments();
   return (
     <>
       <PageHeader
@@ -25,7 +27,7 @@ export default async function NewUserPage() {
       />
       <Card className="max-w-xl">
         <CardContent>
-          <CreateUserForm />
+          <CreateUserForm departments={departments} />
         </CardContent>
       </Card>
     </>

@@ -4,7 +4,9 @@ import { InvalidCredentialsError, LOGIN_ERROR_MESSAGES, loginErrorMessage } from
 describe("login error messages", () => {
   it("never distinguishes an unknown email from a wrong password", () => {
     expect(new InvalidCredentialsError().code).toBe("invalid_credentials");
-    expect(loginErrorMessage("invalid_credentials")).toBe("Incorrect email or password.");
+    expect(loginErrorMessage("invalid_credentials")).toBe(
+      "Incorrect student ID, email or password.",
+    );
   });
 
   it("falls back to the generic message for unknown codes", () => {

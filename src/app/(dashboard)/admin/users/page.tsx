@@ -67,7 +67,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       >
         <div className="flex min-w-48 flex-1 flex-col gap-1">
           <label htmlFor="q" className="text-sm font-medium">
-            Name or email
+            Name, email or student ID
           </label>
           <Input id="q" name="q" defaultValue={filters.q ?? ""} placeholder="Search…" />
         </div>
@@ -125,6 +125,11 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                       {u.name}
                     </Link>
                     <span className="block text-xs break-all text-muted-foreground">{u.email}</span>
+                    {u.studentNo ? (
+                      <span className="block text-xs text-muted-foreground tabular-nums">
+                        ID {u.studentNo}
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell>
                     <Badge variant="secondary">{ROLE_LABEL[u.role.name]}</Badge>

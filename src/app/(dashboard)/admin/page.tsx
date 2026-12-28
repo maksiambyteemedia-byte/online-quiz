@@ -1,5 +1,6 @@
 import {
   BookOpenIcon,
+  ClipboardCheckIcon,
   ClipboardListIcon,
   GraduationCapIcon,
   MailWarningIcon,
@@ -77,8 +78,14 @@ export default async function AdminOverviewPage() {
 
       <section
         aria-label="Activity"
-        className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3"
+        className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
+        <StatCard
+          label="Students to approve"
+          value={overview.waitingStudents}
+          icon={ClipboardCheckIcon}
+          href="/admin/approvals"
+        />
         <StatCard
           label="Exams open now"
           value={overview.openExams}

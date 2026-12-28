@@ -44,7 +44,6 @@ const input = {
   password: "A-long-passw0rd-1",
   confirmPassword: "A-long-passw0rd-1",
   role: "TEACHER" as const,
-  batchId: "",
 };
 const accounts = {
   new: null,

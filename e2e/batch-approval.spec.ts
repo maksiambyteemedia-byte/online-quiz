@@ -44,23 +44,3 @@ test.describe("batch numbers", () => {
     await expect(page.getByText("Batch E2E-JOIN", { exact: false })).toBeVisible();
   });
 });
-
-test.describe("signing up", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
-
-  test("a batch that no longer exists is refused", async ({ page }) => {
-    await page.goto("/register");
-    await page.getByLabel(/name/i).first().fill("E2E Nobody");
-    await page.getByLabel("Email").fill("e2e-nobody@examflow.test");
-    const batch = page.getByLabel("Batch", { exact: true });
-    await batch.selectOption({ index: 1 });
-    await batch.evaluate((select: HTMLSelectElement) => {
-      select.options[1]!.value = "deleted-batch";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await page.getByLabel("Password", { exact: true }).fill("Long-enough-passw0rd!");
-    await page.getByLabel("Confirm password").fill("Long-enough-passw0rd!");
-    await page.getByRole("button", { name: "Create student account" }).click();
-    await expect(page.getByText(/This batch no longer exists/)).toBeVisible();
-  });
-});

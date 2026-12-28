@@ -27,12 +27,21 @@ test("an admin deletes a batch with exams; its students keep them and choose a n
   await expect(admin.getByText("E2E old batch deleted.")).toBeVisible();
   await expect(admin.getByRole("link", { name: "E2E old batch" })).toHaveCount(0);
 
-  // It is gone from sign-up and sign-in; the student picks the new one and waits for approval.
-  await page.goto("/register");
-  const list = page.getByLabel("Batch", { exact: true });
-  await expect(list.getByRole("option", { name: "E2E new batch" })).toHaveCount(1);
-  await expect(list.getByRole("option", { name: "E2E old batch" })).toHaveCount(0);
+  // The student writes the new one and waits for approval. Their account is older than the student
+  // ID: they use the email once, give the ID, and from then on only the ID works.
+  await signIn(page, E2E.oldStudentEmail, "e2e NEW");
+  await expect(page).toHaveURL(/\/student\/details$/);
+  await page.getByRole("combobox", { name: "Department" }).selectOption({ index: 1 });
+  await page.getByRole("textbox", { name: "Student ID" }).fill(E2E.studentNo);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(/Another account already uses this student ID/)).toBeVisible();
+  await page.getByRole("textbox", { name: "Student ID" }).fill(E2E.oldStudentNo);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/student$/);
+  await page.context().clearCookies();
   await signIn(page, E2E.oldStudentEmail, "E2E new batch");
+  await expect(page.getByText("Sign in with your student ID, not your email.")).toBeVisible();
+  await signIn(page, E2E.oldStudentNo, "E2E new batch");
   await expect(page).toHaveURL(/\/student$/);
   await expect(page.getByText(/approve you for E2E new batch/)).toBeVisible();
   // The old batch's exam is still theirs.
@@ -58,7 +67,7 @@ test("an admin deletes a batch with exams; its students keep them and choose a n
   await dialog.getByRole("button", { name: "Delete batch" }).click();
   await expect(admin.getByText(/1 student is now in E2E last batch\./)).toBeVisible();
   await admin.goto(lastBatch);
-  await expect(admin.getByRole("cell", { name: "E2E Old Student", exact: true })).toBeVisible();
+  await expect(admin.getByRole("cell", { name: /^E2E Old Student/ })).toBeVisible();
   await expect(admin.getByRole("button", { name: "Approve E2E Old Student" })).toHaveCount(0);
 
   await admin.getByRole("button", { name: "Delete batch" }).click();

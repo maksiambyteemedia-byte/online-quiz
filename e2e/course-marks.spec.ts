@@ -48,7 +48,7 @@ test("class tests and the final add up to a course total for teacher and student
   await expect(row("E2E Marks Student")).toContainText("No result yet");
   await expect(row("E2E Marks Student")).toContainText("15/30 so far");
 
-  await signIn(student, E2E.marksStudentEmail, BATCH);
+  await signIn(student, E2E.marksStudentNo, BATCH);
   await expect(student).toHaveURL(/\/student$/);
   const card = student.getByRole("listitem").filter({ hasText: "E2E Marks Course" }).last();
   await expect(card).toContainText("15/30 so far");
@@ -73,7 +73,8 @@ test("class tests and the final add up to a course total for teacher and student
   const line = book.worksheets[0]!.getSheetValues().find(
     (r) => Array.isArray(r) && r[1] === "E2E Marks Student",
   ) as unknown[];
-  expect(line.slice(3, 11)).toEqual([20, 80, 60, 15, 42, 57, 100, "yes"]);
+  expect(line[2]).toBe(E2E.marksStudentNo);
+  expect(line.slice(4, 12)).toEqual([20, 80, 60, 15, 42, 57, 100, "yes"]);
 
   // The administrator changes the share; the totals follow.
   await admin.goto(`/admin/subjects/${marks.subjectId}`);

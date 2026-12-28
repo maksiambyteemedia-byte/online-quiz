@@ -37,15 +37,24 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  studentDetailsSchema,
   tokenSchema,
   type ChangePasswordInput,
   type EmailOnlyInput,
   type LoginInput,
   type RegisterInput,
   type ResetPasswordInput,
+  type StudentDetailsInput,
 } from "@/lib/validation/auth";
 import { getSetting } from "@/features/settings/settings";
 import { consumeAuthToken, issueAuthToken } from "./auth-tokens";
+import {
+  batchFor,
+  claimStudentNo,
+  isStudentNoTaken,
+  NO_DEPARTMENT,
+  STUDENT_NO_TAKEN,
+} from "./student-identity";
 
 const REGISTER_MESSAGE =
   "Almost done! We've sent a confirmation link to your email. Open it to activate your account. Not in your inbox? Look in Spam and choose “Not spam”.";
@@ -90,7 +99,8 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
   // Validated first, so mistakes in the form do not use up the limit.
   const parsed = parseInput(registerSchema, input);
   if (!parsed.ok) return parsed.result;
-  const { name, email, password, role, batchId } = parsed.data;
+  const { name, email, password, role } = parsed.data;
+  const student = parsed.data.role === "STUDENT" ? parsed.data : null;
 
   const limit = await rateLimitAll([
     { key: rateLimitKey("register:ip", ip), rule: RATE_LIMITS.registerPerIp },
@@ -98,22 +108,14 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
   ]);
   if (!limit.ok) return failure(rateLimitedMessage(limit.retryAfterSeconds));
 
-  // Students choose their batch (when there are batches).
-  let groupId: string | undefined;
-  if (role === "STUDENT") {
-    const batch = batchId
-      ? await db.group.findUnique({ where: { id: batchId }, select: { id: true } })
-      : null;
-    if (!batch && (batchId || (await db.group.count()) > 0)) {
-      return failure("Please correct the highlighted fields.", {
-        batchId: [
-          batchId
-            ? "This batch no longer exists. Reload the page and choose again."
-            : "Choose your batch",
-        ],
-      });
-    }
-    groupId = batch?.id;
+  if (
+    student &&
+    !(await db.department.findUnique({
+      where: { id: student.departmentId },
+      select: { id: true },
+    }))
+  ) {
+    return failure("Please correct the highlighted fields.", { departmentId: [NO_DEPARTMENT] });
   }
 
   // Hash before the existence check so both branches take the same time.
@@ -122,6 +124,11 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
     where: { email },
     select: { id: true, name: true, emailVerifiedAt: true },
   });
+
+  const taken = () =>
+    failure("Please correct the highlighted fields.", { studentNo: [STUDENT_NO_TAKEN] });
+  if (student && !(await claimStudentNo(db, student.studentNo, existing?.id ?? null)))
+    return taken();
 
   if (existing) {
     // Same response as a fresh sign-up, so the form cannot be used to discover accounts.
@@ -145,6 +152,9 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
     );
   }
 
+  // An administrator decides when the words do not clearly mean one batch.
+  const group = student ? await batchFor(db, student.batch) : null;
+
   const roleRow = await db.role.findUniqueOrThrow({ where: { name: role } });
   let userId: string;
   try {
@@ -156,12 +166,20 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
         roleId: roleRow.id,
         // A teacher cannot sign in until an admin approves (the admin is told after verification).
         ...(role === "TEACHER" ? { approvedAt: null } : {}),
-        ...(groupId ? { groupMemberships: { create: { groupId, approvedAt: null } } } : {}),
+        ...(student
+          ? {
+              studentNo: student.studentNo,
+              departmentId: student.departmentId,
+              batchText: student.batch,
+            }
+          : {}),
+        ...(group ? { groupMemberships: { create: { groupId: group.id, approvedAt: null } } } : {}),
       },
       select: { id: true },
     });
     userId = user.id;
   } catch (error) {
+    if (isStudentNoTaken(error)) return taken();
     // Two simultaneous sign-ups with one email: the unique index wins, answer generically.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return success(null, REGISTER_MESSAGE);
@@ -198,15 +216,15 @@ function registerReply(sent: SendEmailResult): ActionResult {
 export async function loginAction(input: LoginInput): Promise<ActionResult> {
   const parsed = parseInput(loginSchema, input);
   if (!parsed.ok) return parsed.result;
-  const { email, password, batchId, callbackUrl } = parsed.data;
+  const { login, password, batch, callbackUrl } = parsed.data;
 
   try {
     // Rate limiting, password and batch checks and auditing happen inside authorizeCredentials.
     // Auth.js form-encodes this object, so an absent batch must not be sent as "undefined".
     await signIn("credentials", {
-      email,
+      login,
       password,
-      ...(batchId ? { batchId } : {}),
+      ...(batch ? { batch } : {}),
       redirect: false,
     });
   } catch (error) {
@@ -221,10 +239,50 @@ export async function loginAction(input: LoginInput): Promise<ActionResult> {
   }
 
   const user = await db.user.findUnique({
-    where: { email },
+    where: login.includes("@") ? { email: login } : { studentNo: login },
     select: { role: { select: { name: true } } },
   });
   redirect(destinationFor(user?.role.name ?? "STUDENT", callbackUrl));
+}
+
+/** Students whose account is older than the student ID give it once; later only an admin changes it. */
+export async function saveStudentDetailsAction(input: StudentDetailsInput): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (user?.role !== "STUDENT") return failure("Sign in as a student first.");
+  const parsed = parseInput(studentDetailsSchema, input);
+  if (!parsed.ok) return parsed.result;
+  const { studentNo, departmentId } = parsed.data;
+  const current = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: { studentNo: true },
+  });
+  if (current.studentNo && current.studentNo !== studentNo) {
+    return failure("Only an administrator can change your student ID.");
+  }
+  if (!(await db.department.findUnique({ where: { id: departmentId }, select: { id: true } }))) {
+    return failure("Please correct the highlighted fields.", { departmentId: [NO_DEPARTMENT] });
+  }
+  const taken = failure("Please correct the highlighted fields.", {
+    studentNo: [STUDENT_NO_TAKEN],
+  });
+  if (!(await claimStudentNo(db, studentNo, user.id))) return taken;
+  try {
+    await db.user.update({ where: { id: user.id }, data: { studentNo, departmentId } });
+  } catch (error) {
+    if (isStudentNoTaken(error)) return taken;
+    throw error;
+  }
+  const { ip, userAgent } = await getRequestContext();
+  await audit({
+    actorId: user.id,
+    action: "user.details_change",
+    entityType: "User",
+    entityId: user.id,
+    metadata: { studentNo },
+    ip,
+    userAgent,
+  });
+  return success(null, "Saved. From now on, sign in with your student ID.");
 }
 
 export async function logoutAction(): Promise<void> {

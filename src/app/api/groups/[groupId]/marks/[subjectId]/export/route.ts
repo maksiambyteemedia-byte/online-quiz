@@ -37,6 +37,7 @@ export async function GET(
       name: "Course marks",
       columns: [
         { key: "student", header: "Student", width: 24 },
+        { key: "studentNo", header: "Student ID", width: 20 },
         { key: "email", header: "Email", width: 30 },
         { key: "ct1", header: "Class Test 1 (%)", width: 16 },
         { key: "ct2", header: "Class Test 2 (%)", width: 16 },
@@ -49,6 +50,7 @@ export async function GET(
       ],
       rows: data.rows.map(({ student, total }) => ({
         student: student.name,
+        studentNo: student.studentNo,
         email: student.email,
         ct1: percent(total.parts.CLASS_TEST_1),
         ct2: percent(total.parts.CLASS_TEST_2),

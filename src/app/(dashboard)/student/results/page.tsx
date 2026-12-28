@@ -6,12 +6,12 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { StudentResultsTable } from "@/features/results/components/student-results-table";
 import { listStudentResults } from "@/features/results/queries";
-import { requireRole } from "@/lib/rbac/guards";
+import { requireStudent } from "@/features/auth/student-guard";
 
 export const metadata: Metadata = { title: "My results" };
 
 export default async function StudentResultsPage() {
-  const user = await requireRole("STUDENT");
+  const user = await requireStudent();
   const rows = await listStudentResults(user.id, new Date());
 
   return (

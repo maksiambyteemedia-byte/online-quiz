@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { FormAlert } from "@/components/forms/form-alert";
 import { applyFieldErrors } from "@/components/forms/server-errors";
@@ -11,19 +11,22 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { TextField } from "@/components/forms/text-field";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { DepartmentSelect } from "@/features/departments/components/department-select";
+import type { DepartmentOption } from "@/features/departments/queries";
 import { ROLE_LABEL } from "@/lib/rbac/permissions";
-import { createUserSchema, type CreateUserInput } from "@/lib/validation/admin";
+import { createUserSchema } from "@/lib/validation/admin";
 import { createUserAction } from "../actions";
 
-export function CreateUserForm() {
+export function CreateUserForm({ departments }: { departments: DepartmentOption[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
-  const form = useForm<CreateUserInput>({
+  const form = useForm({
     resolver: zodResolver(createUserSchema),
-    defaultValues: { name: "", email: "", role: "TEACHER" },
+    defaultValues: { name: "", email: "", role: "TEACHER", studentNo: "", departmentId: "" },
   });
   const { errors } = form.formState;
+  const role = useWatch({ control: form.control, name: "role" });
 
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
@@ -72,6 +75,24 @@ export function CreateUserForm() {
             Using it also confirms their email address.
           </FieldDescription>
         </Field>
+        {role === "STUDENT" ? (
+          <>
+            <TextField
+              id="studentNo"
+              label="Student ID"
+              inputMode="numeric"
+              autoComplete="off"
+              description="16 digits. The student signs in with it."
+              registration={form.register("studentNo")}
+              error={errors.studentNo?.message}
+            />
+            <DepartmentSelect
+              departments={departments}
+              registration={form.register("departmentId")}
+              error={errors.departmentId?.message}
+            />
+          </>
+        ) : null}
       </FieldGroup>
       <div>
         <SubmitButton pending={pending} pendingLabel="Creating…">

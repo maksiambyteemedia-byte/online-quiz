@@ -9,12 +9,9 @@ import { applyFieldErrors } from "@/components/forms/server-errors";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { PasswordField, TextField } from "@/components/forms/text-field";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
-import { NO_BATCH } from "@/lib/auth/login-batch";
-import type { BatchChoice } from "@/lib/groups/labels";
 import { requiredRoleForPath } from "@/lib/rbac/permissions";
 import { loginSchema } from "@/lib/validation/auth";
 import { loginAction } from "../actions";
-import { BatchSelect } from "./batch-select";
 import { ResendVerification } from "./resend-verification";
 
 const WHO = [
@@ -22,44 +19,43 @@ const WHO = [
   { value: "STAFF", label: "Teacher or admin" },
 ] as const;
 
-/** Students also choose their batch; the server checks it against the account. */
-export function LoginForm({
-  batches,
-  callbackUrl,
-  notice,
-}: {
-  batches: BatchChoice[];
-  callbackUrl?: string;
-  notice?: string;
-}) {
+/** Students use their student ID and write their batch; the server checks it against the account. */
+export function LoginForm({ callbackUrl, notice }: { callbackUrl?: string; notice?: string }) {
   // Someone sent here from a teacher or admin page starts with the right choice.
   const area = requiredRoleForPath(callbackUrl?.split("?")[0] ?? "");
   const [who, setWho] = useState<(typeof WHO)[number]["value"]>(
     area === "TEACHER" || area === "ADMIN" ? "STAFF" : "STUDENT",
   );
-  const askBatch = who === "STUDENT" && batches.length > 0;
+  const isStudent = who === "STUDENT";
   const [pending, startTransition] = useTransition();
-  const [serverError, setServerError] = useState<{ message: string; code?: string } | null>(null);
+  const [serverError, setServerError] = useState<{
+    message: string;
+    code?: string;
+    login?: string;
+  } | null>(null);
   const form = useForm({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "", batchId: "", callbackUrl },
+    defaultValues: { login: "", password: "", batch: "", callbackUrl },
   });
   const { errors } = form.formState;
+  const emailTyped = serverError?.login?.includes("@") ? serverError.login : "";
 
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
-    if (askBatch && !values.batchId) {
-      form.setError("batchId", { type: "required", message: "Choose your batch" });
-      form.setFocus("batchId");
+    if (isStudent && !values.batch) {
+      form.setError("batch", { type: "required", message: "Write your batch" });
+      form.setFocus("batch");
       return;
     }
     startTransition(async () => {
-      const result = await loginAction({ ...values, batchId: askBatch ? values.batchId : "" });
+      const result = await loginAction({ ...values, batch: isStudent ? values.batch : "" });
       // On success the action redirects, so only failures come back here.
       if (result && !result.ok) {
-        setServerError({ message: result.error, code: result.code });
-        // A student used the teacher choice: show the batch list.
-        if (result.code === "batch_required") setWho("STUDENT");
+        setServerError({ message: result.error, code: result.code, login: values.login });
+        // A student used the teacher choice: show the student's fields.
+        if (result.code === "batch_required" || result.code === "student_id_required") {
+          setWho("STUDENT");
+        }
         applyFieldErrors(result, form.setError);
         form.resetField("password");
       }
@@ -72,7 +68,7 @@ export function LoginForm({
       {serverError ? <FormAlert variant="error">{serverError.message}</FormAlert> : null}
       {/* Rendered beside (never inside) the login form: nested <form>s are invalid HTML. */}
       {serverError?.code === "email_not_verified" ? (
-        <ResendVerification defaultEmail={form.getValues("email")} />
+        <ResendVerification defaultEmail={emailTyped} />
       ) : null}
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
@@ -99,19 +95,27 @@ export function LoginForm({
             </div>
           </FieldSet>
           <TextField
-            id="email"
-            label="Email"
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            registration={form.register("email")}
-            error={errors.email?.message}
+            id="login"
+            label={isStudent ? "Student ID" : "Email"}
+            autoComplete="username"
+            autoCapitalize="none"
+            inputMode={isStudent ? "text" : "email"}
+            description={
+              isStudent
+                ? "No student ID on your account yet? Write your email this once."
+                : undefined
+            }
+            registration={form.register("login")}
+            error={errors.login?.message}
           />
-          {askBatch ? (
-            <BatchSelect
-              batches={[...batches, { id: NO_BATCH, label: "I am not in a batch yet" }]}
-              registration={form.register("batchId")}
-              error={errors.batchId?.message}
+          {isStudent ? (
+            <TextField
+              id="batch"
+              label="Batch"
+              autoComplete="off"
+              placeholder="For example 52nd"
+              registration={form.register("batch")}
+              error={errors.batch?.message}
             />
           ) : null}
           <div className="flex flex-col gap-2">

@@ -11,10 +11,10 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { PasswordField, TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
-import type { BatchChoice } from "@/lib/groups/labels";
+import { DepartmentSelect } from "@/features/departments/components/department-select";
+import type { DepartmentOption } from "@/features/departments/queries";
 import { registerSchema, SIGNUP_ROLES, type SignupRole } from "@/lib/validation/auth";
 import { registerAction } from "../actions";
-import { BatchSelect } from "./batch-select";
 
 const ROLE_TEXT: Record<SignupRole, { label: string; hint: string }> = {
   STUDENT: { label: "I am a student", hint: "Take the exams your teachers invite you to." },
@@ -26,10 +26,10 @@ const ROLE_TEXT: Record<SignupRole, { label: string; hint: string }> = {
 
 export function RegisterForm({
   consoleEmail,
-  batches,
+  departments,
 }: {
   consoleEmail: boolean;
-  batches: BatchChoice[];
+  departments: DepartmentOption[];
 }) {
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -41,21 +41,17 @@ export function RegisterForm({
       email: "",
       password: "",
       confirmPassword: "",
-      role: "STUDENT" as SignupRole,
-      batchId: "",
+      role: "STUDENT",
+      studentNo: "",
+      departmentId: "",
+      batch: "",
     },
   });
   const { errors } = form.formState;
   const role = useWatch({ control: form.control, name: "role" });
-  const askBatch = role === "STUDENT" && batches.length > 0;
 
   const onSubmit = form.handleSubmit((values) => {
     setServerError(null);
-    if (askBatch && !values.batchId) {
-      form.setError("batchId", { type: "required", message: "Choose your batch" });
-      form.setFocus("batchId");
-      return;
-    }
     startTransition(async () => {
       const result = await registerAction(values);
       if (result.ok) {
@@ -130,13 +126,32 @@ export function RegisterForm({
           registration={form.register("email")}
           error={errors.email?.message}
         />
-        {askBatch ? (
-          <BatchSelect
-            batches={batches}
-            registration={form.register("batchId")}
-            error={errors.batchId?.message}
-            description="An administrator approves you before you see this batch's exams."
-          />
+        {role === "STUDENT" ? (
+          <>
+            <DepartmentSelect
+              departments={departments}
+              registration={form.register("departmentId")}
+              error={errors.departmentId?.message}
+            />
+            <TextField
+              id="studentNo"
+              label="Student ID"
+              inputMode="numeric"
+              autoComplete="off"
+              description="16 digits, with the 0 at the start. You sign in with it."
+              registration={form.register("studentNo")}
+              error={errors.studentNo?.message}
+            />
+            <TextField
+              id="batch"
+              label="Batch"
+              autoComplete="off"
+              placeholder="For example 52nd"
+              description="An administrator checks your details before you see any exams."
+              registration={form.register("batch")}
+              error={errors.batch?.message}
+            />
+          </>
         ) : null}
         <PasswordField
           id="password"

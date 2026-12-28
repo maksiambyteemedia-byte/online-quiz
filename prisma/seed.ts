@@ -56,6 +56,7 @@ const STUDENT_NAMES = [
 const STUDENTS = STUDENT_NAMES.map((name, i) => ({
   name,
   email: i === 0 ? "student@examflow.test" : `student${i + 1}@examflow.test`,
+  studentNo: `06222101051010${String(i + 1).padStart(2, "0")}`,
 }));
 /** Chance of knowing an easy question, per student (for simulated demo attempts). */
 const ABILITY = [0.8, 0.62, 0.48, 0.92, 0.35, 0.7, 0.57, 0.66, 0.5, 0.74, 0.45, 0.85];
@@ -125,12 +126,25 @@ async function main() {
   const passwordHash = await hashPassword(demoPassword!);
   const verifiedAt = new Date();
   const userIds = new Map<string, string>();
-  const people: Array<{ name: string; email: string; role: RoleName }> = [
+  const people: Array<{
+    name: string;
+    email: string;
+    role: RoleName;
+    studentNo?: string;
+  }> = [
     { ...ADMIN, role: "ADMIN" },
     ...TEACHERS.map((t) => ({ ...t, role: "TEACHER" as const })),
     ...STUDENTS.map((s) => ({ ...s, role: "STUDENT" as const })),
   ];
+  const department = await db.department.upsert({
+    where: { name: "Computer Science & Engineering (CSE)" },
+    update: {},
+    create: { name: "Computer Science & Engineering (CSE)" },
+  });
   for (const person of people) {
+    const student = person.studentNo
+      ? { studentNo: person.studentNo, departmentId: department.id }
+      : {};
     const user = await db.user.upsert({
       where: { email: person.email },
       update: {
@@ -138,8 +152,10 @@ async function main() {
         passwordHash,
         roleId: roleIds.get(person.role)!,
         status: "ACTIVE",
+        ...student,
       },
       create: {
+        ...student,
         name: person.name,
         email: person.email,
         passwordHash,

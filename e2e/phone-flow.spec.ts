@@ -10,7 +10,11 @@ import { signIn } from "./sign-in";
  * teacher creates and publishes an exam there, the student takes it with a photo, the AI marks
  * it, the student is told, and the teacher changes the mark.
  */
-const STUDENT = { email: "student12@examflow.test", name: "Hana Kim" };
+const STUDENT = {
+  email: "student12@examflow.test",
+  name: "Hana Kim",
+  studentNo: "0622210105101012",
+};
 const PHONE = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true };
 
 let server: Server;
@@ -137,7 +141,7 @@ test("admin, teacher and student do everything on a phone", async ({ browser }) 
 
   // ── Student: signs in with the batch, is told, takes the exam ──
   const student = await phone(browser);
-  await signIn(student, STUDENT.email, batch);
+  await signIn(student, STUDENT.studentNo, batch);
   await expect(student).toHaveURL(/\/student$/);
   await expect(student.getByRole("link", { name: new RegExp(course) })).toBeVisible();
   await told(student, exam);
@@ -172,7 +176,7 @@ test("admin, teacher and student do everything on a phone", async ({ browser }) 
       await expect(student.getByText("You are signed out")).toBeVisible();
       await fits(student, "student-signed-out");
       const again = await student.context().newPage();
-      await signIn(again, STUDENT.email, batch);
+      await signIn(again, STUDENT.studentNo, batch);
       await expect(again).toHaveURL(/\/student$/);
       await again.close();
       await expect(student.getByText("You are signed out")).toBeHidden({ timeout: 40_000 });

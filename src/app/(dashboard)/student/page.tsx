@@ -22,7 +22,7 @@ import { listStudentExams } from "@/features/exams/queries";
 import { StudentResultsTable } from "@/features/results/components/student-results-table";
 import { listStudentResults } from "@/features/results/queries";
 import { performance } from "@/lib/domain/student-progress";
-import { requireRole } from "@/lib/rbac/guards";
+import { requireStudent } from "@/features/auth/student-guard";
 import { firstParam } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 
@@ -38,13 +38,13 @@ const TABS = [
 const tabHref = (key: string) => (key === "all" ? "/student" : `/student?tab=${key}`);
 
 export default async function StudentHomePage({ searchParams }: PageProps<"/student">) {
-  const user = await requireRole("STUDENT");
+  const user = await requireStudent();
   const now = new Date();
   const tabKey = firstParam(await searchParams, "tab");
   const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
   // First, because it closes and marks attempts whose time ran out.
   const results = await listStudentResults(user.id, now);
-  const [{ groups, courses, waiting }, exams, totals] = await Promise.all([
+  const [{ groups, courses, waiting, batchText }, exams, totals] = await Promise.all([
     getStudentOverview(user.id),
     listStudentExams(user.id, now),
     getStudentCourseTotals(user.id, now),
@@ -76,8 +76,10 @@ export default async function StudentHomePage({ searchParams }: PageProps<"/stud
             </span>
           ) : waiting.length > 0 ? (
             `Waiting for an administrator to approve you for ${waiting.map((g) => g.name).join(", ")}.`
+          ) : batchText ? (
+            `Waiting for an administrator to check your batch (${batchText}).`
           ) : (
-            "You are not in a batch yet. Sign out and choose your batch when you sign in, or ask your administrator."
+            "You are not in a batch yet. Sign out and write your batch when you sign in, or ask your administrator."
           )
         }
       />

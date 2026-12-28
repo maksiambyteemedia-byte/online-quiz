@@ -1,5 +1,5 @@
 import "server-only";
-import { batchChoices } from "@/lib/groups/labels";
+import { waitingStudentWhere } from "@/lib/groups/waiting";
 import type { CurrentUser } from "@/lib/rbac/access";
 import { db } from "@/lib/server/db";
 import { assignableGroupsWhere } from "@/features/exams/queries";
@@ -47,7 +47,9 @@ export async function getTeacherGroup(user: CurrentUser, groupId: string, now: D
       members: {
         where: APPROVED,
         orderBy: { student: { name: "asc" } },
-        select: { student: { select: { id: true, name: true, email: true } } },
+        select: {
+          student: { select: { id: true, name: true, email: true, studentNo: true } },
+        },
       },
     },
   });
@@ -93,7 +95,17 @@ export async function getGroupForManage(user: CurrentUser, groupId: string) {
         select: {
           joinedAt: true,
           approvedAt: true,
-          student: { select: { id: true, name: true, email: true, status: true } },
+          student: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              status: true,
+              studentNo: true,
+              batchText: true,
+              department: { select: { name: true } },
+            },
+          },
         },
       },
       _count: { select: { assignments: true } },
@@ -130,12 +142,41 @@ export function listMoveTargets(groupId: string) {
   });
 }
 
-/** Every batch by name, for the public sign-up and sign-in forms. */
-export async function listBatchChoices() {
-  return batchChoices(
-    await db.group.findMany({
+/** Students an administrator still has to check, confirmed emails first, and every batch. */
+export async function listWaitingStudents() {
+  const [rows, batches] = await Promise.all([
+    db.user.findMany({
+      where: waitingStudentWhere(),
+      orderBy: { createdAt: "asc" },
+      take: 200,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        studentNo: true,
+        batchText: true,
+        emailVerifiedAt: true,
+        department: { select: { name: true } },
+        groupMemberships: { where: { approvedAt: null }, select: { groupId: true } },
+      },
+    }),
+    db.group.findMany({
       orderBy: [{ name: "asc" }, { code: "asc" }],
       select: { id: true, name: true, code: true },
     }),
-  );
+  ]);
+  const students = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    studentNo: r.studentNo,
+    batchText: r.batchText,
+    department: r.department?.name ?? null,
+    emailConfirmed: r.emailVerifiedAt !== null,
+    groupId: r.groupMemberships[0]?.groupId ?? null,
+  }));
+  students.sort((a, b) => Number(b.emailConfirmed) - Number(a.emailConfirmed));
+  return { students, batches };
 }
+
+export type WaitingStudent = Awaited<ReturnType<typeof listWaitingStudents>>["students"][number];

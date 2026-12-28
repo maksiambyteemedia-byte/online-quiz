@@ -13,6 +13,7 @@ import {
   ScrollTextIcon,
   SettingsIcon,
   TrophyIcon,
+  UserCheckIcon,
   UserIcon,
   UsersIcon,
   type LucideIcon,
@@ -37,6 +38,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   results: TrophyIcon,
   profile: UserIcon,
   notifications: BellIcon,
+  approvals: UserCheckIcon,
 };
 
 function isActive(pathname: string, href: string, isRoot: boolean): boolean {

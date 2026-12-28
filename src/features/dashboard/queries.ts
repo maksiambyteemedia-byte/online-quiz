@@ -1,4 +1,5 @@
 import "server-only";
+import { waitingStudentWhere } from "@/lib/groups/waiting";
 import { db } from "@/lib/server/db";
 
 export async function getAdminOverview(now: Date) {
@@ -8,23 +9,25 @@ export async function getAdminOverview(now: Date) {
     db.attempt.count({ where: { startedAt: { gte: weekAgo } } }),
     db.notification.count({ where: { emailStatus: "FAILED" } }),
   ]);
-  const [byRole, subjects, groups, pendingVerification, recentUsers] = await Promise.all([
-    db.user.groupBy({ by: ["roleId"], _count: { _all: true } }),
-    db.subject.count({ where: { archived: false } }),
-    db.group.count(),
-    db.user.count({ where: { emailVerifiedAt: null } }),
-    db.user.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        createdAt: true,
-        role: { select: { name: true } },
-      },
-    }),
-  ]);
+  const [byRole, subjects, groups, pendingVerification, waitingStudents, recentUsers] =
+    await Promise.all([
+      db.user.groupBy({ by: ["roleId"], _count: { _all: true } }),
+      db.subject.count({ where: { archived: false } }),
+      db.group.count(),
+      db.user.count({ where: { emailVerifiedAt: null } }),
+      db.user.count({ where: waitingStudentWhere() }),
+      db.user.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          createdAt: true,
+          role: { select: { name: true } },
+        },
+      }),
+    ]);
   const roles = await db.role.findMany({ select: { id: true, name: true } });
   const countFor = (name: string) => {
     const role = roles.find((r) => r.name === name);
@@ -37,6 +40,7 @@ export async function getAdminOverview(now: Date) {
     subjects,
     groups,
     pendingVerification,
+    waitingStudents,
     recentUsers,
     openExams,
     attemptsThisWeek,
@@ -71,6 +75,14 @@ export async function getTeacherOverview(teacherId: string) {
   return { bankCount, questionCount, subjects: subjects.map((s) => s.subject), groups };
 }
 
+async function writtenBatch(studentId: string): Promise<string | null> {
+  const row = await db.user.findUnique({
+    where: { id: studentId },
+    select: { batchText: true },
+  });
+  return row?.batchText ?? null;
+}
+
 export async function getStudentOverview(studentId: string) {
   const memberships = await db.groupMember.findMany({
     where: { studentId },
@@ -99,6 +111,8 @@ export async function getStudentOverview(studentId: string) {
     groups: approved,
     courses: [...courses.values()].sort((a, b) => a.code.localeCompare(b.code)),
     waiting: memberships.filter((m) => !m.approvedAt).map((m) => m.group),
+    /** What they wrote as their batch, when no batch was recognised in it yet. */
+    batchText: memberships.length === 0 ? await writtenBatch(studentId) : null,
   };
 }
 

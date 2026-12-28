@@ -39,6 +39,6 @@ test("a waiting teacher whom an admin makes a student can sign in", async ({ pag
   await expect(users.getByText(/Role changed to Student/)).toBeVisible();
   await admin.close();
 
-  await signIn(page, E2E.wrongRoleEmail, "I am not in a batch yet");
-  await expect(page).toHaveURL(/\/student/);
+  await signIn(page, E2E.wrongRoleEmail, "E2E unknown 99");
+  await expect(page).toHaveURL(/\/student\/details$/);
 });

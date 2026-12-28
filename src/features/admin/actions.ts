@@ -7,6 +7,13 @@ import { Prisma } from "@/generated/prisma/client";
 import { issueAuthToken } from "@/features/auth/auth-tokens";
 import { setSetting } from "@/features/settings/settings";
 import { canChangeRole, canSetStatus, INVITE_TTL_DAYS } from "@/lib/admin/user-policy";
+import {
+  claimStudentNo,
+  isStudentNoTaken,
+  NO_DEPARTMENT,
+  STUDENT_NO_TAKEN,
+} from "@/features/auth/student-identity";
+import { studentDetailsSchema, type StudentDetailsInput } from "@/lib/validation/auth";
 import { hashPassword } from "@/lib/auth/password";
 import { inviteEmail, passwordResetEmail } from "@/lib/email/templates";
 import { getEnv } from "@/lib/env";
@@ -93,6 +100,56 @@ async function sendAccessLink(
   return null;
 }
 
+function studentNoTaken(): ActionResult<never> {
+  return failure("Please correct the highlighted fields.", { studentNo: [STUDENT_NO_TAKEN] });
+}
+
+/** What is wrong with an ID and department for this account, or null. */
+async function checkStudentDetails(
+  details: { studentNo: string; departmentId: string },
+  userId: string | null,
+): Promise<ActionResult<never> | null> {
+  const department = await db.department.findUnique({
+    where: { id: details.departmentId },
+    select: { id: true },
+  });
+  if (!department) {
+    return failure("Please correct the highlighted fields.", { departmentId: [NO_DEPARTMENT] });
+  }
+  return (await claimStudentNo(db, details.studentNo, userId)) ? null : studentNoTaken();
+}
+
+/** Corrects a student's ID or department. */
+export async function updateStudentDetailsAction(
+  userId: string,
+  input: StudentDetailsInput,
+): Promise<ActionResult> {
+  const auth = await authorizeAdmin("user:manage");
+  if (!auth.ok) return auth.result;
+  const id = entityIdSchema.safeParse(userId);
+  if (!id.success) return failure(USER_NOT_FOUND);
+  const parsed = parseInput(studentDetailsSchema, input);
+  if (!parsed.ok) return parsed.result;
+  const user = await db.user.findFirst({
+    where: { id: id.data, role: { name: "STUDENT" } },
+    select: { id: true, studentNo: true },
+  });
+  if (!user) return failure(USER_NOT_FOUND);
+  const problem = await checkStudentDetails(parsed.data, user.id);
+  if (problem) return problem;
+  try {
+    await db.user.update({ where: { id: user.id }, data: parsed.data });
+  } catch (error) {
+    if (isStudentNoTaken(error)) return studentNoTaken();
+    throw error;
+  }
+  await log(auth.user, "user.details_change", "User", user.id, {
+    from: user.studentNo,
+    to: parsed.data.studentNo,
+  });
+  return success(null, "Saved.");
+}
+
 export async function createUserAction(
   input: CreateUserInput,
 ): Promise<ActionResult<{ id: string }>> {
@@ -101,6 +158,12 @@ export async function createUserAction(
   const parsed = parseInput(createUserSchema, input);
   if (!parsed.ok) return parsed.result;
   const { name, email, role } = parsed.data;
+  const student =
+    parsed.data.role === "STUDENT"
+      ? { studentNo: parsed.data.studentNo, departmentId: parsed.data.departmentId }
+      : null;
+  const problemWithStudent = student ? await checkStudentDetails(student, null) : null;
+  if (problemWithStudent) return problemWithStudent;
 
   const roleRow = await db.role.findUnique({ where: { name: role }, select: { id: true } });
   if (!roleRow) return failure("Unknown role.");
@@ -109,11 +172,12 @@ export async function createUserAction(
     // Nobody knows this password; the person chooses their own through the invitation.
     const passwordHash = await hashPassword(randomBytes(32).toString("base64url"));
     const user = await db.user.create({
-      data: { name, email, passwordHash, roleId: roleRow.id },
+      data: { name, email, passwordHash, roleId: roleRow.id, ...student },
       select: { id: true },
     });
     userId = user.id;
   } catch (error) {
+    if (isStudentNoTaken(error)) return studentNoTaken();
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return failure("Please correct the highlighted fields.", {
         email: ["An account with this email already exists"],
