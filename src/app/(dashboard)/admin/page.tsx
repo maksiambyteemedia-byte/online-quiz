@@ -42,15 +42,36 @@ export default async function AdminOverviewPage() {
       />
 
       <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
-        <StatCard label="Students" value={overview.students} icon={GraduationCapIcon} />
-        <StatCard label="Teachers" value={overview.teachers} icon={PresentationIcon} />
-        <StatCard label="Courses" value={overview.subjects} icon={BookOpenIcon} />
-        <StatCard label="Batches" value={overview.groups} icon={UsersRoundIcon} />
+        <StatCard
+          label="Students"
+          value={overview.students}
+          icon={GraduationCapIcon}
+          href="/admin/users?role=STUDENT"
+        />
+        <StatCard
+          label="Teachers"
+          value={overview.teachers}
+          icon={PresentationIcon}
+          href="/admin/users?role=TEACHER"
+        />
+        <StatCard
+          label="Courses"
+          value={overview.subjects}
+          icon={BookOpenIcon}
+          href="/admin/subjects"
+        />
+        <StatCard
+          label="Batches"
+          value={overview.groups}
+          icon={UsersRoundIcon}
+          href="/admin/groups"
+        />
         <StatCard
           label="Unverified accounts"
           value={overview.pendingVerification}
           hint="Waiting for email confirmation"
           icon={MailWarningIcon}
+          href="/admin/users?status=UNVERIFIED"
         />
       </section>
 
@@ -58,12 +79,18 @@ export default async function AdminOverviewPage() {
         aria-label="Activity"
         className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3"
       >
-        <StatCard label="Exams open now" value={overview.openExams} icon={ClipboardListIcon} />
+        <StatCard
+          label="Exams open now"
+          value={overview.openExams}
+          icon={ClipboardListIcon}
+          href="/admin/reports"
+        />
         <StatCard
           label="Attempts this week"
           value={overview.attemptsThisWeek}
           hint="Started in the last 7 days"
           icon={PlayIcon}
+          href="/admin/reports"
         />
         <StatCard
           label="Failed emails"
