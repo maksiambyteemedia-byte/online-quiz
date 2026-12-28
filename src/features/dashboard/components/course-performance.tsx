@@ -44,7 +44,7 @@ export function CoursePerformance({
 }: {
   courses: Course[];
   byCourse: ByCourse;
-  /** Class test and final marks per course, where the course has such exams. */
+  /** Class test marks per course, where the course has such exams. */
   totals: Map<string, StudentCourseTotal[]>;
 }) {
   const current = new Set(courses.map((c) => c.id));
@@ -56,8 +56,8 @@ export function CoursePerformance({
         My courses and performance
       </h2>
       <p className="mb-3 text-sm text-muted-foreground">
-        Averages use your best attempt in each exam whose result is out. The course total adds your
-        class tests and final exam.
+        Averages use your best attempt in each exam whose result is out. The class test average
+        appears when both class tests are marked.
       </p>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {courses.map((c) => (

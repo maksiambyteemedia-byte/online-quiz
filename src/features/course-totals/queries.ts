@@ -1,7 +1,12 @@
 import "server-only";
 import { finalizeExpiredAttempts } from "@/features/attempts/attempt-service";
 import { ensureResults } from "@/features/grading/grading-service";
-import { courseTotal, type CountedExam, type CourseTotal } from "@/lib/domain/course-total";
+import {
+  CLASS_TESTS,
+  classTestMarks,
+  type ClassTestMarks,
+  type CountedExam,
+} from "@/lib/domain/course-total";
 import { assignableGroupsWhere } from "@/features/exams/queries";
 import { decimalString } from "@/lib/questions/persist";
 import { attemptRelease, isExamWindowOver } from "@/lib/results/visibility";
@@ -9,14 +14,14 @@ import { db } from "@/lib/server/db";
 
 type ExamRow = Awaited<ReturnType<typeof loadExams>>[number];
 
-/** Exams that count towards a course total, given to these batches or straight to these students. */
+/** Class tests given to these batches or straight to these students. */
 function loadExams(where: { groupIds: string[]; subjectIds: string[]; studentIds: string[] }) {
   const students = { in: where.studentIds };
   const assigned = { OR: [{ groupId: { in: where.groupIds } }, { studentId: students }] };
   return db.exam.findMany({
     where: {
       subjectId: { in: where.subjectIds },
-      courseRole: { not: "OTHER" },
+      courseRole: { in: [...CLASS_TESTS] },
       status: { in: ["PUBLISHED", "ARCHIVED"] },
       assignments: { some: assigned },
     },
@@ -70,10 +75,10 @@ function countedFor(
     }));
 }
 
-export type StudentCourseTotal = { groupId: string; groupName: string; total: CourseTotal };
+export type StudentCourseTotal = { groupId: string; groupName: string; marks: ClassTestMarks };
 
 /**
- * The totals of a student per course, one for each approved batch that takes the course. Call
+ * The class test marks of a student per course, one for each approved batch that takes the course. Call
  * after `listStudentResults`, which closes and marks attempts whose time ran out.
  */
 export async function getStudentCourseTotals(studentId: string, now: Date) {
@@ -109,7 +114,7 @@ export async function getStudentCourseTotals(studentId: string, now: Date) {
       list.push({
         groupId: group.id,
         groupName: group.name,
-        total: courseTotal(counted, subject.classTestPercent),
+        marks: classTestMarks(counted, subject.classTestPercent),
       });
       byCourse.set(subject.id, list);
     }
@@ -118,7 +123,7 @@ export async function getStudentCourseTotals(studentId: string, now: Date) {
 }
 
 /**
- * Every approved student of a batch with their total in one of its courses, whoever made the
+ * Every approved student of a batch with their class test marks in one of its courses, whoever made the
  * exams. Only for teachers (they may open every batch); the caller checks the role.
  */
 export async function getBatchCourseTotals(groupId: string, subjectId: string, now: Date) {
@@ -161,7 +166,7 @@ export async function getBatchCourseTotals(groupId: string, subjectId: string, n
     hasExams: exams.length > 0,
     rows: students.map((student) => ({
       student,
-      total: courseTotal(
+      marks: classTestMarks(
         countedFor(exams, { groupId, subjectId, studentId: student.id }, now),
         course.classTestPercent,
       ),

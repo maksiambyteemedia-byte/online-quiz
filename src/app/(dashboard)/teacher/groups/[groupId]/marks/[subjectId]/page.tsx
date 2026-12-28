@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/table";
 import { PartMark } from "@/features/course-totals/components/part-mark";
 import { getBatchCourseTotals } from "@/features/course-totals/queries";
-import { COURSE_ROLE_LABEL, TOTAL_PARTS, totalText } from "@/lib/domain/course-total";
+import { averageText, CLASS_TESTS, COURSE_ROLE_LABEL } from "@/lib/domain/course-total";
 import { requireRole } from "@/lib/rbac/guards";
 
 export const metadata: Metadata = { title: "Course marks" };
@@ -28,7 +28,6 @@ export default async function CourseMarksPage({
   const data = await getBatchCourseTotals(groupId, subjectId, new Date());
   if (!data) notFound();
   const { batch, course, rows } = data;
-  const share = course.classTestPercent;
 
   return (
     <>
@@ -57,15 +56,15 @@ export default async function CourseMarksPage({
         }
       />
       <p className="mb-4 max-w-prose text-sm text-muted-foreground">
-        The average of the two class tests gives {share} marks and the final exam {100 - share}. An
-        exam that was not taken counts as 0 once it has closed. Results that students cannot see yet
-        are not counted.
+        The average of the two class tests, out of {course.classTestPercent}, appears when both have
+        a result. A test that was not taken counts as 0 once it has closed. Results that students
+        cannot see yet are not counted.
       </p>
       {!data.hasExams ? (
         <EmptyState
           icon={ClipboardListIcon}
-          title="No class test or final exam yet"
-          description="In an exam's settings, choose Class Test 1, Class Test 2 or Final Exam under “Counts as”."
+          title="No class test yet"
+          description="In an exam's settings, choose Class Test 1 or Class Test 2 under “Counts as”."
         />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -78,14 +77,14 @@ export default async function CourseMarksPage({
           <TableHeader>
             <TableRow>
               <TableHead>Student</TableHead>
-              <TableHead>Total</TableHead>
-              {TOTAL_PARTS.map((part) => (
+              <TableHead>Average</TableHead>
+              {CLASS_TESTS.map((part) => (
                 <TableHead key={part}>{COURSE_ROLE_LABEL[part]}</TableHead>
               ))}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map(({ student, total }) => (
+            {rows.map(({ student, marks }) => (
               <TableRow key={student.id}>
                 <TableCell className="min-w-32 whitespace-normal">
                   <span className="block font-medium wrap-break-word">{student.name}</span>
@@ -99,11 +98,11 @@ export default async function CourseMarksPage({
                   </span>
                 </TableCell>
                 <TableCell className="font-medium tabular-nums">
-                  {totalText(total) ?? "—"}
+                  {averageText(marks) ?? "—"}
                 </TableCell>
-                {TOTAL_PARTS.map((part) => (
+                {CLASS_TESTS.map((part) => (
                   <TableCell key={part}>
-                    <PartMark part={total.parts[part]} />
+                    <PartMark part={marks.parts[part]} />
                   </TableCell>
                 ))}
               </TableRow>

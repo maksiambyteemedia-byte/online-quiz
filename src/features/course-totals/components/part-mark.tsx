@@ -1,6 +1,6 @@
 import type { PartResult } from "@/lib/domain/course-total";
 
-/** One class test or the final: "2/10" with its percentage, or why it does not count yet. */
+/** One class test: "2/10" with its percentage, or why it does not count yet. */
 export function PartMark({ part }: { part: PartResult }) {
   switch (part.status) {
     case "SCORED":

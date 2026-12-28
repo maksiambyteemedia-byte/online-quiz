@@ -129,12 +129,13 @@ the ERD source is `docs/erd.mmd`.
 - Student dashboard (Phase 33): what an exam is to the student (in progress, not started, completed, missed) and
   the averages are pure in `src/lib/domain/student-progress.ts`. A submitted exam is completed while its
   window is still open. Averages use only released, fully marked results, so a hidden score stays hidden.
-- Course totals (Phase 37): `Exam.courseRole` says what an exam counts as (class test 1/2, final, other; editable
-  also after attempts), `Subject.classTestPercent` the class tests' share. The rules are pure in
-  `src/lib/domain/course-total.ts`: average of the two class tests, missed = 0 only after closing, hidden or
-  unmarked = not counted. Loading: `src/features/course-totals/queries.ts`, per batch and course; the teacher's
-  table (`/teacher/groups/[groupId]/marks/[subjectId]`) uses the student's release rules and includes exams
-  made by other teachers. Test: `e2e/course-marks.spec.ts`.
+- Class test average (Phases 37 and 41): `Exam.courseRole` says which class test an exam is (editable also after
+  attempts); the university makes the final result itself, so FINAL is no longer offered, shown or counted (old
+  exams keep it). `Subject.classTestPercent` is what the average is out of. The rules are pure in
+  `src/lib/domain/course-total.ts`: an average only when both tests count, missed = 0 only after closing, hidden
+  or unmarked = not counted. Loading: `src/features/course-totals/queries.ts`, per batch and course; the
+  teacher's table (`/teacher/groups/[groupId]/marks/[subjectId]`) uses the student's release rules and includes
+  exams made by other teachers. Test: `e2e/course-marks.spec.ts`.
 - Exam types: `Exam.kind` is MCQ or WRITTEN_MCQ (`src/lib/exams/exam-kind.ts`); null = made before
   kinds existed, any type. It is fixed at publish. A written question's model answer is
   `Question.explanation`. `examQuestionSchema` requires it when writing inside an exam; the bank and

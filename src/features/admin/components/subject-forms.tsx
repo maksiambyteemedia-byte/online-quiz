@@ -85,9 +85,9 @@ export function SubjectForm({
         />
         <TextField
           id="classTestPercent"
-          label="Class tests (%)"
+          label="Class test marks"
           inputMode="numeric"
-          description="Share of the course total for the average of the two class tests. The final exam is the rest."
+          description="The average of the two class tests is shown out of this number, for example 30."
           registration={form.register("classTestPercent")}
           error={errors.classTestPercent?.message}
         />
