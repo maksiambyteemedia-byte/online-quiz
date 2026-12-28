@@ -17,7 +17,7 @@ const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === 
 const settingsShape = {
   /** Optional here only for exams made before kinds existed; creating requires it. */
   kind: z.preprocess(blankToUndefined, z.enum(EXAM_KINDS).optional()),
-  /** What the exam counts as in the course total. */
+  /** Which class test of the course the exam is, if any. */
   courseRole: z.enum(COURSE_ROLES).default("OTHER"),
   title: z.string().trim().min(3, "Give the exam a title (at least 3 characters)").max(L.titleMax),
   instructions: z

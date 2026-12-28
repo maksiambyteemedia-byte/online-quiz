@@ -60,7 +60,7 @@ enum ExamStatus {
   ARCHIVED
 }
 
-/// What an exam counts as in the course total of a batch.
+/// Which class test of a course an exam is. FINAL is no longer offered or counted.
 enum CourseRole {
   CLASS_TEST_1
   CLASS_TEST_2
@@ -229,7 +229,7 @@ model Subject {
   name             String
   description      String?
   archived         Boolean  @default(false)
-  /// Class tests' share of the course total; the final exam is the rest.
+  /// What the average of the two class tests is out of.
   classTestPercent Int      @default(30)
   createdAt        DateTime @default(now())
 

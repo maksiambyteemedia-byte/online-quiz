@@ -165,6 +165,8 @@ function SettingsFormInner({
 }: Props) {
   const router = useRouter();
   const fid = useFieldId();
+  // The university makes the final result, so a final exam stays a choice only where it was saved.
+  const roles = COURSE_ROLES.filter((r) => r !== "FINAL" || initial?.courseRole === "FINAL");
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -365,14 +367,14 @@ function SettingsFormInner({
             disabled={isLocked("courseRole")}
             {...register("courseRole")}
           >
-            {COURSE_ROLES.map((role) => (
+            {roles.map((role) => (
               <NativeSelectOption key={role} value={role}>
                 {COURSE_ROLE_LABEL[role]}
               </NativeSelectOption>
             ))}
           </NativeSelect>
           <FieldDescription>
-            Class tests and the final exam add up to the course total. You can change this later.
+            The two class tests give the class test average. You can change this later.
           </FieldDescription>
         </Field>
 

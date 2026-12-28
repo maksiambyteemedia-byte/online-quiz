@@ -91,7 +91,7 @@ export type E2EFixture = {
   /** A batch with one course and one student, created by someone else than the new teacher. */
   flow: { groupId: string; otherSubjectId: string };
   /** A batch, its course and the closed exam that becomes its final during a test. */
-  marks: { groupId: string; subjectId: string; finalExamId: string };
+  marks: { groupId: string; subjectId: string; testTwoId: string };
   /** An open exam for the batch that is deleted. */
   old: { examId: string; examTitle: string };
   /** An open exam nobody is invited to yet: the teacher invites the E2E student during a test. */

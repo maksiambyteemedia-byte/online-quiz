@@ -592,7 +592,7 @@ async function prepare() {
     });
     const markedExam = async (
       title: string,
-      courseRole: "CLASS_TEST_1" | "CLASS_TEST_2" | "OTHER",
+      courseRole: "CLASS_TEST_1" | "CLASS_TEST_2" | "FINAL",
       score: number,
     ) => {
       // Whole minutes, as the exam form stores them.
@@ -611,8 +611,7 @@ async function prepare() {
           startsAt: startedAt,
           endsAt: new Date(minute - 60 * 60_000),
           totalMarks: "10",
-          // The later final waits for the teacher to release it.
-          resultsVisibility: courseRole === "OTHER" ? "MANUAL" : "IMMEDIATE",
+          resultsVisibility: "IMMEDIATE",
           assignments: { create: { groupId: marksBatch.id, assignedById: teacher.id } },
         },
       });
@@ -645,8 +644,9 @@ async function prepare() {
       return id;
     };
     await markedExam("test one", "CLASS_TEST_1", 2);
-    await markedExam("test two", "CLASS_TEST_2", 8);
-    const finalExamId = await markedExam("final", "OTHER", 6);
+    const testTwoId = await markedExam("test two", "CLASS_TEST_2", 8);
+    // Saved as a final before that choice was taken away: it must not count.
+    await markedExam("final", "FINAL", 6);
 
     const questions: FixtureQuestion[] = picked.map((q) => ({
       type: q.type as FixtureQuestion["type"],
@@ -672,7 +672,7 @@ async function prepare() {
       closedAttemptId: closedAttempt.id,
       join: { groupId: batch.id, examId: batchExamId },
       flow: { groupId: flowBatch.id, otherSubjectId: otherSubject.id },
-      marks: { groupId: marksBatch.id, subjectId: marksCourse.id, finalExamId },
+      marks: { groupId: marksBatch.id, subjectId: marksCourse.id, testTwoId },
       old: { examId: oldExam.id, examTitle: oldExam.title },
       invite: { examId: inviteExam.id, examTitle: inviteExam.title },
     };
