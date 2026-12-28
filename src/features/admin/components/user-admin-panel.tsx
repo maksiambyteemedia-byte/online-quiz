@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useFieldId } from "@/hooks/use-field-id";
 import type { ActionResult } from "@/lib/server/action-result";
 import { ROLE_LABEL, type RoleName } from "@/lib/rbac/permissions";
 import {
@@ -52,16 +53,17 @@ export function AccountActions({
   roleLockedReason: string | null;
 }) {
   const { pending, run } = useRun();
+  const roleId = useFieldId()("role");
   const [newRole, setNewRole] = useState<RoleName>(role);
   const [confirm, setConfirm] = useState<"role" | "status" | null>(null);
 
   return (
     <div className="flex flex-col gap-6">
       <Field>
-        <FieldLabel htmlFor="role">Role</FieldLabel>
+        <FieldLabel htmlFor={roleId}>Role</FieldLabel>
         <div className="flex flex-wrap gap-2">
           <NativeSelect
-            id="role"
+            id={roleId}
             value={newRole}
             disabled={isSelf || roleLockedReason !== null || pending}
             onChange={(e) => setNewRole(e.target.value as RoleName)}

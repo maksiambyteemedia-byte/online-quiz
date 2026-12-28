@@ -166,10 +166,15 @@ export async function notifyStudentOfOpenExams(
   );
 }
 
-/** "New teacher" for every active admin, once a self-registered teacher confirms their email. */
+/** "New teacher" for every active admin, once a teacher who needs approval confirms their email. */
 export async function notifyTeacherSignedUp(db: Db, teacherId: string): Promise<string[]> {
   const teacher = await db.user.findFirst({
-    where: { id: teacherId, role: { name: "TEACHER" }, emailVerifiedAt: { not: null } },
+    where: {
+      id: teacherId,
+      role: { name: "TEACHER" },
+      approvedAt: null,
+      emailVerifiedAt: { not: null },
+    },
     select: { id: true, name: true, email: true },
   });
   if (!teacher) return [];

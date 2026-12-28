@@ -1,5 +1,14 @@
 import "server-only";
-import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import {
+  Document,
+  Font,
+  Image,
+  Page,
+  StyleSheet,
+  Text,
+  View,
+  renderToBuffer,
+} from "@react-pdf/renderer";
 import { APP_NAME, UNIVERSITY_MOTTO, UNIVERSITY_NAME } from "@/lib/config";
 import type { GradeOutcome } from "@/lib/domain/grading";
 import {
@@ -9,7 +18,8 @@ import {
   resultOutcome,
   type OutcomeCounts,
 } from "@/lib/results/outcome";
-import { pdfSafe, truncate } from "@/lib/results/pdf-text";
+import { pdfRuns, truncate } from "@/lib/results/pdf-text";
+import { BANGLA_FONT } from "./bangla-font";
 import { SEAL_PNG } from "./seal";
 
 /** Everything the result slip shows. Built by the route from an allow-listed view. */
@@ -35,6 +45,8 @@ export type ResultSlip = {
     number: number;
     stem: string;
     response: string;
+    /** Photos of handwritten pages. The slip only says how many there are. */
+    photoCount: number;
     awarded: string | null;
     marks: string;
     outcome: GradeOutcome;
@@ -51,6 +63,48 @@ const OUTCOME: Record<GradeOutcome, string> = {
   PENDING: "Awaiting grading",
 };
 
+/** Text sizes that may hold Bangla. */
+const SIZES = { title: 16, normal: 10, small: 9 } as const;
+type Size = keyof typeof SIZES;
+
+for (const size of Object.keys(SIZES))
+  Font.register({ family: `Bangla-${size}`, src: BANGLA_FONT });
+
+/**
+ * Joined Bangla letters (ক্ল, স্ত্র) are drawn as parts that the font moves into place. The renderer
+ * (@react-pdf/render 4.7, still so in 4.7.2) shrinks those moves by fontSize / 1000 once too
+ * often, so the parts land on the next letter. Each size gets its own copy of the font, which
+ * makes up for it. The test "puts the parts of joined letters in place" fails if an update of the
+ * renderer makes this unnecessary.
+ */
+let banglaReady: Promise<unknown> | undefined;
+function prepareBangla(): Promise<unknown> {
+  banglaReady ??= Promise.all(
+    (Object.keys(SIZES) as Size[]).map(async (size) => {
+      const descriptor = { fontFamily: `Bangla-${size}` };
+      await Font.load(descriptor);
+      const font = Font.getFont(descriptor)?.data as
+        | { layout: (...args: unknown[]) => { positions: { xOffset: number; yOffset: number }[] } }
+        | undefined;
+      if (!font) throw new Error("The Bangla font did not load.");
+      const layout = font.layout.bind(font);
+      const factor = 1000 / SIZES[size];
+      font.layout = (...args) => {
+        const run = layout(...args);
+        for (const position of run.positions) {
+          position.xOffset *= factor;
+          position.yOffset *= factor;
+        }
+        return run;
+      };
+    }),
+  ).catch((error: unknown) => {
+    banglaReady = undefined;
+    throw error;
+  });
+  return banglaReady;
+}
+
 const INK = "#1d1d1f";
 const MUTED = "#5f5f66";
 const LINE = "#d9d9de";
@@ -58,7 +112,13 @@ const GREEN = "#02481e";
 const GOLD = "#e0a02a";
 
 const styles = StyleSheet.create({
-  page: { padding: 40, paddingBottom: 56, fontSize: 10, color: INK, fontFamily: "Helvetica" },
+  page: {
+    padding: 40,
+    paddingBottom: 56,
+    fontSize: SIZES.normal,
+    color: INK,
+    fontFamily: "Helvetica",
+  },
   frame: {
     position: "absolute",
     top: 14,
@@ -95,7 +155,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   powered: { fontSize: 9, color: GREEN, textAlign: "center", marginTop: 3 },
-  title: { fontSize: 16, fontFamily: "Helvetica-Bold", marginTop: 14 },
+  title: { fontSize: SIZES.title, fontFamily: "Helvetica-Bold", marginTop: 14 },
   subtitle: { color: MUTED, marginTop: 2 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16 },
   cell: { width: "50%", marginBottom: 8 },
@@ -126,7 +186,7 @@ const styles = StyleSheet.create({
   colQuestion: { flex: 1, paddingRight: 8 },
   colMarks: { width: 64, textAlign: "right" },
   colOutcome: { width: 84, textAlign: "right" },
-  small: { color: MUTED, fontSize: 9, marginTop: 2 },
+  small: { color: MUTED, fontSize: SIZES.small, marginTop: 2 },
   footer: {
     position: "absolute",
     bottom: 28,
@@ -139,11 +199,35 @@ const styles = StyleSheet.create({
   },
 });
 
+/** Text from a person, in any language: Bangla parts are drawn with the Bangla font. */
+function Written({ children, size = "normal" }: { children: string; size?: Size }) {
+  return pdfRuns(children).map((run, i) =>
+    run.bangla ? (
+      <Text key={i} style={{ fontFamily: `Bangla-${size}` }}>
+        {run.text}
+      </Text>
+    ) : (
+      run.text
+    ),
+  );
+}
+
+function answerText(item: { response: string; photoCount: number }): string {
+  const photos =
+    item.photoCount === 0
+      ? null
+      : `${item.photoCount} photo${item.photoCount === 1 ? "" : "s"} of handwritten work`;
+  if (!item.response) return photos ? `(${photos})` : "(blank)";
+  return truncate(item.response, 600) + (photos ? ` (and ${photos})` : "");
+}
+
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.cell}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{pdfSafe(value)}</Text>
+      <Text style={styles.value}>
+        <Written>{value}</Written>
+      </Text>
     </View>
   );
 }
@@ -154,7 +238,7 @@ function ResultDocument({ slip }: { slip: ResultSlip }) {
       resultOutcome({ passed: slip.passed, status: slip.provisional ? "PROVISIONAL" : "FINAL" })
     ];
   return (
-    <Document title={pdfSafe(`${slip.examTitle} — ${slip.studentName}`)} author={APP_NAME}>
+    <Document title={`${slip.examTitle} — ${slip.studentName}`} author={APP_NAME}>
       <Page size="A4" style={styles.page}>
         <View style={styles.frame} fixed />
         <View style={styles.innerFrame} fixed />
@@ -168,8 +252,12 @@ function ResultDocument({ slip }: { slip: ResultSlip }) {
         </View>
         <Text style={styles.heading}>Exam Result</Text>
         <Text style={styles.powered}>Powered by {APP_NAME}</Text>
-        <Text style={styles.title}>{pdfSafe(slip.examTitle)}</Text>
-        <Text style={styles.subtitle}>{pdfSafe(slip.subject)}</Text>
+        <Text style={styles.title}>
+          <Written size="title">{slip.examTitle}</Written>
+        </Text>
+        <Text style={styles.subtitle}>
+          <Written>{slip.subject}</Written>
+        </Text>
 
         <View style={styles.grid}>
           <Field label="Student" value={`${slip.studentName} (${slip.studentEmail})`} />
@@ -213,13 +301,15 @@ function ResultDocument({ slip }: { slip: ResultSlip }) {
               <View key={item.number} style={styles.row} wrap={false}>
                 <Text style={styles.colNo}>{item.number}</Text>
                 <View style={styles.colQuestion}>
-                  <Text>{pdfSafe(truncate(item.stem, 400))}</Text>
+                  <Text>
+                    <Written>{truncate(item.stem, 400)}</Written>
+                  </Text>
                   <Text style={styles.small}>
-                    Answer: {item.response ? pdfSafe(truncate(item.response, 600)) : "(blank)"}
+                    Answer: <Written size="small">{answerText(item)}</Written>
                   </Text>
                   {item.feedback ? (
                     <Text style={styles.small}>
-                      Feedback: {pdfSafe(truncate(item.feedback, 600))}
+                      Feedback: <Written size="small">{truncate(item.feedback, 600)}</Written>
                     </Text>
                   ) : null}
                 </View>
@@ -233,7 +323,7 @@ function ResultDocument({ slip }: { slip: ResultSlip }) {
         ) : null}
 
         <View style={styles.footer} fixed>
-          <Text>{pdfSafe(`Generated ${slip.generatedAt}`)}</Text>
+          <Text>Generated {slip.generatedAt}</Text>
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
       </Page>
@@ -242,6 +332,7 @@ function ResultDocument({ slip }: { slip: ResultSlip }) {
 }
 
 export async function renderResultPdf(slip: ResultSlip): Promise<Uint8Array<ArrayBuffer>> {
+  await prepareBangla();
   const buffer = await renderToBuffer(<ResultDocument slip={slip} />);
   return new Uint8Array(
     buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,

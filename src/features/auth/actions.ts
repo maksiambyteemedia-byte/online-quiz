@@ -27,7 +27,7 @@ import {
 } from "@/lib/server/action-result";
 import { audit } from "@/lib/server/audit";
 import { db } from "@/lib/server/db";
-import { sendEmail } from "@/lib/server/email";
+import { sendEmail, type SendEmailResult } from "@/lib/server/email";
 import { rateLimit, rateLimitAll, rateLimitKey } from "@/lib/server/rate-limit";
 import { RATE_LIMITS } from "@/lib/server/rate-limit-window";
 import { getRequestContext } from "@/lib/server/request-context";
@@ -51,6 +51,8 @@ const REGISTER_MESSAGE =
   "Almost done! We've sent a confirmation link to your email. Open it to activate your account.";
 const EMAIL_LINK_MESSAGE =
   "If an account exists for that email, we've sent a link to it. Check your inbox (and spam folder).";
+const WAITS_FOR_APPROVAL =
+  "An administrator must approve your teacher account before you can sign in. You will get an email when that is done.";
 
 const TOKEN_ERRORS: Record<"invalid" | "used" | "expired", string> = {
   invalid: "This link is invalid. Request a new one.",
@@ -124,7 +126,7 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
   if (existing) {
     // Same response as a fresh sign-up, so the form cannot be used to discover accounts.
     if (existing.emailVerifiedAt) {
-      await sendEmail(
+      const sent = await sendEmail(
         email,
         accountExistsEmail({
           name: existing.name,
@@ -132,14 +134,15 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
           resetUrl: `${getEnv().appUrl}/forgot-password`,
         }),
       );
-    } else {
-      const token = await issueAuthToken(existing.id, "EMAIL_VERIFICATION");
+      return registerReply(sent);
+    }
+    const token = await issueAuthToken(existing.id, "EMAIL_VERIFICATION");
+    return registerReply(
       await sendEmail(
         email,
         verificationEmail({ name: existing.name, url: verificationUrl(token) }),
-      );
-    }
-    return success(null, REGISTER_MESSAGE);
+      ),
+    );
   }
 
   const roleRow = await db.role.findUniqueOrThrow({ where: { name: role } });
@@ -167,7 +170,7 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
   }
 
   const token = await issueAuthToken(userId, "EMAIL_VERIFICATION");
-  await sendEmail(email, verificationEmail({ name, url: verificationUrl(token) }));
+  const sent = await sendEmail(email, verificationEmail({ name, url: verificationUrl(token) }));
   await audit({
     actorId: userId,
     action: "auth.register",
@@ -177,7 +180,17 @@ export async function registerAction(input: RegisterInput): Promise<ActionResult
     ip,
     userAgent,
   });
-  return success(null, REGISTER_MESSAGE);
+  return registerReply(sent);
+}
+
+/**
+ * Never says "sent" when it was not. The words are the same for a new and an existing account.
+ * Signing up again sends a new link, because the account is still unconfirmed.
+ */
+function registerReply(sent: SendEmailResult): ActionResult {
+  return sent.status === "FAILED"
+    ? failure("We could not send the confirmation email. Wait a few minutes, then sign up again.")
+    : success(null, REGISTER_MESSAGE);
 }
 
 // ──────────────────────────────── Login ────────────────────────────────
@@ -231,6 +244,24 @@ export async function logoutAction(): Promise<void> {
 }
 
 // ─────────────────────────── Email verification ───────────────────────────
+
+/**
+ * What follows once an email address is confirmed, by its own link or by a password reset. Returns
+ * whether this is a teacher who still has to wait for an admin.
+ */
+async function afterEmailConfirmed(userId: string): Promise<{ waitsForApproval: boolean }> {
+  // Tell the admins who is waiting for them (each is a no-op for anyone else).
+  notifyAfterResponse("batch request", () => notifyBatchRequest(db, userId));
+  notifyAfterResponse("teacher signed up", () => notifyTeacherSignedUp(db, userId));
+  // A student whose batch was invited before they confirmed gets those exams now.
+  notifyAfterResponse("open exams for a new student", (now) =>
+    notifyStudentOfOpenExams(db, userId, now),
+  );
+  const waiting = await db.user.count({
+    where: { id: userId, role: { name: "TEACHER" }, approvedAt: null },
+  });
+  return { waitsForApproval: waiting > 0 };
+}
 
 export async function verifyEmailAction(rawToken: string, password: string): Promise<ActionResult> {
   const { ip, userAgent } = await getRequestContext();
@@ -290,20 +321,11 @@ export async function verifyEmailAction(rawToken: string, password: string): Pro
     ip,
     userAgent,
   });
-  // A self-registered teacher waits for classes: tell the admins (no-op for anyone else).
-  notifyAfterResponse("batch request", () => notifyBatchRequest(db, result.userId));
-  notifyAfterResponse("teacher signed up", () => notifyTeacherSignedUp(db, result.userId));
-  // A student whose batch was invited before they confirmed gets those exams now.
-  notifyAfterResponse("open exams for a new student", (now) =>
-    notifyStudentOfOpenExams(db, result.userId, now),
-  );
-  const waitingTeacher = await db.user.count({
-    where: { id: result.userId, role: { name: "TEACHER" }, approvedAt: null },
-  });
+  const { waitsForApproval } = await afterEmailConfirmed(result.userId);
   return success(
     null,
-    waitingTeacher > 0
-      ? "Your email is confirmed. An administrator must approve your teacher account before you can sign in. You will get an email when that is done."
+    waitsForApproval
+      ? `Your email is confirmed. ${WAITS_FOR_APPROVAL}`
       : "Your email is confirmed. You can sign in now.",
   );
 }
@@ -394,7 +416,7 @@ export async function resetPasswordAction(input: ResetPasswordInput): Promise<Ac
     await tx.authToken.deleteMany({
       where: { userId: consumed.userId, type: "PASSWORD_RESET", usedAt: null },
     });
-    return consumed;
+    return { ...consumed, confirmedNow: !user?.emailVerifiedAt };
   });
 
   if (!result.ok) return failure(TOKEN_ERRORS[result.reason]);
@@ -406,7 +428,13 @@ export async function resetPasswordAction(input: ResetPasswordInput): Promise<Ac
     ip,
     userAgent,
   });
-  return success(null, "Your password has been changed. Sign in with your new password.");
+  const confirmed = result.confirmedNow ? await afterEmailConfirmed(result.userId) : null;
+  return success(
+    null,
+    confirmed?.waitsForApproval
+      ? `Your password has been changed. ${WAITS_FOR_APPROVAL}`
+      : "Your password has been changed. Sign in with your new password.",
+  );
 }
 
 // ──────────────────────────── Change password ────────────────────────────

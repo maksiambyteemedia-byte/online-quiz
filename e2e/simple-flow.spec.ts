@@ -172,11 +172,25 @@ test.describe("teacher marks it", () => {
     await expect(page.getByText("Waiting for marking", { exact: true })).toBeVisible();
     await expect(page.getByText("Not passed")).toBeHidden();
     await expect(page.getByText("Marked students only; 1 waiting for marking")).toBeVisible();
+
+    // The answer is only a photo: the question was not skipped.
+    await page.goto(`/teacher/exams/${written.examId}/analytics`);
+    const question = page.getByRole("row").filter({ hasText: written.stem });
+    await expect(question.getByRole("cell", { name: "0%", exact: true })).toBeVisible();
   });
 });
 
 test.describe("admin", () => {
   test.use({ storageState: AUTH_FILE.admin });
+
+  test("reports leave out results that still wait for marking", async ({ page }) => {
+    const { written } = readFixture();
+    await page.goto("/admin/reports");
+    const row = page.getByRole("row").filter({ hasText: written.examTitle });
+    // Students, average and pass rate: nobody is marked yet, so no 0%.
+    await expect(row.getByRole("cell", { name: "0", exact: true })).toBeVisible();
+    await expect(row.getByRole("cell", { name: "—", exact: true })).toHaveCount(2);
+  });
 
   test("form labels stay unique after moving between pages", async ({ page }) => {
     // The list page (with its "New class" form) stays hidden in the DOM after a client-side

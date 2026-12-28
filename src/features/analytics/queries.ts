@@ -12,7 +12,7 @@ import {
   topicPerformance,
   type ItemObservation,
 } from "@/lib/domain/analytics";
-import { isAnsweredResponse } from "@/lib/domain/grading";
+import { isAnswered } from "@/lib/domain/grading";
 import { marksToCents } from "@/lib/domain/marks";
 import { readableExamWhere } from "@/lib/exams/access";
 import { examPhase } from "@/lib/exams/phase";
@@ -121,6 +121,7 @@ export async function getExamAnalytics(user: CurrentUser, examId: string, now: D
             gradingStatus: true,
             awardedMarks: true,
             timeSpentMs: true,
+            _count: { select: { photos: true } },
           },
         });
 
@@ -136,7 +137,7 @@ export async function getExamAnalytics(user: CurrentUser, examId: string, now: D
       studentId: studentOf.get(a.attemptId)!,
       awardedCents: pending ? null : marksToCents(a.awardedMarks ?? 0),
       marksCents: marksToCents(question.marks),
-      answered: isAnsweredResponse(response),
+      answered: isAnswered(response, { photoCount: a._count.photos }),
       timeSpentMs: a.timeSpentMs,
       selectedOptionIds: response?.kind === "choice" ? response.optionIds : undefined,
     });

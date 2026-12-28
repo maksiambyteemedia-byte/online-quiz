@@ -1,7 +1,8 @@
 /**
  * The PDF result slip uses the built-in Helvetica font, which can only draw the Windows-1252
- * character set. Text is normalised first (so e.g. full-width digits become ASCII), a few common
- * symbols are mapped to close equivalents, and anything else becomes "?" instead of garbage.
+ * character set, and an embedded font for Bangla. Text is normalised first (so e.g. full-width
+ * digits become ASCII), a few common symbols are mapped to close equivalents, and anything else
+ * becomes "?" instead of garbage.
  */
 const CP1252_EXTRA = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
 
@@ -33,6 +34,26 @@ export function pdfSafe(text: string): string {
   return Array.from(text.normalize("NFKC").replace(/\r\n?/g, "\n"))
     .map((ch) => REPLACEMENTS[ch] ?? (ch === "\t" ? " " : printable(ch) ? ch : "?"))
     .join("");
+}
+
+/** Bangla letters, signs and digits, the danda (।, ॥), and the joiners between letters. */
+const BANGLA_RUN = /[\u0980-\u09ff\u0964\u0965][\u0980-\u09ff\u0964\u0965\u200c\u200d]*/g;
+
+export type PdfRun = { text: string; bangla: boolean };
+
+/** Splits text by the font that has to draw it. */
+export function pdfRuns(text: string): PdfRun[] {
+  const clean = text.normalize("NFKC");
+  const runs: PdfRun[] = [];
+  let end = 0;
+  for (const match of clean.matchAll(BANGLA_RUN)) {
+    if (match.index > end)
+      runs.push({ text: pdfSafe(clean.slice(end, match.index)), bangla: false });
+    runs.push({ text: match[0], bangla: true });
+    end = match.index + match[0].length;
+  }
+  if (end < clean.length) runs.push({ text: pdfSafe(clean.slice(end)), bangla: false });
+  return runs;
 }
 
 /** Cuts long text at a word boundary, adding an ellipsis. */

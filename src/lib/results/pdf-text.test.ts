@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pdfSafe, truncate } from "./pdf-text";
+import { pdfRuns, pdfSafe, truncate } from "./pdf-text";
 
 describe("pdfSafe", () => {
   it("keeps Latin text, accents and Windows-1252 punctuation", () => {
@@ -14,6 +14,22 @@ describe("pdfSafe", () => {
   it("replaces characters the font cannot draw and keeps newlines", () => {
     expect(pdfSafe("Hello 世界\r\nnext\tline")).toBe("Hello ??\nnext line");
     expect(pdfSafe("smile 😀")).toBe("smile ?");
+  });
+});
+
+describe("pdfRuns", () => {
+  it("separates Bangla from text the built-in font draws", () => {
+    expect(pdfRuns("ক্লাস = class, ১০।")).toEqual([
+      { text: "ক্লাস", bangla: true },
+      { text: " = class, ", bangla: false },
+      { text: "১০।", bangla: true },
+    ]);
+    expect(pdfRuns("plain 世")).toEqual([{ text: "plain ?", bangla: false }]);
+    expect(pdfRuns("")).toEqual([]);
+  });
+
+  it("keeps a joiner inside its word", () => {
+    expect(pdfRuns("র\u200d্যাম")).toEqual([{ text: "র\u200d্যাম", bangla: true }]);
   });
 });
 
