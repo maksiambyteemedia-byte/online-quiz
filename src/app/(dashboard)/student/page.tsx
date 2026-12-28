@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
+import { getStudentCourseTotals } from "@/features/course-totals/queries";
 import { CoursePerformance } from "@/features/dashboard/components/course-performance";
 import { getStudentOverview } from "@/features/dashboard/queries";
 import {
@@ -43,9 +44,10 @@ export default async function StudentHomePage({ searchParams }: PageProps<"/stud
   const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
   // First, because it closes and marks attempts whose time ran out.
   const results = await listStudentResults(user.id, now);
-  const [{ groups, courses, waiting }, exams] = await Promise.all([
+  const [{ groups, courses, waiting }, exams, totals] = await Promise.all([
     getStudentOverview(user.id),
     listStudentExams(user.id, now),
+    getStudentCourseTotals(user.id, now),
   ]);
   const grouped = groupStudentExams(exams);
   const progress = performance(
@@ -165,7 +167,7 @@ export default async function StudentHomePage({ searchParams }: PageProps<"/stud
         </section>
       ) : null}
 
-      <CoursePerformance courses={courses} byCourse={progress.byCourse} />
+      <CoursePerformance courses={courses} byCourse={progress.byCourse} totals={totals} />
     </>
   );
 }

@@ -88,6 +88,7 @@ export function examPermissions(exam: ExamTimes, attemptCount: number, now: Date
 
 /** Fields that stay editable after students have started (none can change a grade). */
 export const LIMITED_EDITABLE_FIELDS = [
+  "courseRole",
   "title",
   "instructions",
   "endsAt",
@@ -98,6 +99,7 @@ export const LIMITED_EDITABLE_FIELDS = [
 
 export const SETTING_LABEL: Record<keyof ExamSettings, string> = {
   kind: "Exam type",
+  courseRole: "Counts as",
   title: "Title",
   instructions: "Instructions",
   durationMinutes: "Duration",

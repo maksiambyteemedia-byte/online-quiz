@@ -142,6 +142,7 @@ export async function getSubjectDetail(subjectId: string) {
         name: true,
         description: true,
         archived: true,
+        classTestPercent: true,
         teachers: { select: { teacherId: true } },
         topics: {
           orderBy: { name: "asc" },

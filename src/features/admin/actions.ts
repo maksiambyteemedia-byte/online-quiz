@@ -318,6 +318,7 @@ export async function createSubjectAction(
         code: parsed.data.code,
         name: parsed.data.name,
         description: parsed.data.description ?? null,
+        classTestPercent: parsed.data.classTestPercent,
       },
       select: { id: true },
     });
@@ -347,6 +348,7 @@ export async function updateSubjectAction(
         code: parsed.data.code,
         name: parsed.data.name,
         description: parsed.data.description ?? null,
+        classTestPercent: parsed.data.classTestPercent,
       },
     });
     if (count === 0) return failure("Unknown course.");

@@ -39,6 +39,7 @@ import {
   REVIEW_MODE_LABEL,
 } from "@/lib/exams/constants";
 import { EXAM_KIND_HINT, EXAM_KIND_LABEL, EXAM_KINDS, type ExamKind } from "@/lib/exams/exam-kind";
+import { COURSE_ROLES, COURSE_ROLE_LABEL, type CourseRole } from "@/lib/domain/course-total";
 import { LIMITED_EDITABLE_FIELDS, type SettingsLock } from "@/lib/exams/phase";
 import { createExamSchema, examSettingsSchema } from "@/lib/validation/exam";
 import { createExamAction, updateExamSettingsAction } from "../actions";
@@ -47,6 +48,7 @@ import type { NewExamChoices } from "../queries";
 /** Settings as plain values; dates are ISO instants. */
 export type SettingsValues = {
   kind: ExamKind | "";
+  courseRole: CourseRole;
   title: string;
   instructions: string;
   durationMinutes: string;
@@ -71,6 +73,7 @@ const NO_CHOICES: NewExamChoices = { batches: [], courses: [] };
 export function defaultSettings(now: Date): SettingsValues {
   return {
     kind: "",
+    courseRole: "OTHER",
     title: "",
     instructions: "",
     durationMinutes: "60",
@@ -255,8 +258,8 @@ function SettingsFormInner({
       {lock === "limited" ? (
         <p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
           <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Students have started this exam, so only the title, instructions, end time (extend only),
-          attempts (increase only) and result settings can change.
+          Students have started this exam, so only what it counts as, the title, instructions, end
+          time (extend only), attempts (increase only) and result settings can change.
         </p>
       ) : null}
       {answersShown ? (
@@ -353,6 +356,25 @@ function SettingsFormInner({
             {errors.kind?.message ? <FieldError>{errors.kind.message}</FieldError> : null}
           </FieldSet>
         )}
+
+        <Field>
+          <FieldLabel htmlFor={fid("courseRole")}>Counts as{lockIcon("courseRole")}</FieldLabel>
+          <NativeSelect
+            id={fid("courseRole")}
+            className="w-full"
+            disabled={isLocked("courseRole")}
+            {...register("courseRole")}
+          >
+            {COURSE_ROLES.map((role) => (
+              <NativeSelectOption key={role} value={role}>
+                {COURSE_ROLE_LABEL[role]}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <FieldDescription>
+            Class tests and the final exam add up to the course total. You can change this later.
+          </FieldDescription>
+        </Field>
 
         <Field data-invalid={errors.title ? true : undefined}>
           <FieldLabel htmlFor={fid("title")}>Title{lockIcon("title")}</FieldLabel>

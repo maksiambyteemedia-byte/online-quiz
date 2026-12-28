@@ -89,6 +89,7 @@ function toSettings(
 ): ExamSettings {
   return {
     kind: exam.kind ?? undefined,
+    courseRole: exam.courseRole,
     title: exam.title,
     instructions: exam.instructions ?? undefined,
     durationMinutes: exam.durationMinutes,
@@ -109,6 +110,7 @@ function toSettings(
 function settingsData(s: ExamSettings) {
   return {
     kind: s.kind ?? null,
+    courseRole: s.courseRole,
     title: s.title,
     instructions: s.instructions ?? null,
     durationMinutes: s.durationMinutes,

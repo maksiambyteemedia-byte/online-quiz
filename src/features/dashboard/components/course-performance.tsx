@@ -1,5 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
+import { CourseTotalSummary } from "@/features/course-totals/components/course-total-summary";
+import type { StudentCourseTotal } from "@/features/course-totals/queries";
 import type { performance } from "@/lib/domain/student-progress";
 
 type Course = { id: string; code: string; name: string };
@@ -38,9 +40,12 @@ function CourseBody({ course, stats }: { course: Course; stats: ReturnType<ByCou
 export function CoursePerformance({
   courses,
   byCourse,
+  totals,
 }: {
   courses: Course[];
   byCourse: ByCourse;
+  /** Class test and final marks per course, where the course has such exams. */
+  totals: Map<string, StudentCourseTotal[]>;
 }) {
   const current = new Set(courses.map((c) => c.id));
   const former = [...byCourse.values()].map((s) => s.course).filter((c) => !current.has(c.id));
@@ -51,7 +56,8 @@ export function CoursePerformance({
         My courses and performance
       </h2>
       <p className="mb-3 text-sm text-muted-foreground">
-        Averages use your best attempt in each exam whose result is out.
+        Averages use your best attempt in each exam whose result is out. The course total adds your
+        class tests and final exam.
       </p>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {courses.map((c) => (
@@ -61,6 +67,7 @@ export function CoursePerformance({
               className="block h-full rounded-xl border bg-card p-4 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <CourseBody course={c} stats={byCourse.get(c.id)} />
+              <CourseTotalSummary totals={totals.get(c.id) ?? []} />
               <span className="mt-3 flex items-center gap-1 text-sm font-medium text-primary">
                 See exams <ChevronRightIcon className="size-4" aria-hidden />
               </span>

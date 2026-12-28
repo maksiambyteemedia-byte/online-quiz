@@ -25,6 +25,15 @@ export const subjectSchema = z.object({
     .max(1000)
     .optional()
     .transform((v) => (v ? v : undefined)),
+  /** Class tests' share of the course total. An empty field is an error, not 0. */
+  classTestPercent: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.coerce
+      .number({ message: "Enter a number from 0 to 100" })
+      .int("Use a whole number")
+      .min(0, "Cannot be negative")
+      .max(100, "At most 100%"),
+  ),
 });
 export type SubjectInput = z.input<typeof subjectSchema>;
 
