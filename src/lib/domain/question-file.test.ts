@@ -28,6 +28,7 @@ describe("reading MCQs", () => {
       modelAnswer: "",
       marks: "2",
       problems: [],
+      pictures: [],
     });
   });
 
@@ -178,4 +179,57 @@ it("a question without problems passes the check used when saving", () => {
     });
     expect(parsed.error?.issues ?? []).toEqual([]);
   }
+});
+
+describe("papers that do not follow the template", () => {
+  const lines = (text: string) => text.split("\n").map((t) => ({ text: t, wrapped: true }));
+
+  it("takes a) b) that ask something for parts, and the marks from the title or the heading", () => {
+    const { questions, leftOut } = readQuestionLines(
+      lines(
+        "Section A: MCQ — 2 Marks\nAnswer all questions. Each question carries 1 mark.\n1. Which one?\nA. FCFS\nB. SJF\nSection C: Written — 5 Marks\nEach question carries 3 marks.\n8. CPU Scheduling (2 Marks)\nStudy the chart:\na) What is it?\nb) Identify the order.\n9. Deadlock\na) Define it.\n— End of Questions —",
+      ),
+    );
+    expect(questions.map((q) => [q.type, q.marks])).toEqual([
+      ["SINGLE_CHOICE", "1"],
+      ["ESSAY", "2"],
+      ["ESSAY", "3"],
+    ]);
+    expect(questions[1]!.stem).toBe(
+      "CPU Scheduling\nStudy the chart:\na) What is it?\nb) Identify the order.",
+    );
+    expect(questions[2]!.stem).toBe("Deadlock\na) Define it.");
+    expect(leftOut).toContain("— End of Questions —");
+  });
+
+  it("keeps an MCQ whose choices are questions when it has a key", () => {
+    expect(one("1. Best question? [1]\nA. Why?\nB. How?\nAnswer: A").type).toBe("SINGLE_CHOICE");
+  });
+
+  it("drops a (5) after the question only when the heading gives the same marks", () => {
+    const stem = (n: number) =>
+      readQuestionLines(lines(`Each question carries ${n} marks.\n1. Define it. (5)`)).questions[0]!
+        .stem;
+    expect([stem(5), stem(2)]).toEqual(["Define it.", "Define it. (5)"]);
+  });
+
+  it("does not carry the marks of one section into the next", () => {
+    const { questions } = readQuestionLines(
+      lines("Section A\nEach question carries 1 mark.\n1. Why?\nSection B\n2. How?"),
+    );
+    expect(questions.map((q) => q.marks)).toEqual(["1", ""]);
+  });
+
+  it("gives a picture to the question it stands under, and leaves page headers out", () => {
+    const picture = { kind: "docx", path: "word/media/a.png" } as const;
+    const { questions, leftOut } = readQuestionLines([
+      { text: "", picture },
+      { text: "1. Look [1]" },
+      { text: "", picture },
+      { text: "UNIVERSITY", aside: true },
+      { text: "Model answer: So" },
+    ]);
+    expect(questions[0]).toMatchObject({ stem: "Look", modelAnswer: "So", pictures: [picture] });
+    expect(leftOut).toEqual(["UNIVERSITY"]);
+  });
 });

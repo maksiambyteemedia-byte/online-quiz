@@ -25,10 +25,24 @@ export type FileQuestion = {
   marks: string;
   /** Must be fixed before saving. */
   problems: string[];
+  /** Where in the file its pictures are; the browser cuts them out and uploads them. */
+  pictures: FilePicture[];
 };
 
+/** A place on a PDF page (in PDF points, y upwards) or a picture stored inside a Word file. */
+export type FilePicture =
+  | { kind: "pdf"; page: number; box: [left: number, bottom: number, right: number, top: number] }
+  | { kind: "docx"; path: string };
+
 /** `wrapped`: the line may continue the one above it (PDF), so it is joined with a space. */
-export type FileLine = { text: string; wrapped?: boolean };
+export type FileLine = {
+  text: string;
+  wrapped?: boolean;
+  /** A picture that stands here instead of text. */
+  picture?: FilePicture;
+  /** A page header or footer: never part of a question. */
+  aside?: boolean;
+};
 
 export const MAX_FILE_QUESTIONS = 200;
 
@@ -58,6 +72,19 @@ const MARKS_TAG = new RegExp(
   "iu",
 );
 
+/** "Answer all questions. Each question carries 2 marks." above the questions of a section. */
+const EACH_MARKS =
+  /(?:each|every|all)\s+(?:questions?|mcqs?|items?)\s+(?:carr(?:y|ies)|is\s+worth|has|have)\s+(?:equal\s+marks?\s*[:(]?\s*)?(\d+(?:\.\d+)?)\s*marks?\b/i;
+const INSTRUCTION = new RegExp(
+  `^[([]?(?:(?:please\\s+)?(?:answer|attempt|choose|select|tick)\\b[^.:;]{0,80}[.:;,]\\s*)?${EACH_MARKS.source}`,
+  "i",
+);
+const END_OF_PAPER =
+  /^[\s*_–—-]*(?:(?:the\s+)?end(?:\s+of\s+(?:the\s+)?(?:questions?|question\s+paper|paper|exam(?:ination)?))?|p\.?\s?t\.?\s?o\.?|please\s+turn\s+over|(?:best\s+of|good)\s+luck)[\s.!*_–—-]*$/i;
+/** A part of a written question asks something; the choices of an MCQ do not. */
+const ASKS =
+  /\?\s*(?:[([].*[)\]])?$|^(?:what|why|how|when|where|which|who|define|explain|identify|describe|calculate|compute|draw|write|compare|discuss|list|state|show|prove|find|determine|mention|differentiate|distinguish|derive|design|give|name|convert|construct|solve|evaluate|justify|illustrate|analy[sz]e|outline|briefly)\b/i;
+
 /** Bangla digits as ASCII, for reading numbers only; the text itself is never changed. */
 const asciiDigits = (text: string) =>
   text.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
@@ -80,8 +107,11 @@ type Label =
   | { kind: "option"; index: number; rest: string }
   | { kind: "answer" | "modelAnswer"; rest: string }
   | { kind: "marks"; value: string }
-  | { kind: "section" }
+  | { kind: "section"; each: string }
   | { kind: "text" };
+
+/** Whether a line starts something of its own, so that it cannot be a word inside a drawing. */
+export const startsItem = (text: string) => label(tidy(text)).kind !== "text";
 
 function label(text: string): Label {
   // Digits are replaced one for one, so positions in `text` and `plain` are the same.
@@ -95,7 +125,9 @@ function label(text: string): Label {
   if (m) return { kind: "answer", rest: rest(m[1]!) };
   m = MARKS_LINE.exec(plain);
   if (m) return { kind: "marks", value: m[1]! };
-  if (SECTION.test(plain)) return { kind: "section" };
+  if (SECTION.test(plain) || INSTRUCTION.test(plain)) {
+    return { kind: "section", each: EACH_MARKS.exec(plain)?.[1] ?? "" };
+  }
   m = /^\(?\s*([a-hক-ঘঙচছজ])\s*[).।:]\s*(.*)$/iu.exec(plain);
   if (m) return { kind: "option", index: letterIndex(m[1]!), rest: rest(m[2]!) };
   return { kind: "text" };
@@ -149,6 +181,8 @@ type Draft = {
   answer: string | null;
   modelAnswer: string | null;
   marks: string;
+  pictures: FilePicture[];
+  each: string;
 };
 
 function takeMarks(text: string): { text: string; marks: string } | null {
@@ -167,9 +201,10 @@ export type FileReading = {
 export function readQuestionLines(input: readonly FileLine[]): FileReading {
   const lines = input
     .map((l) => ({ ...l, text: tidy(l.text) }))
-    .filter((l) => l.text !== "")
-    .flatMap(splitColumns);
-  const labels = lines.map((l) => label(l.text));
+    .filter((l) => l.text !== "" || l.picture)
+    .map((l) => (END_OF_PAPER.test(l.text) ? { ...l, aside: true } : l))
+    .flatMap((l) => (l.picture || l.aside ? [l] : splitColumns(l)));
+  const labels = lines.map((l): Label => (l.picture || l.aside ? { kind: "text" } : label(l.text)));
 
   /** What the lines up to the next number say about whether this one is a question. */
   const evidence = (from: number) => {
@@ -192,9 +227,14 @@ export function readQuestionLines(input: readonly FileLine[]): FileReading {
   /** Last number of a list inside the current question ("1. … 2. …" in a model answer). */
   let inner = 0;
   let restart = false;
+  /** Marks of every question of this section, as its heading says. */
+  let each = "";
 
+  // Marks end a line, so what follows them does not go on with it.
   const append = (before: string, line: FileLine) =>
-    before === "" ? line.text : before + (line.wrapped ? " " : "\n") + line.text;
+    before === ""
+      ? line.text
+      : before + (line.wrapped && !takeMarks(before) ? " " : "\n") + line.text;
 
   const startsQuestion = (i: number, l: Extract<Label, { kind: "question" }>): boolean => {
     if (!current || l.explicit || restart) return true;
@@ -209,7 +249,17 @@ export function readQuestionLines(input: readonly FileLine[]): FileReading {
 
   lines.forEach((line, i) => {
     const l = labels[i]!;
+    if (line.picture) {
+      current?.pictures.push(line.picture);
+      return;
+    }
+    if (line.aside) {
+      leftOut.push(line.text);
+      return;
+    }
     if (l.kind === "section") {
+      // The instruction under a heading belongs to that heading.
+      if (current || l.each) each = l.each;
       current = null;
       restart = true;
       leftOut.push(line.text);
@@ -225,6 +275,8 @@ export function readQuestionLines(input: readonly FileLine[]): FileReading {
           answer: null,
           modelAnswer: null,
           marks: "",
+          pictures: [],
+          each,
         };
         drafts.push(current);
         last = l.number;
@@ -315,16 +367,25 @@ function finish(d: Draft): FileQuestion {
     if (marks === "") marks = tagged.find((l) => l.tag)!.tag!.marks;
   }
 
-  const written = modelAnswer !== null || options.length === 0;
+  // "a) What is …? b) Explain …" without a key are the parts of a written question.
+  const asking = options.filter((o) => ASKS.test(o.trim())).length;
+  const parts = !d.answer?.trim() && options.length > 0 && asking * 2 > options.length;
+  const written = modelAnswer !== null || options.length === 0 || parts;
   if (written && options.length > 0) {
     // Parts (a), (b), … of a written question, not choices. Their marks stay in the text; when
     // the question has none of its own and every part does, it is worth their sum.
     stem = [stem, ...d.optionLines].join("\n");
-    const parts = d.optionLines.map((l) => takeMarks(l)?.marks);
-    if (marks === "" && parts.every((m) => m !== undefined)) {
-      marks = String(Math.round(parts.reduce((sum, m) => sum + Number(m) * 100, 0)) / 100);
+    const partMarks = d.optionLines.map((l) => takeMarks(l)?.marks);
+    if (marks === "" && partMarks.every((m) => m !== undefined)) {
+      marks = String(Math.round(partMarks.reduce((sum, m) => sum + Number(m) * 100, 0)) / 100);
     }
     options = [];
+  }
+  if (marks === "" && d.each !== "") {
+    marks = d.each;
+    // "… with an example. (5)": the heading confirms that this number is the marks.
+    const repeated = /\s\((\d+(?:\.\d+)?)\)$/.exec(stem);
+    if (repeated && Number(repeated[1]) === Number(marks)) stem = stem.slice(0, repeated.index);
   }
   stem = stem.trim();
   modelAnswer = (modelAnswer ?? "").trim();
@@ -365,5 +426,6 @@ function finish(d: Draft): FileQuestion {
     modelAnswer: written ? modelAnswer : "",
     marks,
     problems,
+    pictures: d.pictures,
   };
 }

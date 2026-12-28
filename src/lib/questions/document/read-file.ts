@@ -86,8 +86,10 @@ export async function readQuestionFile(
         const doc = readDocx(bytes);
         if ([...doc.fonts].some(isOldBanglaFont)) return fail(OLD_BANGLA);
         lines = doc.lines;
-        if (doc.pictures > 0)
-          warnings.push("The file has pictures. They are not copied: add them to their questions.");
+        if (doc.lostPictures > 0)
+          warnings.push(
+            "The file has a drawing or chart that cannot be copied. Add a screenshot of it to its question.",
+          );
         if (doc.equations > 0) warnings.push("The file has equations. Check how they were copied.");
       } catch {
         return fail(DAMAGED);
@@ -133,6 +135,11 @@ export async function readQuestionFile(
   if (questions.length === 0)
     return fail(
       "No questions were found. Number the questions (1., 2., 3.) as in the Word template.",
+    );
+  const several = questions.filter((q) => q.pictures.length > 1).map((q) => q.number);
+  if (several.length > 0)
+    warnings.push(
+      `Question ${several.join(", ")} has more than one picture in the file. A question can have one: the first was taken.`,
     );
   if (tooMany)
     warnings.push(`Only the first ${questions.length} questions were read. Split the file.`);

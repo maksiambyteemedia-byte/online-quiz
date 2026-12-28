@@ -15,6 +15,7 @@ async function main() {
       console.info(`   ${o.isCorrect ? "✔" : " "} ${String.fromCharCode(65 + i)}. ${o.text}`),
     );
     if (q.modelAnswer) console.info(`   Model answer: ${q.modelAnswer}`);
+    for (const p of q.pictures) console.info(`   [picture] ${JSON.stringify(p)}`);
     for (const p of q.problems) console.info(`   !! ${p}`);
   }
   console.info(`\n${result.questions.length} questions read.`);

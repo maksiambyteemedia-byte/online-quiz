@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { Document, ImageRun, Packer, Paragraph } from "docx";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./axe";
 import { AUTH_FILE, E2E, EXAM_QUESTION_PREFIX as P } from "./fixture";
@@ -152,4 +153,96 @@ test("a file that cannot be read says why, and written questions stay out of an 
     multipart,
   });
   expect(foreign.status()).toBe(403);
+});
+
+const CHART = `<svg width="420" height="90" style="display:block"><rect x="10" y="10" width="200" height="40" fill="#ded8ff" stroke="#000"/><rect x="210" y="10" width="200" height="40" fill="#d5eee4" stroke="#000"/><text x="100" y="35">P1</text><text x="300" y="35">P2</text><text x="8" y="70">0</text><text x="206" y="70">2</text><text x="402" y="70">4</text></svg>`;
+
+test("graphs of a PDF and pictures of a Word file come along to their questions", async ({
+  page,
+}) => {
+  await openUpload(page, /Written \+ MCQ/);
+  const problems: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    // Over plain http the site's own security header sends some menu links to https.
+    if (m.text().includes("ERR_SSL") && !/pdf|question-images/.test(m.location().url)) return;
+    problems.push(`${m.text()} ${m.location().url}`);
+  });
+  const maker = await page.context().newPage();
+  await maker.setContent(
+    `<p>1. ${P} plain? [1]</p><p>Model answer: So</p><p>2. ${P} CPU Scheduling (2 Marks)</p><p>Study the Gantt chart:</p>${CHART}<p>a) What is it?</p><p>b) Identify the order.</p><p>Model answer: P1, P2</p>`,
+  );
+  const pdf = await maker.pdf();
+  await fileInput(page).setInputFiles({
+    name: "paper.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf,
+  });
+  await expect(page.getByText("2 questions ready, 3 marks.")).toBeVisible({ timeout: 20_000 });
+  const picture = (n: number) => card(page, n).getByAltText("Picture attached to this question");
+  await expect(picture(1)).toHaveCount(0);
+  await expect(picture(2)).toBeVisible();
+  // The cut-out holds the two coloured boxes, not a blank piece of paper.
+  const colours = await picture(2).evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(img, 0, 0);
+    const at = (x: number) =>
+      [...context.getImageData(canvas.width * x, canvas.height * 0.2, 1, 1).data].slice(0, 3);
+    return [at(0.2), at(0.8)];
+  });
+  expect(colours[0]![2]).toBeGreaterThan(colours[0]![1]! + 20);
+  expect(colours[1]![1]).toBeGreaterThan(colours[1]![0]! + 10);
+  await expect(card(page, 2).getByLabel("Question text")).toHaveValue(/a\) What is it\?/);
+  await expect(card(page, 2).getByLabel("Describe the picture")).toHaveValue(
+    /^Picture for question 2: /,
+  );
+  await checkPhone(page, "question file pictures");
+
+  const png = await maker.locator("svg").screenshot();
+  await maker.close();
+  const doc = new Document({
+    sections: [
+      {
+        children: [
+          new Paragraph(`1. ${P} what does the graph show? [5]`),
+          new Paragraph({
+            children: [
+              new ImageRun({ type: "png", data: png, transformation: { width: 300, height: 64 } }),
+            ],
+          }),
+          new Paragraph("Model answer: A schedule"),
+        ],
+      },
+    ],
+  });
+  await fileInput(page).setInputFiles({
+    name: "paper.docx",
+    mimeType: DOCX,
+    buffer: await Packer.toBuffer(doc),
+  });
+  await expect(page.getByText("1 question ready, 5 marks.")).toBeVisible({ timeout: 20_000 });
+  await expect(picture(1)).toBeVisible();
+  await page.getByRole("button", { name: "Add all to exam" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await expect(page.getByText("Ready to publish.")).toBeVisible();
+  await page.getByRole("link", { name: /^Edit/ }).last().click();
+  await expect(page).toHaveURL(/\/questions\/[^/]+\/edit$/);
+  await expect(
+    page.getByAltText("Picture attached to this question").filter({ visible: true }),
+  ).toBeVisible();
+  expect(problems).toEqual([]);
+
+  // A real paper given on the command line, for looking at the result.
+  if (process.env.E2E_PAPER) {
+    await openUpload(page, /Written \+ MCQ/);
+    await fileInput(page).setInputFiles(process.env.E2E_PAPER);
+    await expect(page.getByText(/questions? needs? fixing|ready,/)).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/real-paper.png`, fullPage: true });
+  }
 });

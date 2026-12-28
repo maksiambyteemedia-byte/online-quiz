@@ -55,7 +55,7 @@ const doc = new Document({
         rule("Two correct options: write both letters, for example “Answer: A, C”."),
         rule("SAQ: write “Model answer:” and the answer. It may have several lines."),
         rule("Bangla: use a Unicode font (Avro), not Bijoy / SutonnyMJ."),
-        rule("Pictures are not copied. You add them on the website after uploading."),
+        rule("Put a picture or graph under its question, one for each question. It is copied too."),
         heading("Section A: MCQ"),
         ...mcq(
           "1. What does SQL stand for? [1]",

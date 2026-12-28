@@ -20,10 +20,12 @@ import {
   reviewErrors,
   reviewToInput,
   toReviewQuestion,
+  withPicture,
   type QuestionFilePreview,
   type ReviewErrors,
   type ReviewQuestion,
 } from "../file-review";
+import { copyPictures } from "../file-pictures";
 import { QuestionImageField } from "./question-image-field";
 
 const TEMPLATE = "/templates/question-paper-template.docx";
@@ -52,6 +54,8 @@ export function QuestionFileImport({
   const [questions, setQuestions] = useState<ReviewQuestion[]>([]);
   const [saving, startSaving] = useTransition();
   const [saved, setSaved] = useState(false);
+  /** Counts the files read, so that pictures of an earlier file are not put into this one. */
+  const fileCount = useRef(0);
 
   // The preview lives only on this page: ask before a reload or closed tab loses it.
   const unsaved = preview !== null && !saved;
@@ -103,8 +107,16 @@ export function QuestionFileImport({
       } | null;
       if (response.ok && json?.preview) {
         setFileName(file.name);
-        setQuestions(json.preview.questions.map(toReviewQuestion));
+        const found = json.preview.questions.map(toReviewQuestion);
+        setQuestions(found);
         setPreview(json.preview);
+        const current = ++fileCount.current;
+        const wanted = found.flatMap(({ key, picture }) => (picture ? [{ key, picture }] : []));
+        if (wanted.length > 0)
+          void copyPictures(file, wanted, (key, imageId) => {
+            if (fileCount.current !== current) return;
+            setQuestions((list) => list.map((q) => (q.key === key ? withPicture(q, imageId) : q)));
+          });
       } else setError(json?.error ?? "The file could not be read. Please try again.");
     } catch {
       setError("The file could not be sent. Check your connection and try again.");
@@ -181,8 +193,8 @@ export function QuestionFileImport({
           <div className="flex flex-col items-start gap-2">
             <h2 className="font-semibold">2. Upload the file</h2>
             <p className="text-sm text-muted-foreground">
-              Word (.docx) or PDF, up to 4 MB. For Bangla use Word. You check everything before it
-              is saved.
+              Word (.docx) or PDF, up to 4 MB, with its pictures and graphs. For Bangla use Word.
+              You check everything before it is saved.
               <span className="max-sm:hidden"> You can also drop the file here.</span>
             </p>
             <Button type="button" disabled={reading} onClick={() => inputRef.current?.click()}>
@@ -201,6 +213,7 @@ export function QuestionFileImport({
   }
 
   const count = questions.length;
+  const copying = questions.some((q) => q.picture);
   const total = centsToMarks(
     sumCents(questions.map((q) => (errors.get(q.key)?.marks ? 0 : marksToCents(q.marks)))),
   );
@@ -272,7 +285,9 @@ export function QuestionFileImport({
         {error ? <FormAlert variant="error">{error}</FormAlert> : null}
         <div className="flex items-center justify-between gap-3">
           <p role="status" className="text-sm">
-            {errors.size > 0 ? (
+            {copying ? (
+              "Copying the pictures…"
+            ) : errors.size > 0 ? (
               <span className="font-medium text-destructive">
                 {errors.size} of {count} {count === 1 ? "question needs" : "questions need"} fixing.
               </span>
@@ -285,7 +300,7 @@ export function QuestionFileImport({
           <div className="flex shrink-0 flex-col">
             <Button
               type="button"
-              disabled={saving || saved || reading || count === 0}
+              disabled={saving || saved || reading || copying || count === 0}
               onClick={save}
             >
               {saving ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
@@ -438,9 +453,15 @@ const QuestionCard = memo(function QuestionCard({
           {message("marks")}
         </Field>
 
-        <details open={q.imageId !== "" || undefined}>
+        <details open={q.imageId !== "" || q.picture !== null || undefined}>
           <summary className="cursor-pointer text-sm font-medium">Picture (optional)</summary>
           <div className="mt-3">
+            {q.picture ? (
+              <p className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2Icon className="size-4 animate-spin" aria-hidden /> Copying the picture from
+                the file…
+              </p>
+            ) : null}
             <QuestionImageField
               imageId={q.imageId}
               onImageChange={(imageId) => set({ imageId })}
