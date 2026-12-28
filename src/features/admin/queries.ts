@@ -15,6 +15,7 @@ function userWhere(filters: UserFilters): Prisma.UserWhereInput {
     where.OR = [
       { name: { contains: filters.q, mode: "insensitive" } },
       { email: { contains: filters.q, mode: "insensitive" } },
+      { studentNo: { contains: filters.q } },
     ];
   }
   if (filters.role) where.role = { name: filters.role };
@@ -36,6 +37,7 @@ export async function listUsers(filters: UserFilters, page: number) {
         id: true,
         name: true,
         email: true,
+        studentNo: true,
         status: true,
         emailVerifiedAt: true,
         approvedAt: true,
@@ -78,6 +80,9 @@ export async function getUserDetail(userId: string) {
       id: true,
       name: true,
       email: true,
+      studentNo: true,
+      departmentId: true,
+      batchText: true,
       status: true,
       emailVerifiedAt: true,
       approvedAt: true,

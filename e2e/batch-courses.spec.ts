@@ -32,7 +32,7 @@ test("an admin gives a batch several courses and moves a student into it", async
   await page.goto(`/admin/groups/${join.groupId}`);
   await page.getByLabel("Add students by email").fill(E2E.studentEmail);
   await page.getByRole("button", { name: "Add students" }).click();
-  await expect(page.getByRole("cell", { name: "E2E Student", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^E2E Student/ })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Move E2E Student to another batch" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -43,7 +43,7 @@ test("an admin gives a batch several courses and moves a student into it", async
   await expect(page.getByText("No students in this batch yet.")).toBeVisible();
 
   await page.goto(newBatch);
-  await expect(page.getByRole("cell", { name: "E2E Student", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^E2E Student/ })).toBeVisible();
   await expect(page.getByText("Waiting", { exact: true })).toHaveCount(0);
   await expectNoSeriousA11yViolations(page, "batch with courses");
 

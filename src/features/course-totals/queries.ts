@@ -136,7 +136,7 @@ export async function getBatchCourseTotals(groupId: string, subjectId: string, n
       members: {
         where: { approvedAt: { not: null } },
         orderBy: { student: { name: "asc" } },
-        select: { student: { select: { id: true, name: true, email: true } } },
+        select: { student: { select: { id: true, name: true, email: true, studentNo: true } } },
       },
     },
   });

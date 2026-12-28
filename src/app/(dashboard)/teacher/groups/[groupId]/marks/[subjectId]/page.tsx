@@ -89,6 +89,11 @@ export default async function CourseMarksPage({
               <TableRow key={student.id}>
                 <TableCell className="min-w-32 whitespace-normal">
                   <span className="block font-medium wrap-break-word">{student.name}</span>
+                  {student.studentNo ? (
+                    <span className="block text-xs text-muted-foreground tabular-nums">
+                      ID {student.studentNo}
+                    </span>
+                  ) : null}
                   <span className="block text-xs wrap-anywhere text-muted-foreground">
                     {student.email}
                   </span>

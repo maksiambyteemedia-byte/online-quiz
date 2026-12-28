@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { namesABatch } from "@/lib/groups/batch-text";
 
 /** Lowercased + trimmed so "Ana@Uni.edu " and "ana@uni.edu" are the same account. */
 export const emailSchema = z
@@ -21,19 +22,50 @@ export const nameSchema = z
   .min(2, "Enter your full name")
   .max(100, "Name is too long");
 
-/** A batch id from a list; "" means nothing was chosen. */
-const batchIdSchema = z
+/** The university's ID, e.g. 0622210105101026. A text, because it can start with 0. */
+export const studentNoSchema = z
   .string()
+  .transform((v) => v.replace(/[\s-]/g, ""))
+  .pipe(z.string().regex(/^\d{16}$/, "Enter the 16 digits of your student ID"));
+
+/** A batch in the student's own words. */
+const batchTextSchema = z
+  .string()
+  .trim()
+  .max(60, "At most 60 characters")
+  .refine(namesABatch, "Write your batch, for example 52nd");
+
+const optionalText = z
+  .string()
+  .trim()
   .max(64)
   .optional()
   .transform((v) => (v ? v : undefined));
 
+/** What an existing student without an ID still has to give. */
+export const studentDetailsSchema = z.object({
+  studentNo: studentNoSchema,
+  departmentId: z.string().min(1, "Choose your department").max(64),
+});
+export type StudentDetailsInput = z.input<typeof studentDetailsSchema>;
+
+/** An email address, or a student ID typed with or without spaces. */
+const loginNameSchema = z
+  .string()
+  .trim()
+  .transform((v) => (v.includes("@") ? v.toLowerCase() : v.replace(/[\s-]/g, "")))
+  .refine(
+    (v) => studentNoSchema.safeParse(v).success || emailSchema.safeParse(v).success,
+    "Enter your 16-digit student ID, or your email address",
+  );
+
 export const loginSchema = z.object({
-  email: emailSchema,
+  /** Students: their student ID (an email only while the account has none). Others: the email. */
+  login: loginNameSchema,
   // Login must not enforce the length policy (older passwords may predate it) but bounds input size.
   password: z.string().min(1, "Password is required").max(128, "Password is too long"),
-  /** Students choose their batch (or NO_BATCH); teachers and admins send none. */
-  batchId: batchIdSchema,
+  /** Students write their batch; teachers and admins send none. */
+  batch: optionalText,
   callbackUrl: z.string().max(512).optional(),
 });
 export type LoginInput = z.input<typeof loginSchema>;
@@ -42,21 +74,47 @@ export type LoginInput = z.input<typeof loginSchema>;
 export const SIGNUP_ROLES = ["STUDENT", "TEACHER"] as const;
 export type SignupRole = (typeof SIGNUP_ROLES)[number];
 
+const accountFields = {
+  name: nameSchema,
+  email: emailSchema,
+  password: passwordSchema,
+  confirmPassword: z.string(),
+};
+
 export const registerSchema = z
-  .object({
-    name: nameSchema,
-    email: emailSchema,
-    password: passwordSchema,
-    confirmPassword: z.string(),
-    role: z.enum(SIGNUP_ROLES, { error: "Choose student or teacher" }).default("STUDENT"),
-    /** The student's batch. Teachers have none. */
-    batchId: batchIdSchema,
-  })
+  .discriminatedUnion(
+    "role",
+    [
+      z.object({
+        ...accountFields,
+        role: z.literal("STUDENT"),
+        ...studentDetailsSchema.shape,
+        batch: batchTextSchema,
+      }),
+      // The form keeps the student's fields while someone switches; a teacher's are ignored.
+      z.object({
+        ...accountFields,
+        role: z.literal("TEACHER"),
+        studentNo: z
+          .unknown()
+          .optional()
+          .transform(() => undefined),
+        departmentId: z
+          .unknown()
+          .optional()
+          .transform(() => undefined),
+        batch: z
+          .unknown()
+          .optional()
+          .transform(() => undefined),
+      }),
+    ],
+    { error: "Choose student or teacher" },
+  )
   .refine((v) => v.password === v.confirmPassword, {
     path: ["confirmPassword"],
     message: "Passwords do not match",
-  })
-  .transform((v) => (v.role === "TEACHER" ? { ...v, batchId: undefined } : v));
+  });
 export type RegisterInput = z.input<typeof registerSchema>;
 
 export const emailOnlySchema = z.object({ email: emailSchema });

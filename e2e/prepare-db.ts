@@ -65,10 +65,23 @@ async function prepare() {
       db.role.findUniqueOrThrow({ where: { name: "STUDENT" } }),
     ]);
 
+    const department = await db.department.findFirstOrThrow();
+    await db.user.deleteMany({
+      where: { email: { in: [E2E.signupStudentEmail, E2E.fakeStudentEmail] } },
+    });
+    await db.department.deleteMany({ where: { name: { startsWith: "E2E " } } });
     const student = await db.user.upsert({
       where: { email: E2E.studentEmail },
-      update: { status: "ACTIVE", emailVerifiedAt: now, roleId: studentRole.id },
+      update: {
+        status: "ACTIVE",
+        emailVerifiedAt: now,
+        roleId: studentRole.id,
+        studentNo: E2E.studentNo,
+        departmentId: department.id,
+      },
       create: {
+        studentNo: E2E.studentNo,
+        departmentId: department.id,
         email: E2E.studentEmail,
         name: "E2E Student",
         passwordHash: await hashPassword(password),
@@ -477,8 +490,10 @@ async function prepare() {
     await db.questionBank.deleteMany({ where: { ownerId: newTeacher.id } });
     const batchStudent = await db.user.upsert({
       where: { email: E2E.batchStudentEmail },
-      update: { status: "ACTIVE", emailVerifiedAt: now },
+      update: { status: "ACTIVE", emailVerifiedAt: now, studentNo: E2E.batchStudentNo },
       create: {
+        studentNo: E2E.batchStudentNo,
+        departmentId: department.id,
         email: E2E.batchStudentEmail,
         name: "E2E Batch Student",
         passwordHash: await hashPassword(password),
@@ -487,12 +502,11 @@ async function prepare() {
       },
     });
     await db.notification.deleteMany({ where: { userId: batchStudent.id } });
-    await db.user.deleteMany({ where: { email: E2E.signupStudentEmail } });
 
     // A batch with a student and an open exam that a test deletes, and an empty new batch.
     const oldStudent = await db.user.upsert({
       where: { email: E2E.oldStudentEmail },
-      update: { status: "ACTIVE", emailVerifiedAt: now },
+      update: { status: "ACTIVE", emailVerifiedAt: now, studentNo: null, batchText: null },
       create: {
         email: E2E.oldStudentEmail,
         name: "E2E Old Student",
@@ -542,15 +556,17 @@ async function prepare() {
     });
     const [marksStudentId, absentStudentId] = await Promise.all(
       [
-        { email: E2E.marksStudentEmail, name: "E2E Marks Student" },
-        { email: E2E.absentStudentEmail, name: "E2E Absent Student" },
-      ].map(async ({ email, name }) => {
+        { email: E2E.marksStudentEmail, name: "E2E Marks Student", studentNo: E2E.marksStudentNo },
+        { email: E2E.absentStudentEmail, name: "E2E Absent Student", studentNo: null },
+      ].map(async ({ email, name, studentNo }) => {
         const user = await db.user.upsert({
           where: { email },
-          update: { status: "ACTIVE", emailVerifiedAt: now },
+          update: { status: "ACTIVE", emailVerifiedAt: now, studentNo },
           create: {
             email,
             name,
+            studentNo,
+            departmentId: department.id,
             passwordHash: await hashPassword(password),
             roleId: studentRole.id,
             emailVerifiedAt: now,

@@ -174,13 +174,13 @@ export function teacherSignedUpMessage(teacher: {
 
 /** Tells admins a student who picked a batch at sign-up is waiting to be let in. */
 export function batchRequestMessage(
-  student: { name: string; email: string },
-  group: { id: string; name: string },
+  student: { name: string; email: string; studentNo: string | null },
+  batch: string,
 ): NotificationMessage {
   return {
-    title: `Batch request: ${student.name}`,
-    body: `${student.name} (${student.email}) asked to join ${group.name}. Approve or remove them; until then they see none of its exams.`,
-    link: `/admin/groups/${group.id}`,
+    title: `New student to check: ${student.name}`,
+    body: `${student.name} (${student.studentNo ? `ID ${student.studentNo}, ` : ""}${student.email}) wrote the batch "${batch}". Check the details and approve them; until then they see no exams.`,
+    link: "/admin/approvals",
   };
 }
 

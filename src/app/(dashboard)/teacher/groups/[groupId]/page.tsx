@@ -151,6 +151,9 @@ export default async function BatchPage({ params }: PageProps<"/teacher/groups/[
                 {batch.students.map((s) => (
                   <li key={s.id} className="py-2 first:pt-0 last:pb-0">
                     <p className="text-sm font-medium wrap-break-word">{s.name}</p>
+                    {s.studentNo ? (
+                      <p className="text-sm text-muted-foreground tabular-nums">ID {s.studentNo}</p>
+                    ) : null}
                     <p className="text-sm wrap-anywhere text-muted-foreground">{s.email}</p>
                   </li>
                 ))}

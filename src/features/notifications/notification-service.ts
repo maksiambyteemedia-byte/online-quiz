@@ -23,6 +23,7 @@ import {
 import { formatDuration } from "@/lib/domain/timing";
 import { decimalString } from "@/lib/questions/persist";
 import { attemptRelease, isExamWindowOver, isResultReleased } from "@/lib/results/visibility";
+import { waitingStudentWhere } from "@/lib/groups/waiting";
 import { sendEmail } from "@/lib/server/email";
 
 /**
@@ -194,30 +195,35 @@ export async function notifyTeacherSignedUp(db: Db, teacherId: string): Promise<
   );
 }
 
-/** Tells every active admin about the batches a confirmed student is waiting to join. */
+/** Tells every active admin about a confirmed student who waits to be let into a batch. */
 export async function notifyBatchRequest(db: Db, studentId: string): Promise<string[]> {
-  const requests = await db.groupMember.findMany({
-    where: { studentId, approvedAt: null, student: { emailVerifiedAt: { not: null } } },
+  const student = await db.user.findFirst({
+    where: { id: studentId, emailVerifiedAt: { not: null }, ...waitingStudentWhere() },
     select: {
-      group: { select: { id: true, name: true } },
-      student: { select: { name: true, email: true } },
+      name: true,
+      email: true,
+      studentNo: true,
+      batchText: true,
+      groupMemberships: {
+        where: { approvedAt: null },
+        select: { group: { select: { id: true, name: true } } },
+      },
     },
   });
-  if (requests.length === 0) return [];
+  if (!student) return [];
+  const group = student.groupMemberships[0]?.group;
   const admins = await db.user.findMany({
     where: { role: { name: "ADMIN" }, status: "ACTIVE" },
     select: { id: true },
   });
   return createNotifications(
     db,
-    requests.flatMap((r) =>
-      admins.map((a) => ({
-        ...batchRequestMessage(r.student, r.group),
-        userId: a.id,
-        type: "SYSTEM" as const,
-        dedupeKey: dedupeKeys.batchRequest(r.group.id, studentId, a.id),
-      })),
-    ),
+    admins.map((a) => ({
+      ...batchRequestMessage(student, student.batchText ?? group?.name ?? ""),
+      userId: a.id,
+      type: "SYSTEM" as const,
+      dedupeKey: dedupeKeys.batchRequest(group?.id ?? "unknown", studentId, a.id),
+    })),
   );
 }
 

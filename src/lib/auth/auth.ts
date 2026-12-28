@@ -9,9 +9,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     Credentials({
       credentials: {
-        email: { label: "Email", type: "email" },
+        login: { label: "Student ID or email", type: "text" },
         password: { label: "Password", type: "password" },
-        batchId: { label: "Batch", type: "text" },
+        batch: { label: "Batch", type: "text" },
       },
       authorize: authorizeCredentials,
     }),

@@ -10,14 +10,14 @@ import {
   StudentExamCards,
 } from "@/features/exams/components/student-exam-section";
 import { listStudentExams } from "@/features/exams/queries";
-import { requireRole } from "@/lib/rbac/guards";
+import { requireStudent } from "@/features/auth/student-guard";
 
 export const metadata: Metadata = { title: "Course" };
 
 export default async function StudentCoursePage({
   params,
 }: PageProps<"/student/courses/[subjectId]">) {
-  const user = await requireRole("STUDENT");
+  const user = await requireStudent();
   const { subjectId } = await params;
   const [course, allExams] = await Promise.all([
     getStudentCourse(user.id, subjectId),

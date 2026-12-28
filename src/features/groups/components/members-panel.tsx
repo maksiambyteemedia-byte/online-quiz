@@ -54,7 +54,7 @@ export function MembersPanel({
       {canApprove && waiting > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3">
           <p className="text-sm">
-            {waiting} waiting for approval. Check the names before approving.
+            {waiting} waiting for approval. Check the names and student IDs before approving.
           </p>
           <Button size="sm" disabled={pending} onClick={() => approve()}>
             Approve all
@@ -149,6 +149,11 @@ export function MembersPanel({
                         ) : null}
                       </>
                     ) : null}
+                    <span className="block text-xs font-normal whitespace-normal text-muted-foreground">
+                      {student.studentNo ? `ID ${student.studentNo}` : "No student ID yet"}
+                      {student.department ? ` · ${student.department.name}` : null}
+                      {!approvedAt && student.batchText ? ` · wrote “${student.batchText}”` : null}
+                    </span>
                     <span className="block text-xs text-muted-foreground sm:hidden">
                       {student.email}
                     </span>

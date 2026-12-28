@@ -38,6 +38,10 @@ describe("registerSchema", () => {
     email: "ana@uni.edu",
     password: "long enough",
     confirmPassword: "long enough",
+    role: "STUDENT",
+    studentNo: "0622210105101026",
+    departmentId: "d1",
+    batch: "52nd",
   };
   it("accepts a valid sign-up", () => {
     expect(registerSchema.safeParse(base).success).toBe(true);
@@ -50,17 +54,29 @@ describe("registerSchema", () => {
   it("rejects a one-letter name", () => {
     expect(registerSchema.safeParse({ ...base, name: "A" }).success).toBe(false);
   });
-  it("signs up a student by default, with an optional batch", () => {
-    const student = registerSchema.parse(base);
-    expect(student.role).toBe("STUDENT");
-    expect(student.batchId).toBeUndefined();
-    expect(registerSchema.parse({ ...base, batchId: "g1" }).batchId).toBe("g1");
-    expect(registerSchema.parse({ ...base, batchId: "" }).batchId).toBeUndefined();
+  it("needs a 16-digit ID, a department and a batch from a student, and reports all at once", () => {
+    const result = registerSchema.safeParse({
+      ...base,
+      studentNo: "123",
+      departmentId: "",
+      batch: "batch",
+    });
+    expect(result.error?.issues.map((i) => i.path[0])).toEqual([
+      "studentNo",
+      "departmentId",
+      "batch",
+    ]);
   });
-  it("lets teachers sign up, never with a batch", () => {
-    const teacher = registerSchema.parse({ ...base, role: "TEACHER", batchId: "g1" });
+  it("keeps the leading 0 of an ID typed with spaces", () => {
+    expect(registerSchema.parse({ ...base, studentNo: "0622 2101 0510 1026" })).toMatchObject({
+      studentNo: "0622210105101026",
+      batch: "52nd",
+    });
+  });
+  it("ignores the student's fields for a teacher", () => {
+    const teacher = registerSchema.parse({ ...base, role: "TEACHER", studentNo: "x" });
     expect(teacher.role).toBe("TEACHER");
-    expect(teacher.batchId).toBeUndefined();
+    expect(teacher.studentNo).toBeUndefined();
   });
   it("never lets anyone sign up as an admin", () => {
     const result = registerSchema.safeParse({ ...base, role: "ADMIN" });
@@ -70,16 +86,21 @@ describe("registerSchema", () => {
 });
 
 describe("loginSchema", () => {
-  it("treats an unchosen batch as none", () => {
-    const login = { email: "a@b.co", password: "x" };
-    expect(loginSchema.parse({ ...login, batchId: "" }).batchId).toBeUndefined();
-    expect(loginSchema.parse({ ...login, batchId: "g1" }).batchId).toBe("g1");
+  it("takes a student ID or an email, and an empty batch as none", () => {
+    const login = { login: " A@B.co ", password: "x" };
+    expect(loginSchema.parse({ ...login, batch: " " })).toMatchObject({ login: "a@b.co" });
+    expect(loginSchema.parse({ ...login, batch: " " }).batch).toBeUndefined();
+    expect(loginSchema.parse({ ...login, login: "0622 2101-05101026", batch: "52" })).toMatchObject(
+      { login: "0622210105101026", batch: "52" },
+    );
+    for (const wrong of ["", "062221010510102", "somebody", "a@b"])
+      expect(loginSchema.safeParse({ ...login, login: wrong }).success, wrong).toBe(false);
   });
   it("does not apply the new-password policy to existing passwords", () => {
-    expect(loginSchema.safeParse({ email: "a@b.co", password: "short" }).success).toBe(true);
+    expect(loginSchema.safeParse({ login: "a@b.co", password: "short" }).success).toBe(true);
   });
   it("bounds the password length to stop hash-DoS", () => {
-    expect(loginSchema.safeParse({ email: "a@b.co", password: "x".repeat(129) }).success).toBe(
+    expect(loginSchema.safeParse({ login: "a@b.co", password: "x".repeat(129) }).success).toBe(
       false,
     );
   });

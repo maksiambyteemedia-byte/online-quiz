@@ -21,6 +21,7 @@ const TEACHER = [
 ];
 const ADMIN = [
   "/admin",
+  "/admin/approvals",
   "/admin/users",
   "/admin/users/new",
   "/admin/subjects",

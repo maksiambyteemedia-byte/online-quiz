@@ -1,15 +1,32 @@
 import { z } from "zod";
 import { isValidTimeZone } from "@/lib/datetime-zone";
 import { ROLES } from "@/lib/rbac/permissions";
-import { emailSchema, nameSchema } from "./auth";
+import { emailSchema, nameSchema, studentDetailsSchema } from "./auth";
 
 export const roleSchema = z.enum(ROLES);
 
-export const createUserSchema = z.object({
-  name: nameSchema,
-  email: emailSchema,
-  role: roleSchema,
+export const departmentSchema = z.object({
+  name: z.string().trim().min(2, "Name the department").max(120, "At most 120 characters"),
 });
+
+const person = { name: nameSchema, email: emailSchema };
+
+/** A student is created with their ID and department; they write their batch when they sign in. */
+export const createUserSchema = z.discriminatedUnion("role", [
+  z.object({ ...person, role: z.literal("STUDENT"), ...studentDetailsSchema.shape }),
+  z.object({
+    ...person,
+    role: z.enum(["TEACHER", "ADMIN"]),
+    studentNo: z
+      .unknown()
+      .optional()
+      .transform(() => undefined),
+    departmentId: z
+      .unknown()
+      .optional()
+      .transform(() => undefined),
+  }),
+]);
 export type CreateUserInput = z.input<typeof createUserSchema>;
 
 export const subjectSchema = z.object({

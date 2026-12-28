@@ -1,28 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { checkLoginBatch, NO_BATCH } from "./login-batch";
+import { checkLoginBatch } from "./login-batch";
 
-const student = { role: "STUDENT", groupIds: ["g13"] };
+const student = {
+  role: "STUDENT",
+  batches: [{ name: "CSE 13th Batch", code: "CSE-13" }],
+  batchText: "thirteen",
+};
 
 describe("checkLoginBatch", () => {
-  it("lets a student in only with a batch they belong to", () => {
-    expect(checkLoginBatch(student, "g13")).toBe("ok");
-    expect(checkLoginBatch(student, "g14")).toBe("mismatch");
-    expect(checkLoginBatch(student, NO_BATCH)).toBe("mismatch");
+  it("lets a student in only with their batch, or the words they signed up with", () => {
+    expect(checkLoginBatch(student, "13th")).toBe("ok");
+    expect(checkLoginBatch(student, "Thirteen")).toBe("ok");
+    expect(checkLoginBatch(student, "14th")).toBe("mismatch");
   });
 
   it("asks for the batch when it is missing (e.g. the teacher form was used)", () => {
     expect(checkLoginBatch(student, undefined)).toBe("required");
   });
 
-  it("lets a student without any batch in, asking for the batch they pick", () => {
-    const none = { role: "STUDENT", groupIds: [] };
-    expect(checkLoginBatch(none, NO_BATCH)).toBe("ok");
-    expect(checkLoginBatch(none, undefined)).toBe("ok");
-    expect(checkLoginBatch(none, "g13")).toBe("join");
+  it("takes any batch from a student who is in none", () => {
+    const none = { role: "STUDENT", batches: [], batchText: "12" };
+    expect(checkLoginBatch(none, "13")).toBe("join");
+    expect(checkLoginBatch(none, undefined)).toBe("required");
   });
 
   it("ignores the batch of teachers and admins", () => {
-    expect(checkLoginBatch({ role: "TEACHER", groupIds: [] }, undefined)).toBe("ok");
-    expect(checkLoginBatch({ role: "ADMIN", groupIds: [] }, "g13")).toBe("ok");
+    const staff = { batches: [], batchText: null };
+    expect(checkLoginBatch({ role: "TEACHER", ...staff }, undefined)).toBe("ok");
+    expect(checkLoginBatch({ role: "ADMIN", ...staff }, "13")).toBe("ok");
   });
 });

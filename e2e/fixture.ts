@@ -4,6 +4,7 @@ import path from "node:path";
 /** Accounts and data the end-to-end tests rely on (created by the seed and global setup). */
 export const E2E = {
   studentEmail: "e2e-student@examflow.test",
+  studentNo: "0622210105109001",
   teacherEmail: "teacher@examflow.test",
   adminEmail: "admin@examflow.test",
   pendingTeacherEmail: "e2e-pending-teacher@examflow.test",
@@ -15,13 +16,18 @@ export const E2E = {
   /** Approved, but no administrator gave them a course; and a student of their test batch. */
   newTeacherEmail: "e2e-new-teacher@examflow.test",
   batchStudentEmail: "e2e-batch-student@examflow.test",
-  /** The only student of a batch that is deleted during a test. */
+  batchStudentNo: "0622210105109002",
+  /** The only student of a batch that is deleted during a test. Has no student ID until then. */
   oldStudentEmail: "e2e-old-student@examflow.test",
+  oldStudentNo: "0622210105109005",
   /** In a batch with two class tests and a final; the second student took none of them. */
   marksStudentEmail: "e2e-marks-student@examflow.test",
+  marksStudentNo: "0622210105109003",
   absentStudentEmail: "e2e-absent-student@examflow.test",
   /** Created by the sign-up test, removed again by prepare-db. */
   signupStudentEmail: "e2e-signup-student@examflow.test",
+  signupStudentNo: "0622210105109006",
+  fakeStudentEmail: "e2e-fake-student@examflow.test",
   subjectCode: "CSE-201",
 } as const;
 

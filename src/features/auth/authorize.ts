@@ -8,6 +8,7 @@ import {
   EmailNotVerifiedError,
   InvalidCredentialsError,
   LoginRateLimitedError,
+  StudentIdRequiredError,
 } from "@/lib/auth/errors";
 import { notifyBatchRequest } from "@/features/notifications/notification-service";
 import { notifyAfterResponse } from "@/features/notifications/queue";
@@ -19,17 +20,19 @@ import { db } from "@/lib/server/db";
 import { rateLimit, rateLimitAll, rateLimitKey } from "@/lib/server/rate-limit";
 import { RATE_LIMITS } from "@/lib/server/rate-limit-window";
 import { loginSchema } from "@/lib/validation/auth";
+import { batchFor } from "./student-identity";
 
-/** Puts a student who is in no batch on the waiting list of the one they chose; false if it is gone. */
-async function askToJoin(studentId: string, groupId: string): Promise<boolean> {
-  const group = await db.group.findUnique({ where: { id: groupId }, select: { id: true } });
-  if (!group) return false;
-  await db.groupMember.createMany({
-    data: [{ groupId, studentId, approvedAt: null }],
-    skipDuplicates: true,
-  });
+/** Keeps what a student in no batch wrote, and puts them on that batch's waiting list if it is clear. */
+async function askToJoin(studentId: string, text: string): Promise<void> {
+  const group = await batchFor(db, text);
+  await db.user.update({ where: { id: studentId }, data: { batchText: text } });
+  if (group) {
+    await db.groupMember.createMany({
+      data: [{ groupId: group.id, studentId, approvedAt: null }],
+      skipDuplicates: true,
+    });
+  }
   notifyAfterResponse("batch request", () => notifyBatchRequest(db, studentId));
-  return true;
 }
 
 /**
@@ -42,19 +45,19 @@ export async function authorizeCredentials(
 ): Promise<User | null> {
   const parsed = loginSchema.safeParse(raw);
   if (!parsed.success) throw new InvalidCredentialsError();
-  const { email, password, batchId } = parsed.data;
+  const { login, password, batch: written } = parsed.data;
 
   const ip = clientIpFrom(request.headers);
   const userAgent = userAgentFrom(request.headers);
 
   let limit = await rateLimitAll([
     { key: rateLimitKey("login:ip", ip), rule: RATE_LIMITS.loginPerIp },
-    { key: rateLimitKey("login:email-ip", `${email}|${ip}`), rule: RATE_LIMITS.loginPerEmailIp },
+    { key: rateLimitKey("login:email-ip", `${login}|${ip}`), rule: RATE_LIMITS.loginPerEmailIp },
   ]);
   // Counted only for attempts that passed the limits above, so one blocked address cannot
   // keep filling the account-wide bucket.
   if (limit.ok) {
-    limit = await rateLimit(rateLimitKey("login:email", email), RATE_LIMITS.loginPerEmail);
+    limit = await rateLimit(rateLimitKey("login:email", login), RATE_LIMITS.loginPerEmail);
   }
   if (!limit.ok) {
     await audit({
@@ -68,18 +71,20 @@ export async function authorizeCredentials(
   }
 
   const user = await db.user.findUnique({
-    where: { email },
+    where: login.includes("@") ? { email: login } : { studentNo: login },
     select: {
       id: true,
       name: true,
       email: true,
+      studentNo: true,
+      batchText: true,
       passwordHash: true,
       status: true,
       emailVerifiedAt: true,
       approvedAt: true,
       sessionVersion: true,
       role: { select: { name: true } },
-      groupMemberships: { select: { groupId: true } },
+      groupMemberships: { select: { group: { select: { name: true, code: true } } } },
     },
   });
 
@@ -126,12 +131,19 @@ export async function authorizeCredentials(
     });
     throw new AccountPendingError();
   }
-  let batch = checkLoginBatch(
-    { role: user.role.name, groupIds: user.groupMemberships.map((m) => m.groupId) },
-    batchId,
+  if (user.role.name === "STUDENT" && user.studentNo && login.includes("@")) {
+    throw new StudentIdRequiredError();
+  }
+  const batch = checkLoginBatch(
+    {
+      role: user.role.name,
+      batches: user.groupMemberships.map((m) => m.group),
+      batchText: user.batchText,
+    },
+    written,
   );
-  if (batch === "join") batch = (await askToJoin(user.id, batchId!)) ? "ok" : "mismatch";
-  if (batch !== "ok") {
+  if (batch === "join") await askToJoin(user.id, written!);
+  if (batch === "required" || batch === "mismatch") {
     await audit({
       actorId: user.id,
       action: "auth.login_blocked",

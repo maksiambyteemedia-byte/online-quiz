@@ -77,7 +77,7 @@ export function DeleteBatchButton({
               value={target}
               onChange={(e) => setTarget(e.target.value)}
             >
-              <NativeSelectOption value="">Choose a new batch when they sign in</NativeSelectOption>
+              <NativeSelectOption value="">Write a new batch when they sign in</NativeSelectOption>
               {choices.map((b) => (
                 <NativeSelectOption key={b.id} value={b.id}>
                   Move to {b.code} — {b.name}

@@ -6,7 +6,7 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { AuthCard } from "@/components/layout/auth-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RegisterForm } from "@/features/auth/components/register-form";
-import { listBatchChoices } from "@/features/groups/queries";
+import { listDepartments } from "@/features/departments/queries";
 import { getSetting } from "@/features/settings/settings";
 
 export const metadata: Metadata = { title: "Create account" };
@@ -21,11 +21,11 @@ async function RegistrationGate() {
       </FormAlert>
     );
   }
-  const batches = await listBatchChoices();
+  const departments = await listDepartments();
   return (
     <RegisterForm
       consoleEmail={(process.env.EMAIL_PROVIDER ?? "console") === "console"}
-      batches={batches}
+      departments={departments}
     />
   );
 }

@@ -57,7 +57,7 @@ test("a teacher opens a batch, creates an exam there, and publishing invites the
   // The batch hears nothing before the exam is published.
   const context = await browser.newContext();
   const student = await context.newPage();
-  await signIn(student, E2E.batchStudentEmail, "E2E flow batch");
+  await signIn(student, E2E.batchStudentNo, "E2E flow batch");
   await expect(student).toHaveURL(/\/student$/);
   await student.goto("/notifications");
   await expect(student.getByText(title)).toHaveCount(0);

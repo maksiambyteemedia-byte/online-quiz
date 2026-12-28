@@ -67,6 +67,16 @@ export async function deleteBatch(
         });
       }
       await tx.group.delete({ where: { id: groupId } });
+      if (!targetId) {
+        // They write a new batch at their next sign-in; until then nobody has to check them.
+        await tx.user.updateMany({
+          where: {
+            id: { in: group.members.map((m) => m.studentId) },
+            groupMemberships: { none: {} },
+          },
+          data: { batchText: null },
+        });
+      }
       return {
         status: "OK" as const,
         code: group.code,
