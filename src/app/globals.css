@@ -79,9 +79,9 @@
   --sidebar-border: oklch(0.922 0 0);
 
   /* Accent colours, used only for large text and decoration. */
-  --brand-orange: #ff5233;
-  --brand-blue: #334eff;
-  --brand-green: #00805e;
+  --brand-gold: #b87700;
+  --brand-deep: #02481e;
+  --brand-green: #0f7a2e;
   /* Pastel tiles behind the emoji. */
   --tint-pink: #fedbff;
   --tint-sky: #dbf7ff;
@@ -92,11 +92,10 @@
   --tint-mint: #c2ffef;
   --tint-peach: #ffd4cc;
 
-  /* Default accent (pages outside any area); see "Area accents" below. */
-  --area: #262626;
-  --area-2: #262626;
+  /* KYAU green and gold; every accent below is derived from these. */
+  --area: #0b5d2a;
+  --area-2: #f5ab07;
   --area-foreground: #ffffff;
-  --logo-backdrop: transparent;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -123,9 +122,9 @@
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
 
-    --brand-orange: #ff8a6e;
-    --brand-blue: #8ea0ff;
-    --brand-green: #3dd9a6;
+    --brand-gold: #f5ab07;
+    --brand-deep: #8fd9a8;
+    --brand-green: #5fcf85;
     --tint-pink: color-mix(in oklch, #f0abfc 22%, var(--card));
     --tint-sky: color-mix(in oklch, #7dd3fc 22%, var(--card));
     --tint-green: color-mix(in oklch, #86efac 22%, var(--card));
@@ -135,90 +134,24 @@
     --tint-mint: color-mix(in oklch, #5eead4 22%, var(--card));
     --tint-peach: color-mix(in oklch, #fdba74 22%, var(--card));
 
-    --area: #e5e5e5;
-    --area-2: #e5e5e5;
-    --area-foreground: #0a0a0a;
-    /* The logo's navy needs a light chip on dark backgrounds. */
-    --logo-backdrop: #ffffff;
+    --area: #6fd394;
+    --area-2: #f5ab07;
+    --area-foreground: #06210f;
   }
 }
 
 /*
- * Area accents. Every major area sets its own accent on a data-area attribute: the route-group
- * and segment layouts for public/auth pages, admin, teacher, student, results/analytics
- * ("insights") and the exam screen. The dashboard frame (sidebar and header) takes the colour of
- * the area inside it through :has(); results/analytics only recolour the main column.
- * Light accents are dark enough for white text and for text on the page (>= 4.5:1, also on the
- * tints); dark-mode accents are light and carry near-black text.
+ * One accent everywhere: the university's green, with gold for decoration. Light green is dark enough
+ * for white text and for text on the page and its tints (>= 4.5:1); the dark-mode green is light and
+ * carries near-black text. The areas (data-area) only differ in decoration: the exam screen is plain.
  */
-[data-area="public"],
-[data-frame]:has([data-area="public"]) {
-  --area: #1d4ed8;
-  --area-2: #7c3aed;
-}
-[data-area="admin"],
-[data-frame]:has([data-area="admin"]) {
-  --area: #6d28d9;
-  --area-2: #4f46e5;
-}
-[data-area="teacher"],
-[data-frame]:has([data-area="teacher"]) {
-  --area: #03704f;
-  --area-2: #0e7490;
-}
-[data-area="student"],
-[data-frame]:has([data-area="student"]) {
-  --area: #b3400f;
-  --area-2: #db2777;
-}
-[data-area="insights"],
-[data-scope]:has([data-area="insights"]) {
-  --area: #be185d;
-  --area-2: #7c3aed;
-}
-/* Calm and distraction-free: muted slate, no gradients. */
-[data-area="exam"] {
-  --area: #475569;
-  --area-2: #475569;
-}
-
-@media (prefers-color-scheme: dark) {
-  [data-area="public"],
-  [data-frame]:has([data-area="public"]) {
-    --area: #60a5fa;
-    --area-2: #a78bfa;
-  }
-  [data-area="admin"],
-  [data-frame]:has([data-area="admin"]) {
-    --area: #a78bfa;
-    --area-2: #818cf8;
-  }
-  [data-area="teacher"],
-  [data-frame]:has([data-area="teacher"]) {
-    --area: #34d399;
-    --area-2: #22d3ee;
-  }
-  [data-area="student"],
-  [data-frame]:has([data-area="student"]) {
-    --area: #fb923c;
-    --area-2: #f472b6;
-  }
-  [data-area="insights"],
-  [data-scope]:has([data-area="insights"]) {
-    --area: #f472b6;
-    --area-2: #c084fc;
-  }
-  [data-area="exam"] {
-    --area: #94a3b8;
-    --area-2: #94a3b8;
-  }
-}
 
 /* Tokens derived from the accent, recomputed wherever an area is set. */
 :root,
 [data-area],
 [data-frame],
-[data-scope] {
+[data-scope],
+[data-tone] {
   --primary: var(--area);
   --primary-foreground: var(--area-foreground);
   --primary-hover: color-mix(in oklch, var(--area), black 12%);
@@ -265,6 +198,29 @@
   --area-hero: none;
 }
 
+/* Green bars (header, sidebar, footer): the same components with light text and a gold accent. */
+[data-tone="brand"],
+[data-tone="brand"] [data-area] {
+  --background: #054a20;
+  --foreground: #ffffff;
+  --muted: #0f6430;
+  --muted-foreground: #dcebe0;
+  --border: rgb(255 255 255 / 22%);
+  --brand-gold: #fbb41a;
+  --primary: #fbb41a;
+  --primary-foreground: #06210f;
+  --primary-hover: #ffc64d;
+  --ring: #fbb41a;
+  --accent: #0f6430;
+  --accent-foreground: #ffffff;
+  --sidebar: #054a20;
+  --sidebar-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 22%);
+  --sidebar-accent: #107534;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-ring: #fbb41a;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -285,10 +241,10 @@
 
 /* Stat numbers take turns in the accent colours (large text, so 3:1 is enough). */
 [data-slot="stat-card"]:nth-child(3n + 1) [data-slot="stat-value"] {
-  color: var(--brand-blue);
+  color: var(--brand-deep);
 }
 [data-slot="stat-card"]:nth-child(3n + 2) [data-slot="stat-value"] {
-  color: var(--brand-orange);
+  color: var(--brand-gold);
 }
 [data-slot="stat-card"]:nth-child(3n + 3) [data-slot="stat-value"] {
   color: var(--brand-green);

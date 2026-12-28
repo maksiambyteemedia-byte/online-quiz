@@ -34,7 +34,7 @@ export const NOTIFICATION_CTA: Record<NotificationKind, string> = {
   EXAM_ASSIGNED: "Open the exam",
   EXAM_STARTING: "Open the exam",
   RESULT_PUBLISHED: "See your result",
-  SYSTEM: "Open ExamFlow",
+  SYSTEM: "Open KYAU ExamFlow",
 };
 
 type ExamInfo = {

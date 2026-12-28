@@ -24,7 +24,7 @@ const COLUMN_WIDTH: Partial<Record<(typeof COLUMNS)[number], number>> = {
  */
 export async function rowsToXlsx(rows: readonly SheetRow[]): Promise<Uint8Array<ArrayBuffer>> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "ExamFlow";
+  workbook.creator = "KYAU ExamFlow";
   const sheet = workbook.addWorksheet("Questions", { views: [{ state: "frozen", ySplit: 1 }] });
   sheet.columns = COLUMNS.map((column) => ({
     header: column,

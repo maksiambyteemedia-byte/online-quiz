@@ -34,6 +34,7 @@ export default async function TeacherOverviewPage() {
   return (
     <>
       <PageHeader
+        welcome
         title={`Welcome, ${firstName}`}
         description="Open a batch, choose a course and create an exam. All its students are invited."
         actions={

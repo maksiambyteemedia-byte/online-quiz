@@ -26,7 +26,8 @@ export default async function StudentHomePage() {
   return (
     <>
       <PageHeader
-        title={`Hi, ${user.name.split(" ")[0]}`}
+        welcome
+        title={`Welcome, ${user.name.split(" ")[0]}`}
         description={
           groups.length > 0 ? (
             <span className="inline-flex flex-wrap items-center gap-1.5">
