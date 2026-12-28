@@ -24,6 +24,7 @@ function slipItems(items: readonly ReviewItem[]): NonNullable<ResultSlip["items"
     number: index + 1,
     stem: item.stem,
     response: responseOf(item),
+    photoCount: item.photos.length,
     awarded: item.awarded,
     marks: item.marks,
     outcome: item.outcome,

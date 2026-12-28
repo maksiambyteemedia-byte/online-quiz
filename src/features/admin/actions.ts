@@ -188,7 +188,7 @@ export async function changeUserRoleAction(userId: string, role: RoleName): Prom
   if (!id.success || !newRole.success) return failure("Choose a valid role.");
   const user = await db.user.findUnique({
     where: { id: id.data },
-    select: { id: true, status: true, role: { select: { name: true } } },
+    select: { id: true, status: true, approvedAt: true, role: { select: { name: true } } },
   });
   if (!user) return failure(USER_NOT_FOUND);
   const [activity, activeAdmins] = await Promise.all([
@@ -211,7 +211,12 @@ export async function changeUserRoleAction(userId: string, role: RoleName): Prom
     // Bumping the session version signs the user out everywhere, so the new role applies now.
     db.user.update({
       where: { id: user.id },
-      data: { roleId: roleRow.id, sessionVersion: { increment: 1 } },
+      data: {
+        roleId: roleRow.id,
+        sessionVersion: { increment: 1 },
+        // An admin who chooses the role has approved the account: nothing is left to wait for.
+        approvedAt: user.approvedAt ?? new Date(),
+      },
     }),
     ...(user.role.name === "TEACHER"
       ? [db.subjectTeacher.deleteMany({ where: { teacherId: user.id } })]
@@ -220,6 +225,7 @@ export async function changeUserRoleAction(userId: string, role: RoleName): Prom
   await log(auth.user, "user.role_change", "User", user.id, {
     from: user.role.name,
     to: newRole.data,
+    ...(user.approvedAt ? {} : { approved: true }),
   });
   return success(null, `Role changed to ${ROLE_LABEL[newRole.data]}. The user was signed out.`);
 }

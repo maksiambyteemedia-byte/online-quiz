@@ -33,7 +33,7 @@ export default async function AdminReportsPage() {
     <>
       <PageHeader
         title="Reports"
-        description="Activity and results across the platform. Class figures use each student's best attempt."
+        description="Activity and results across the platform. Class figures use each student's best completely marked attempt."
       />
 
       <section
@@ -48,7 +48,7 @@ export default async function AdminReportsPage() {
         />
         <StatCard label="Attempts, last 30 days" value={totals.attempts30} icon={PlayIcon} />
         <StatCard
-          label="Graded results"
+          label="Completely marked results"
           value={totals.results}
           hint="One per student per exam"
           icon={TrophyIcon}

@@ -65,8 +65,9 @@ the ERD source is `docs/erd.mmd`.
 - Charts: `LazyBarChart` (Recharts loaded on demand); formats are named strings, never functions,
   because Server Components pass the props. Every chart has a table alternative.
 - Exports: `src/lib/export/table.ts` (CSV neutralises formulas; XLSX writes typed cells). The PDF
-  result slip is `src/features/results/pdf/result-document.tsx` (Helvetica: text goes through
-  `pdfSafe`). Times in files and emails use `app.timezone` via `src/lib/datetime-zone.ts`.
+  result slip is `src/features/results/pdf/result-document.tsx` (Helvetica, plus an inlined Noto Sans
+  Bengali for Bangla: wrap people's text in `Written`, with a `size` from `SIZES`, because the font's
+  letter placement is corrected per size). Times in files and emails use `app.timezone` via `src/lib/datetime-zone.ts`.
 - Notifications: texts and dedupe keys in `src/lib/notifications/messages.ts`; producers and email
   delivery in `src/features/notifications/notification-service.ts`. Actions call
   `notifyAfterResponse` (Next `after()`) and never send inline. `/api/cron/daily` (Bearer

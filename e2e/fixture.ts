@@ -7,6 +7,11 @@ export const E2E = {
   teacherEmail: "teacher@examflow.test",
   adminEmail: "admin@examflow.test",
   pendingTeacherEmail: "e2e-pending-teacher@examflow.test",
+  /** Signed up, never confirmed their email, forgot the password: has a reset link. */
+  unconfirmedTeacherEmail: "e2e-unconfirmed-teacher@examflow.test",
+  unconfirmedTeacherToken: "e2e-reset-token-for-the-unconfirmed-teacher",
+  /** Signed up as a teacher by mistake. */
+  wrongRoleEmail: "e2e-wrong-role@examflow.test",
   /** Approved, but no administrator gave them a course; and a student of their test batch. */
   newTeacherEmail: "e2e-new-teacher@examflow.test",
   batchStudentEmail: "e2e-batch-student@examflow.test",

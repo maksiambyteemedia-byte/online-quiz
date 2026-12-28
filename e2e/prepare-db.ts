@@ -13,6 +13,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { startAttempt } from "../src/features/attempts/attempt-service";
 import { publishExam } from "../src/features/exams/publish-service";
 import { hashPassword } from "../src/lib/auth/password";
+import { hashToken } from "../src/lib/auth/tokens";
 import { processQuestionImage } from "../src/lib/images/question-image";
 import {
   E2E,
@@ -420,6 +421,37 @@ async function prepare() {
       create: {
         email: E2E.pendingTeacherEmail,
         name: "E2E Pending Teacher",
+        passwordHash: await hashPassword(password),
+        roleId: teacherRole.id,
+        emailVerifiedAt: now,
+        approvedAt: null,
+      },
+    });
+
+    // Two more waiting teachers: one confirms by resetting the password, one becomes a student.
+    await db.user.deleteMany({
+      where: { email: { in: [E2E.unconfirmedTeacherEmail, E2E.wrongRoleEmail] } },
+    });
+    await db.user.create({
+      data: {
+        email: E2E.unconfirmedTeacherEmail,
+        name: "E2E Unconfirmed Teacher",
+        passwordHash: await hashPassword(`${password}-forgotten`),
+        roleId: teacherRole.id,
+        approvedAt: null,
+        authTokens: {
+          create: {
+            type: "PASSWORD_RESET",
+            tokenHash: hashToken(E2E.unconfirmedTeacherToken),
+            expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+          },
+        },
+      },
+    });
+    await db.user.create({
+      data: {
+        email: E2E.wrongRoleEmail,
+        name: "E2E Wrong Role",
         passwordHash: await hashPassword(password),
         roleId: teacherRole.id,
         emailVerifiedAt: now,

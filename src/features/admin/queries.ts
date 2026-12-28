@@ -246,7 +246,9 @@ export async function getPlatformReport(now: Date) {
       where: { startedAt: { gte: since30 } },
       select: { startedAt: true },
     }),
+    // Only completely marked results: a provisional score would pull the averages down.
     db.result.findMany({
+      where: { status: "FINAL" },
       select: { examId: true, studentId: true, percentage: true, passed: true },
       take: 20000,
     }),
