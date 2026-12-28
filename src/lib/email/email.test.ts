@@ -48,17 +48,36 @@ describe("email templates", () => {
     expect(email.subject).toMatch(/reset/i);
   });
 
-  it("shows the logo from the site the email links to, next to the name", () => {
-    const email = passwordResetEmail({ name: "Ana", url: "https://exam.example.org/reset?t=1" });
-    expect(email.html).toContain('<img src="https://exam.example.org/logo.png" alt=""');
-    expect(email.html).toContain(">KYAU ExamFlow</span>");
+  it("sends account emails as a plain letter: no picture, the link once, same words twice", () => {
+    const url = "https://app.test/verify-email?token=abc&x=1";
+    for (const email of [
+      verificationEmail({ name: "Ana", url }),
+      passwordResetEmail({ name: "Ana", url }),
+      inviteEmail({ name: "Ana", role: "Teacher", invitedBy: "Admin", url, days: 7 }),
+    ]) {
+      expect(email.subject).toContain("KYAU ExamFlow");
+      expect(email.html).not.toContain("<img");
+      expect(email.html.match(/href=/g)).toHaveLength(1);
+      expect(email.html).toContain(
+        '<a href="https://app.test/verify-email?token=abc&amp;x=1">https',
+      );
+      for (const line of email.text.split("\n\n")) expect(email.html).toContain(escapeHtml(line));
+    }
   });
 
-  it("keeps a text-only header when the link is not an absolute web address", () => {
-    const email = passwordResetEmail({ name: "Ana", url: "/reset?t=1" });
-    expect(email.html).not.toContain("<img");
-    expect(email.html).toContain(">KYAU ExamFlow</span>");
-    expect(verificationEmail({ name: "A", url: "javascript:alert(1)" }).html).not.toContain("<img");
+  it("only links web addresses", () => {
+    const email = verificationEmail({ name: "https://evil.test", url: "javascript:alert(1)" });
+    expect(email.html).not.toContain("href=");
+  });
+
+  it("shows the logo in notifications, from the site they link to", () => {
+    const note = (url: string) =>
+      notificationEmail({ name: "Ana", title: "T", body: "B", url, cta: "Open" }).html;
+    expect(note("https://exam.example.org/x")).toContain(
+      '<img src="https://exam.example.org/logo.png" alt=""',
+    );
+    expect(note("/x")).not.toContain("<img");
+    expect(note("/x")).toContain(">KYAU ExamFlow</span>");
   });
 });
 
@@ -87,7 +106,7 @@ describe("notification and invite emails", () => {
       days: 7,
     });
     expect(email.html).toContain("Admin &lt;x&gt;");
-    expect(email.text).toContain("Teacher");
+    expect(email.text).toContain("teacher account");
     expect(email.text).toContain("7 days");
     expect(email.text).toContain("https://app.test/reset-password?token=t&invite=1");
   });

@@ -111,6 +111,7 @@ export type TeacherExamListItem = Awaited<ReturnType<typeof listTeacherExams>>[n
 
 const settingsSelect = {
   kind: true,
+  courseRole: true,
   id: true,
   title: true,
   instructions: true,
@@ -265,6 +266,7 @@ export type ExamBuilderData = NonNullable<Awaited<ReturnType<typeof getExamBuild
 export function settingsFormValues(exam: ExamBuilderData["exam"]) {
   return {
     kind: exam.kind ?? ("" as const),
+    courseRole: exam.courseRole,
     title: exam.title,
     instructions: exam.instructions ?? "",
     durationMinutes: String(exam.durationMinutes),

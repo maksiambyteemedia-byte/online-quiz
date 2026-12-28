@@ -60,6 +60,14 @@ enum ExamStatus {
   ARCHIVED
 }
 
+/// What an exam counts as in the course total of a batch.
+enum CourseRole {
+  CLASS_TEST_1
+  CLASS_TEST_2
+  FINAL
+  OTHER
+}
+
 enum ExamKind {
   MCQ
   WRITTEN_MCQ
@@ -200,12 +208,14 @@ model AuthToken {
 }
 
 model Subject {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  name        String
-  description String?
-  archived    Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id               String   @id @default(cuid())
+  code             String   @unique
+  name             String
+  description      String?
+  archived         Boolean  @default(false)
+  /// Class tests' share of the course total; the final exam is the rest.
+  classTestPercent Int      @default(30)
+  createdAt        DateTime @default(now())
 
   teachers      SubjectTeacher[]
   topics        Topic[]
@@ -378,6 +388,7 @@ model Exam {
   instructions        String?
   /// Chosen by the teacher; null = made before kinds existed (any question type).
   kind                ExamKind?
+  courseRole          CourseRole        @default(OTHER)
   status              ExamStatus        @default(DRAFT)
   durationMinutes     Int
   startsAt            DateTime

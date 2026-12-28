@@ -21,11 +21,24 @@ describe("admin validation", () => {
   });
 
   it("upper-cases subject codes and rejects odd ones", () => {
-    expect(subjectSchema.parse({ code: "cse-301", name: "Databases" }).code).toBe("CSE-301");
-    expect(subjectSchema.safeParse({ code: "1CSE", name: "Databases" }).success).toBe(false);
-    expect(subjectSchema.parse({ code: "MAT1", name: "Maths", description: "" }).description).toBe(
-      undefined,
-    );
+    expect(
+      subjectSchema.parse({ code: "cse-301", name: "Databases", classTestPercent: "30" }).code,
+    ).toBe("CSE-301");
+    expect(
+      subjectSchema.safeParse({ code: "1CSE", name: "Databases", classTestPercent: 30 }).success,
+    ).toBe(false);
+    expect(
+      subjectSchema.parse({ code: "MAT1", name: "Maths", description: "", classTestPercent: 30 })
+        .description,
+    ).toBe(undefined);
+  });
+
+  it("takes a class test share from 0 to 100, and no empty one", () => {
+    const share = (classTestPercent: unknown) =>
+      subjectSchema.safeParse({ code: "CSE1", name: "Databases", classTestPercent });
+    expect(share("40").data?.classTestPercent).toBe(40);
+    for (const bad of ["", "101", "-1", "2.5", "x", undefined])
+      expect(share(bad).success).toBe(false);
   });
 
   it("only accepts real time zones in settings", () => {

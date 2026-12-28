@@ -59,18 +59,25 @@ export default async function BatchPage({ params }: PageProps<"/teacher/groups/[
                   {batch.courses.map((c) => (
                     <li
                       key={c.id}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0">
                         <p className="font-medium wrap-break-word">{c.name}</p>
                         <p className="text-sm text-muted-foreground">{c.code}</p>
                       </div>
-                      <Button asChild size="sm" className="shrink-0">
-                        <Link href={`/teacher/exams/new?batch=${batch.id}&course=${c.id}`}>
-                          <PlusIcon aria-hidden /> Create exam
-                          <span className="sr-only"> in {c.name}</span>
-                        </Link>
-                      </Button>
+                      <div className="flex shrink-0 gap-2">
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={`/teacher/groups/${batch.id}/marks/${c.id}`}>
+                            Marks<span className="sr-only"> in {c.name}</span>
+                          </Link>
+                        </Button>
+                        <Button asChild size="sm">
+                          <Link href={`/teacher/exams/new?batch=${batch.id}&course=${c.id}`}>
+                            <PlusIcon aria-hidden /> Create exam
+                            <span className="sr-only"> in {c.name}</span>
+                          </Link>
+                        </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>

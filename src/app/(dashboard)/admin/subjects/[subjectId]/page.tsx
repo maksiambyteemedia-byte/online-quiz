@@ -82,6 +82,7 @@ export default async function AdminSubjectPage({
                   code: subject.code,
                   name: subject.name,
                   description: subject.description ?? "",
+                  classTestPercent: String(subject.classTestPercent),
                 }}
               />
             </CardContent>

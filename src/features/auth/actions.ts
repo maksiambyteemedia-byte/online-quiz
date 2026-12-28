@@ -48,7 +48,7 @@ import { getSetting } from "@/features/settings/settings";
 import { consumeAuthToken, issueAuthToken } from "./auth-tokens";
 
 const REGISTER_MESSAGE =
-  "Almost done! We've sent a confirmation link to your email. Open it to activate your account.";
+  "Almost done! We've sent a confirmation link to your email. Open it to activate your account. Not in your inbox? Look in Spam and choose “Not spam”.";
 const EMAIL_LINK_MESSAGE =
   "If an account exists for that email, we've sent a link to it. Check your inbox (and spam folder).";
 const WAITS_FOR_APPROVAL =

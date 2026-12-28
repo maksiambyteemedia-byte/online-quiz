@@ -33,7 +33,7 @@ export function SubjectForm({
   const [serverError, setServerError] = useState<string | null>(null);
   const form = useForm<SubjectInput>({
     resolver: zodResolver(subjectSchema),
-    defaultValues: initial ?? { code: "", name: "", description: "" },
+    defaultValues: initial ?? { code: "", name: "", description: "", classTestPercent: "30" },
   });
   const { errors } = form.formState;
 
@@ -82,6 +82,14 @@ export function SubjectForm({
           label="Description (optional)"
           registration={form.register("description")}
           error={errors.description?.message}
+        />
+        <TextField
+          id="classTestPercent"
+          label="Class tests (%)"
+          inputMode="numeric"
+          description="Share of the course total for the average of the two class tests. The final exam is the rest."
+          registration={form.register("classTestPercent")}
+          error={errors.classTestPercent?.message}
         />
       </FieldGroup>
       <div>

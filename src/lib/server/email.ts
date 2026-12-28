@@ -69,6 +69,8 @@ export async function sendEmail(to: string, content: EmailContent): Promise<Send
         subject: content.subject,
         html: content.html,
         text: content.text,
+        // Says honestly that a program sent it, so out-of-office replies stay away (RFC 3834).
+        headers: { "Auto-Submitted": "auto-generated" },
       });
       return { status: "SENT", providerId: info.messageId ?? null };
     } catch (error) {

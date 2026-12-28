@@ -62,6 +62,7 @@ describe("examPermissions", () => {
 
 describe("limitedLockViolations", () => {
   const current: ExamSettings = {
+    courseRole: "OTHER",
     title: "Quiz",
     instructions: undefined,
     durationMinutes: 30,
@@ -81,6 +82,7 @@ describe("limitedLockViolations", () => {
     expect(
       limitedLockViolations(current, {
         ...current,
+        courseRole: "CLASS_TEST_1",
         title: "Quiz (updated)",
         instructions: "Bring a calculator",
         endsAt: t("2026-12-01T12:00:00Z"),
