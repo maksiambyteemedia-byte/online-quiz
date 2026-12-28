@@ -85,7 +85,10 @@ On Windows PowerShell with script execution disabled, use `npx.cmd` instead of `
 5. Admin → Settings: turn student self-registration on if wanted.
 
 Gmail allows about 500 messages a day from a personal account, enough for a course. Emails come
-from the Gmail address; students should look in Spam the first time.
+from the Gmail address. Account emails are short plain letters (`letter` in `src/lib/email/templates.ts`)
+so that filters do not take them for phishing, but the receiver's mail service decides: a new sender and
+a shared `vercel.app` link can still land in Spam. "Not spam" helps for that receiver. The lasting
+fix is sending from a domain of your own (below), for example a subdomain of the university.
 
 ## Turning on email from your own domain (Resend)
 

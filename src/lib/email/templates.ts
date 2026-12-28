@@ -1,4 +1,4 @@
-import { APP_NAME } from "@/lib/config";
+import { APP_NAME, UNIVERSITY_NAME } from "@/lib/config";
 
 export type EmailContent = { subject: string; html: string; text: string };
 
@@ -57,32 +57,52 @@ function button(url: string, label: string): string {
 <p style="font-size:13px;color:#555">If the button does not work, paste this link into your browser:<br><span style="word-break:break-all">${escapeHtml(url)}</span></p>`;
 }
 
+/**
+ * Account emails (confirm, reset, invite) look like a short personal letter: no picture, no button,
+ * and the address in full, once. A picture, a big button and hidden links are what spam filters
+ * know from phishing, and these emails must arrive. The HTML says exactly what the text says.
+ */
+function letter(subject: string, paragraphs: string[]): EmailContent {
+  const html = paragraphs
+    .map((p) => {
+      const isLink = /^https?:\/\/\S+$/.test(p);
+      const text = escapeHtml(p);
+      return `<p>${isLink ? `<a href="${text}">${text}</a>` : text}</p>`;
+    })
+    .join("\n");
+  return {
+    subject,
+    html: `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>
+  <body style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#1d1d1f">
+${html}
+  </body>
+</html>`,
+    text: paragraphs.join("\n\n"),
+  };
+}
+
+const SIGNATURE = `${APP_NAME}, the online exam system of ${UNIVERSITY_NAME}`;
+
 export function verificationEmail(input: { name: string; url: string }): EmailContent {
-  const subject = `Confirm your email for ${APP_NAME}`;
-  const html = layout(
-    "Confirm your email address",
-    `<p>Hi ${escapeHtml(input.name)},</p>
-<p>Please confirm your email address to activate your ${escapeHtml(APP_NAME)} account. This link expires in 24 hours.</p>
-${button(input.url, "Confirm email")}
-<p style="font-size:13px;color:#555">If you did not create an account, you can ignore this email.</p>`,
+  return letter(`Confirm your ${APP_NAME} account`, [
+    `Hi ${input.name},`,
+    `You created an account on ${APP_NAME}. Open this link to confirm that this email address is yours. It works for 24 hours.`,
     input.url,
-  );
-  const text = `Hi ${input.name},\n\nConfirm your email address to activate your ${APP_NAME} account (link valid for 24 hours):\n${input.url}\n\nIf you did not create an account, ignore this email.`;
-  return { subject, html, text };
+    "If you did not create an account, you can ignore this email.",
+    SIGNATURE,
+  ]);
 }
 
 export function passwordResetEmail(input: { name: string; url: string }): EmailContent {
-  const subject = `Reset your ${APP_NAME} password`;
-  const html = layout(
-    "Reset your password",
-    `<p>Hi ${escapeHtml(input.name)},</p>
-<p>We received a request to reset your password. This link expires in 1 hour and can be used once.</p>
-${button(input.url, "Choose a new password")}
-<p style="font-size:13px;color:#555">If you did not ask for this, ignore this email — your password stays the same.</p>`,
+  return letter(`Reset your ${APP_NAME} password`, [
+    `Hi ${input.name},`,
+    "You asked for a new password. Open this link to choose one. It works for 1 hour and only once.",
     input.url,
-  );
-  const text = `Hi ${input.name},\n\nReset your ${APP_NAME} password (link valid for 1 hour, single use):\n${input.url}\n\nIf you did not ask for this, ignore this email.`;
-  return { subject, html, text };
+    "If you did not ask for this, you can ignore this email. Your password stays the same.",
+    SIGNATURE,
+  ]);
 }
 
 export function accountExistsEmail(input: {
@@ -90,17 +110,14 @@ export function accountExistsEmail(input: {
   loginUrl: string;
   resetUrl: string;
 }): EmailContent {
-  const subject = `Someone tried to register with your email on ${APP_NAME}`;
-  const html = layout(
-    "You already have an account",
-    `<p>Hi ${escapeHtml(input.name)},</p>
-<p>Someone (hopefully you) tried to create a new ${escapeHtml(APP_NAME)} account with this email address, but an account already exists.</p>
-${button(input.loginUrl, "Sign in")}
-<p>Forgot your password? <a href="${escapeHtml(input.resetUrl)}">Reset it here</a>.</p>`,
+  return letter(`You already have a ${APP_NAME} account`, [
+    `Hi ${input.name},`,
+    `Someone, probably you, tried to create a new account on ${APP_NAME} with this email address. You already have one, so nothing has changed. Sign in here:`,
     input.loginUrl,
-  );
-  const text = `Hi ${input.name},\n\nSomeone tried to register a new ${APP_NAME} account with this email, but you already have one.\nSign in: ${input.loginUrl}\nReset password: ${input.resetUrl}`;
-  return { subject, html, text };
+    "If you forgot your password, choose a new one here:",
+    input.resetUrl,
+    SIGNATURE,
+  ]);
 }
 
 /** Generic notification email (exam assigned, exam starting soon, results available). */
@@ -136,14 +153,11 @@ export function inviteEmail(input: {
   url: string;
   days: number;
 }): EmailContent {
-  const subject = `You have been invited to ${APP_NAME}`;
-  const html = layout(
-    `Welcome to ${APP_NAME}`,
-    `<p>Hi ${escapeHtml(input.name)},</p>
-<p>${escapeHtml(input.invitedBy)} created a ${escapeHtml(input.role.toLowerCase())} account for you on ${escapeHtml(APP_NAME)}. Choose a password to start. This link expires in ${input.days} days and can be used once.</p>
-${button(input.url, "Choose a password")}`,
+  const days = `${input.days} day${input.days === 1 ? "" : "s"}`;
+  return letter(`Your ${APP_NAME} account`, [
+    `Hi ${input.name},`,
+    `${input.invitedBy} created a ${input.role.toLowerCase()} account for you on ${APP_NAME}. Open this link to choose your password. It works for ${days} and only once.`,
     input.url,
-  );
-  const text = `Hi ${input.name},\n\n${input.invitedBy} created a ${input.role} account for you on ${APP_NAME}. Choose a password to start (link valid for ${input.days} days, single use):\n${input.url}`;
-  return { subject, html, text };
+    SIGNATURE,
+  ]);
 }
