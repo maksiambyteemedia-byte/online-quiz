@@ -1,4 +1,4 @@
-import type { FileQuestion } from "@/lib/domain/question-file";
+import type { FilePicture, FileQuestion } from "@/lib/domain/question-file";
 import type { ExamKind } from "@/lib/exams/exam-kind";
 import { sameQuestionKey } from "@/lib/questions/same-question";
 import { examQuestionSchema } from "@/lib/validation/question";
@@ -26,6 +26,8 @@ export type ReviewQuestion = {
   marks: string;
   imageId: string;
   imageAlt: string;
+  /** The picture the file has for this question, until it is copied. */
+  picture: FilePicture | null;
   /** What the file said that could not be used, for example an answer that fits no option. */
   notes: string[];
 };
@@ -41,7 +43,26 @@ export function toReviewQuestion(q: FileQuestion, index: number): ReviewQuestion
     marks: q.marks,
     imageId: "",
     imageAlt: "",
+    picture: q.pictures[0] ?? null,
     notes: q.problems.filter((p) => p.includes("“")),
+  };
+}
+
+export const PICTURE_LOST =
+  "The picture could not be copied from the file. Add a screenshot of it below.";
+
+/** Puts a copied picture (null = failed) into its question, unless the teacher chose another. */
+export function withPicture(q: ReviewQuestion, imageId: string | null): ReviewQuestion {
+  if (!q.picture) return q;
+  const done = { ...q, picture: null };
+  if (q.imageId) return done;
+  if (!imageId) return { ...done, notes: [...q.notes, PICTURE_LOST] };
+  // A start for the description, which is required; the teacher can say more.
+  const title = q.stem.split("\n")[0]!.trim().slice(0, 120);
+  return {
+    ...done,
+    imageId,
+    imageAlt: q.imageAlt || `Picture for question ${q.number}: ${title}`,
   };
 }
 

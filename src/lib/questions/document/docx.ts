@@ -1,17 +1,22 @@
 import { DOMParser, type Document, type Element } from "@xmldom/xmldom";
 import { strFromU8, unzipSync } from "fflate";
-import type { FileLine } from "@/lib/domain/question-file";
+import type { FileLine, FilePicture } from "@/lib/domain/question-file";
 
 /**
  * Reads the text of a Word file line by line, as Word shows it. Automatic numbers ("1.", "A.")
  * are not stored as text in a .docx, so they are worked out from the numbering definitions.
  */
 
-const PARTS = ["word/document.xml", "word/numbering.xml", "word/styles.xml"] as const;
+const RELS = "word/_rels/document.xml.rels";
+const PARTS = ["word/document.xml", "word/numbering.xml", "word/styles.xml", RELS] as const;
+
+/** Stored pictures a browser can open; Word may also store drawings as EMF or WMF. */
+const PICTURE = /^word\/media\/[\w.-]+\.(?:png|jpe?g|gif|bmp|webp)$/i;
 
 export type DocxText = {
   lines: FileLine[];
-  pictures: number;
+  /** Pictures, charts and drawings that cannot be taken out of the file. */
+  lostPictures: number;
   equations: number;
   /** Fonts of the visible text. */
   fonts: Set<string>;
@@ -200,6 +205,11 @@ function shifted(text: string, position: string | null): string {
 /** Skipped with everything inside: removed text, and the copy of a text box for old versions. */
 const SKIP = new Set(["w:del", "w:moveFrom", "mc:Fallback", "w:instrText", "w:rPr", "w:pPr"]);
 
+/** A text box is read as text; any other shape, chart or diagram is lost. */
+const hasTextBoxOnly = (drawing: Element) =>
+  drawing.getElementsByTagName("wps:txbx").length > 0 &&
+  drawing.getElementsByTagName("wps:wsp").length === 1;
+
 export function readDocx(bytes: Uint8Array): DocxText {
   const files = unzipSync(bytes, {
     filter: (file) => (PARTS as readonly string[]).includes(file.name),
@@ -210,14 +220,24 @@ export function readDocx(bytes: Uint8Array): DocxText {
   const nextNumber = readNumbering(parseXml(files["word/numbering.xml"]));
   const styles = readStyles(parseXml(files["word/styles.xml"]));
 
-  const out: DocxText = { lines: [], pictures: 0, equations: 0, fonts: new Set() };
+  const media = new Map<string, string>();
+  for (const el of children(parseXml(files[RELS])?.documentElement)) {
+    const target = el.getAttribute("Target") ?? "";
+    const path = target.startsWith("/") ? target.slice(1) : `word/${target}`;
+    if (PICTURE.test(path)) media.set(el.getAttribute("Id") ?? "", path);
+  }
 
-  const paragraph = (p: Element): string[] => {
+  const out: DocxText = { lines: [], lostPictures: 0, equations: 0, fonts: new Set() };
+
+  const text = (value: string): FileLine => ({ text: value });
+
+  const paragraph = (p: Element): FileLine[] => {
     const pPr = child(p, "w:pPr");
     const styleId = val(child(pPr, "w:pStyle"));
     const baseFont = styles.paragraphFont(styleId);
-    const boxes: string[] = [];
-    let text = "";
+    const boxes: FileLine[] = [];
+    const pictures: FilePicture[] = [];
+    let line = "";
 
     const walk = (el: Element, run: { font: string | null; position: string | null }) => {
       for (const node of children(el)) {
@@ -233,34 +253,44 @@ export function readDocx(bytes: Uint8Array): DocxText {
         } else if (name === "w:t") {
           const t = node.textContent ?? "";
           if (t.trim() && run.font) out.fonts.add(run.font);
-          text += shifted(t, run.position);
-        } else if (name === "w:tab") text += "\t";
-        else if (name === "w:br" || name === "w:cr") text += "\n";
-        else if (name === "w:noBreakHyphen") text += "-";
+          line += shifted(t, run.position);
+        } else if (name === "w:tab") line += "\t";
+        else if (name === "w:br" || name === "w:cr") line += "\n";
+        else if (name === "w:noBreakHyphen") line += "-";
         else if (name === "m:oMath") {
           out.equations++;
-          text += node.textContent ?? "";
+          line += node.textContent ?? "";
         } else if (name === "w:txbxContent") boxes.push(...blocks(node));
         else {
-          if (name === "pic:pic" || name === "v:imagedata") out.pictures++;
+          const drawn = name === "a:graphicData" && !/\/picture$/.test(val(node, "uri") ?? "");
+          if (name === "a:blip" || name === "v:imagedata") {
+            const id = val(node, name === "a:blip" ? "r:embed" : "r:id") ?? "";
+            const path = media.get(id);
+            if (path) pictures.push({ kind: "docx", path });
+            else out.lostPictures++;
+          } else if (drawn && !hasTextBoxOnly(node)) out.lostPictures++;
           walk(node, run);
         }
       }
     };
     walk(p, { font: baseFont, position: null });
 
-    if (text.trim() !== "") {
+    if (line.trim() !== "") {
       const numPr = child(pPr, "w:numPr") ?? styles.numbering(styleId);
       const numId = val(child(numPr, "w:numId"));
       if (numId && numId !== "0") {
         const number = nextNumber(numId, Number(val(child(numPr, "w:ilvl")) ?? 0));
-        if (number) text = `${number} ${text.trimStart()}`;
+        if (number) line = `${number} ${line.trimStart()}`;
       }
     }
-    return [...text.split("\n"), ...boxes];
+    return [
+      ...line.split("\n").map(text),
+      ...boxes,
+      ...pictures.map((picture) => ({ text: "", picture })),
+    ];
   };
 
-  const blocks = (parent: Element): string[] =>
+  const blocks = (parent: Element): FileLine[] =>
     children(parent).flatMap((el) => {
       if (el.nodeName === "w:p") return paragraph(el);
       if (el.nodeName === "w:tbl") return children(el).flatMap(row);
@@ -270,17 +300,21 @@ export function readDocx(bytes: Uint8Array): DocxText {
     });
 
   /** A row whose cells are single lines reads as one line; otherwise cell after cell. */
-  const row = (tr: Element): string[] => {
+  const row = (tr: Element): FileLine[] => {
     if (tr.nodeName !== "w:tr") return blocks(tr);
     const cells = children(tr)
       .flatMap((c) => (c.nodeName === "w:sdt" ? children(child(c, "w:sdtContent")) : [c]))
       .filter((c) => c.nodeName === "w:tc")
-      .map((c) => blocks(c).filter((t) => t.trim() !== ""));
-    return cells.every((c) => c.length <= 1)
-      ? [cells.flatMap((c) => c.map((t) => t.trim())).join("\t")]
+      .map((c) => blocks(c).filter((l) => l.picture || l.text.trim() !== ""));
+    const words = cells.map((c) => c.filter((l) => !l.picture));
+    return words.every((c) => c.length <= 1)
+      ? [
+          text(words.flatMap((c) => c.map((l) => l.text.trim())).join("\t")),
+          ...cells.flat().filter((l) => l.picture),
+        ]
       : cells.flat();
   };
 
-  out.lines = blocks(body).map((text) => ({ text }));
+  out.lines = blocks(body);
   return out;
 }
