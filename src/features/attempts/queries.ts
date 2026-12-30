@@ -30,6 +30,7 @@ export async function getStudentExamLobby(studentId: string, examId: string, now
       negativeMarkPercent: true,
       requireFullscreen: true,
       closeOnLeave: true,
+      failOnLeave: true,
       resultsVisibility: true,
       subject: { select: { code: true, name: true } },
       rules: { select: { count: true } },

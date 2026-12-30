@@ -10,7 +10,12 @@ import { clientIpFrom, userAgentFrom } from "@/lib/server/client-ip";
 import { attachmentHeaders, authErrorStatus, jsonError, todayStamp } from "@/lib/server/http";
 
 const STATUS = { IN_PROGRESS: "in progress", SUBMITTED: "submitted", EXPIRED: "time ran out" };
-const EXPORT_OUTCOME = { PASSED: "pass", NOT_PASSED: "fail", WAITING: "waiting for marking" };
+const EXPORT_OUTCOME = {
+  PASSED: "pass",
+  NOT_PASSED: "fail",
+  WAITING: "waiting for marking",
+  LEFT_EXAM: "fail: left the exam",
+};
 
 /** GET ?format=csv|xlsx — every attempt of the exam with its score (teacher: own exams; admin: all). */
 export async function GET(

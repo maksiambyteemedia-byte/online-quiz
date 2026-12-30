@@ -8,6 +8,7 @@ import {
   summarizeAttempt,
   type AttemptSummary,
 } from "@/lib/domain/grading";
+import { failsForLeaving } from "@/lib/domain/leave";
 import { centsToMarks, marksToCents } from "@/lib/domain/marks";
 import { parseStoredResponse } from "@/lib/exams/responses";
 import { parseQuestionSnapshot } from "@/lib/exams/snapshot";
@@ -34,7 +35,8 @@ export async function gradeLocked(tx: Tx, attemptId: string): Promise<AttemptSum
     select: {
       examId: true,
       studentId: true,
-      exam: { select: { negativeMarkPercent: true, passMarks: true } },
+      submitReason: true,
+      exam: { select: { negativeMarkPercent: true, passMarks: true, failOnLeave: true } },
       answers: {
         select: {
           id: true,
@@ -103,7 +105,7 @@ export async function gradeLocked(tx: Tx, attemptId: string): Promise<AttemptSum
     score: centsToMarks(summary.scoreCents),
     maxScore: centsToMarks(summary.maxCents),
     percentage: summary.percentage.toFixed(2),
-    passed: summary.passed,
+    passed: summary.passed && !failsForLeaving(attempt.submitReason, attempt.exam.failOnLeave),
     status: summary.status,
     correctCount: summary.correctCount,
     incorrectCount: summary.incorrectCount,

@@ -23,6 +23,7 @@ import {
   isResultReleased,
   reviewAccess,
 } from "@/lib/results/visibility";
+import { failsForLeaving } from "@/lib/domain/leave";
 import { db } from "@/lib/server/db";
 
 type DecimalLike = { toString(): string };
@@ -38,16 +39,20 @@ const RESULT_SELECT = {
   unansweredCount: true,
 } as const;
 
-function resultView(result: {
-  score: DecimalLike;
-  maxScore: DecimalLike;
-  percentage: DecimalLike;
-  passed: boolean;
-  status: "PROVISIONAL" | "FINAL";
-  correctCount: number;
-  incorrectCount: number;
-  unansweredCount: number;
-}) {
+function resultView(
+  result: {
+    score: DecimalLike;
+    maxScore: DecimalLike;
+    percentage: DecimalLike;
+    passed: boolean;
+    status: "PROVISIONAL" | "FINAL";
+    correctCount: number;
+    incorrectCount: number;
+    unansweredCount: number;
+  },
+  submitReason: string | null,
+  exam: { failOnLeave: boolean },
+) {
   return {
     score: decimalString(result.score),
     maxScore: decimalString(result.maxScore),
@@ -57,6 +62,7 @@ function resultView(result: {
     correctCount: result.correctCount,
     incorrectCount: result.incorrectCount,
     unansweredCount: result.unansweredCount,
+    leftExam: failsForLeaving(submitReason, exam.failOnLeave),
   };
 }
 
@@ -123,6 +129,7 @@ export async function listStudentResults(studentId: string, now: Date) {
           id: true,
           title: true,
           endsAt: true,
+          failOnLeave: true,
           resultsVisibility: true,
           resultsPublishedAt: true,
           subject: { select: { id: true, code: true, name: true } },
@@ -142,7 +149,7 @@ export async function listStudentResults(studentId: string, now: Date) {
       exam: { id: a.exam.id, title: a.exam.title, subject: a.exam.subject },
       released,
       availableAt,
-      result: released && a.result ? resultView(a.result) : null,
+      result: released && a.result ? resultView(a.result, a.submitReason, a.exam) : null,
     };
   });
 }
@@ -156,6 +163,7 @@ export async function getLobbyScores(studentId: string, examId: string, now: Dat
     where: { id: examId, ...assignedToStudentWhere(studentId) },
     select: {
       endsAt: true,
+      failOnLeave: true,
       resultsVisibility: true,
       resultsPublishedAt: true,
       attempts: {
@@ -170,7 +178,7 @@ export async function getLobbyScores(studentId: string, examId: string, now: Dat
   const byAttempt = new Map<string, ResultView>();
   for (const a of exam.attempts) {
     if (a.result && attemptRelease(exam, a.submitReason, now).released)
-      byAttempt.set(a.id, resultView(a.result));
+      byAttempt.set(a.id, resultView(a.result, a.submitReason, exam));
   }
   return { released, availableAt: automaticReleaseAt(exam, now), byAttempt };
 }
@@ -223,7 +231,8 @@ export async function getStudentResult(studentId: string, attemptId: string, now
     released,
     availableAt,
     access,
-    result: showScore && attempt.result ? resultView(attempt.result) : null,
+    result:
+      showScore && attempt.result ? resultView(attempt.result, attempt.submitReason, exam) : null,
     /** Outcome per question, with the score only (no answers are revealed by counting). */
     counts: showScore ? countOutcomes(reviewed.map((item) => item.outcome)) : null,
     items: access.responses ? reviewed : [],
@@ -247,6 +256,7 @@ function loadStudentAttempt(attemptId: string) {
           title: true,
           endsAt: true,
           passMarks: true,
+          failOnLeave: true,
           resultsVisibility: true,
           resultsPublishedAt: true,
           reviewMode: true,
@@ -288,6 +298,7 @@ export async function getExamResults(user: CurrentUser, examId: string, now: Dat
       endsAt: true,
       totalMarks: true,
       passMarks: true,
+      failOnLeave: true,
       resultsVisibility: true,
       resultsPublishedAt: true,
       reviewMode: true,
@@ -328,7 +339,7 @@ export async function getExamResults(user: CurrentUser, examId: string, now: Dat
     flagCount: a.flagCount,
     student: a.student,
     pendingAnswers: a._count.answers,
-    result: a.result ? resultView(a.result) : null,
+    result: a.result ? resultView(a.result, a.submitReason, exam) : null,
   }));
 
   // Class figures use each student's best fully marked attempt. A student whose attempts all
@@ -420,6 +431,7 @@ export async function getAttemptReviewForTeacher(
           passMarks: true,
           kind: true,
           closeOnLeave: true,
+          failOnLeave: true,
           status: true,
           endsAt: true,
         },
@@ -490,8 +502,9 @@ export async function getAttemptReviewForTeacher(
       title: attempt.exam.title,
       passMarks: decimalString(attempt.exam.passMarks),
       closeOnLeave: attempt.exam.closeOnLeave,
+      failOnLeave: attempt.exam.failOnLeave,
     },
-    result: attempt.result ? resultView(attempt.result) : null,
+    result: attempt.result ? resultView(attempt.result, attempt.submitReason, attempt.exam) : null,
     log: leaveLog(attempt.proctorEvents),
     items: attempt.answers.map((a) => {
       const snapshot = parseQuestionSnapshot(a.examQuestion.snapshot);

@@ -321,6 +321,7 @@ async function prepare() {
       closesInMinutes: number,
       more: {
         closeOnLeave?: boolean;
+        failOnLeave?: boolean;
         requireFullscreen?: boolean;
         shuffleQuestions?: boolean;
         maxAttempts?: number;
@@ -371,6 +372,36 @@ async function prepare() {
       { closeOnLeave: true, shuffleQuestions: false },
       [sample, essay],
     );
+    const fail = { closeOnLeave: true, failOnLeave: true };
+    const failExamId = await extra("fail", 180, fail);
+    const failedExamId = await extra("failed", 180, fail);
+    const left = await startAttempt(db, {
+      examId: failedExamId,
+      studentId: student.id,
+      now,
+      seed: 1,
+      userAgent: null,
+    });
+    if (!left.ok) throw new Error(`Could not start the failed exam: ${left.message}`);
+    const { id: failedAttemptId } = await db.attempt.findFirstOrThrow({
+      where: { examId: failedExamId, studentId: student.id },
+      select: { id: true },
+    });
+    await db.attempt.update({
+      where: { id: failedAttemptId },
+      data: {
+        startedAt: new Date(now.getTime() - 120_000),
+        status: "SUBMITTED",
+        submitReason: "VIOLATION",
+        submittedAt: new Date(now.getTime() - 60_000),
+        activeLock: null,
+        leaveCount: 2,
+      },
+    });
+    await db.exam.update({
+      where: { id: failedExamId },
+      data: { endsAt: new Date(now.getTime() - 1_000) },
+    });
     const closedExamId = await extra("closed", 180);
     const taken = await startAttempt(db, {
       examId: closedExamId,
@@ -667,6 +698,8 @@ async function prepare() {
       tabsExamId,
       secureExamId,
       fullscreenExamId,
+      failExamId,
+      failedAttemptId,
       cameraExamId,
       closedExamId,
       closedAttemptId: closedAttempt.id,

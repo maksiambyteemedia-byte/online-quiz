@@ -56,6 +56,7 @@ type Props = {
   serverNow: string;
   requireFullscreen: boolean;
   closeOnLeave: boolean;
+  failOnLeave: boolean;
   leaveCount: number;
   questions: StudentQuestion[];
 };
@@ -91,6 +92,7 @@ function Runner({
   serverNow,
   requireFullscreen,
   closeOnLeave,
+  failOnLeave,
   leaveCount,
   questions,
 }: Props) {
@@ -691,8 +693,9 @@ function Runner({
               {closeOnLeave && away && away.leaves > 0 ? (
                 <>
                   <strong className="text-foreground">This is your only warning.</strong> If you
-                  leave again, your exam is submitted and closed at once. Your answers are safe and
-                  the timer kept running.
+                  leave again, your exam is submitted and closed at once
+                  {failOnLeave ? " and you fail it" : ""}. Your answers are safe and the timer kept
+                  running.
                 </>
               ) : (
                 <>

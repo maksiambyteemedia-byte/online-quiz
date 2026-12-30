@@ -49,15 +49,27 @@ export function OutcomeBadge({
 }
 
 /** Pass or fail; while the teacher is still marking, "Waiting for marking" instead of a fail. */
-export function PassBadge({ passed, provisional }: { passed: boolean; provisional?: boolean }) {
-  const outcome = resultOutcome({ passed, status: provisional ? "PROVISIONAL" : "FINAL" });
+export function PassBadge({
+  passed,
+  provisional,
+  leftExam,
+}: {
+  passed: boolean;
+  provisional?: boolean;
+  leftExam?: boolean;
+}) {
+  const outcome = resultOutcome({
+    passed,
+    status: provisional ? "PROVISIONAL" : "FINAL",
+    leftExam,
+  });
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {outcome === "WAITING" ? null : (
         <Badge
           variant="outline"
           className={
-            passed
+            outcome === "PASSED"
               ? "border-emerald-600/30 bg-emerald-600/10 text-emerald-800 dark:text-emerald-300"
               : "border-red-600/30 bg-red-600/10 text-red-800 dark:text-red-300"
           }

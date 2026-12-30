@@ -22,6 +22,7 @@ export function StartAttemptButton({
   attemptNo,
   requireFullscreen,
   closeOnLeave,
+  failOnLeave,
   timeLeft,
 }: {
   examId: string;
@@ -30,6 +31,7 @@ export function StartAttemptButton({
   attemptNo: number;
   requireFullscreen: boolean;
   closeOnLeave: boolean;
+  failOnLeave: boolean;
   /** Set when the teacher reopened the exam: continue with this much time. */
   timeLeft?: string;
 }) {
@@ -82,8 +84,9 @@ export function StartAttemptButton({
           {closeOnLeave ? (
             <li className="font-medium text-foreground">
               Do not switch tab or app{requireFullscreen ? " or exit fullscreen" : ""}. The first
-              time you get a warning, the second time your exam is submitted and closed. Opening the
-              camera or gallery with the photo button is fine.
+              time you get a warning, the second time your exam is submitted and closed
+              {failOnLeave ? " and you fail it" : ""}. Opening the camera or gallery with the photo
+              button is fine.
             </li>
           ) : (
             <li>

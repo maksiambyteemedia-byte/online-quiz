@@ -36,7 +36,7 @@ export function ScoreSummary({
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:items-end">
-          <PassBadge passed={result.passed} provisional={provisional} />
+          <PassBadge passed={result.passed} provisional={provisional} leftExam={result.leftExam} />
           <p className="text-sm text-muted-foreground">
             {counts
               ? breakdownText(counts)
