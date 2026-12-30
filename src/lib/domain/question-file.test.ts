@@ -128,6 +128,67 @@ describe("reading written questions", () => {
   });
 });
 
+describe("marks without brackets, and marks of parts added up", () => {
+  const written = (end: string) => one(`1. What is a process?${end}\nModel answer: So`);
+
+  it.each([
+    [" 5 marks", "5"],
+    [" 1 mark", "1"],
+    [" - 5 marks", "5"],
+    ["\t2.5 marks.", "2.5"],
+    ["\n5 marks", "5"],
+    [" Marks: 5", "5"],
+    [" Mark: 1", "1"],
+    [" [2+3]", "5"],
+    [" [2 + 3 + 1.5]", "6.5"],
+    [" [2+3=5]", "5"],
+    [" (2+3 marks)", "5"],
+    ["\nMarks: 2+3", "5"],
+  ])("reads %j", (end, marks) => {
+    expect(written(end)).toMatchObject({ stem: "What is a process?", marks, problems: [] });
+  });
+
+  it.each([
+    "Find the grade of a student who got 5 marks",
+    "Find x if he lost 10 - 5 marks",
+    "What is f(2+3)?",
+    "Add it: (2+3)",
+    "What is it? [2+3=6]",
+    "Print this. Full marks: 30",
+  ])("leaves %j as it is", (stem) => {
+    expect(one(`1. ${stem}\nModel answer: So`)).toMatchObject({
+      stem,
+      marks: "",
+      problems: ["The marks are missing."],
+    });
+  });
+
+  it("reads them in MCQs and in lettered parts", () => {
+    expect(one("1. Q one? 2 marks\nA. x\nB. 5 marks\nAnswer: A")).toMatchObject({
+      marks: "2",
+      options: [
+        { text: "x", isCorrect: true },
+        { text: "5 marks", isCorrect: false },
+      ],
+    });
+    expect(one("1. Both:\na) What? 2 marks\nb) Why? Marks: 3\nModel answer: So")).toMatchObject({
+      type: "ESSAY",
+      marks: "5",
+    });
+  });
+
+  it("keeps the points of a model answer in it", () => {
+    const questions = read(
+      "1. Why? [5]\nModel answer: Points:\n1. Definition: 2 marks\n2. Example: 3 marks\n2 marks\n2. How? 4 marks\nModel answer: So",
+    );
+    expect(questions.map((q) => [q.stem, q.marks])).toEqual([
+      ["Why?", "5"],
+      ["How?", "4"],
+    ]);
+    expect(questions[0]!.modelAnswer).toContain("2. Example: 3 marks\n2 marks");
+  });
+});
+
 describe("what is missing is said, never guessed", () => {
   it.each([
     ["1. Q one?\nA. x\nB. y\nAnswer: A", "The marks are missing."],
