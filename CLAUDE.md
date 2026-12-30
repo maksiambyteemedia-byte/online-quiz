@@ -164,6 +164,8 @@ the ERD source is `docs/erd.mmd`.
   only, stores nothing) → preview with live checks (`src/features/questions/file-review.ts`) →
   `addFileQuestionsAction` (all or none; refuses a question the exam already has). Test:
   `e2e/question-file.spec.ts`.
+- Marks in question files (Phase 43): `[5]`, `[2+3]`, `(5 marks)`, and without brackets `Marks: 5` or `5 marks` after a
+  finished sentence. Marks in words never decide where a question starts (model answers contain them).
 - Pictures in question files (Phase 40): the server only says where they are (`FileQuestion.pictures`): for a PDF a
   box on a page, found from the drawing commands (`src/lib/domain/pdf-figures.ts`, pure), for Word the path of the stored
   picture. The browser cuts them out (`src/features/questions/file-pictures.ts`, pdf.js loaded on demand) and

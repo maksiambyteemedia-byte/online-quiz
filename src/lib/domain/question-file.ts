@@ -61,14 +61,29 @@ const ANSWER = new RegExp(
   `^(?:(?:correct\\s+)?answers?|correct\\s+options?|ans|(?:সঠিক\\s+)?উত্তর)\\s*\\.?\\s*(?:${COLON}|[-–])\\s*(.*)$`,
   "iu",
 );
+const UNIT = "(?:marks?|নম্বর|মান)";
+/** "5", or the marks of parts: "2+3", "2+3=5". */
+const NUM = "\\d+(?:\\.\\d+)?";
+const AMOUNT = `${NUM}(?:\\s*\\+\\s*${NUM})*(?:\\s*=\\s*${NUM})?`;
+/** A line of its own: "Marks: 5". */
 const MARKS_LINE = new RegExp(
-  `^(?:marks?|নম্বর|পূর্ণমান)\\s*(?:${COLON}|[-–])\\s*(\\d+(?:\\.\\d+)?)\\s*$`,
+  `^(?:marks?|নম্বর|পূর্ণমান)\\s*(?:${COLON}|[-–])\\s*(${AMOUNT})\\s*$`,
   "iu",
 );
-const UNIT = "(?:marks?|নম্বর|মান)";
-/** "[2]", "[2 marks]", "(2 marks)": plain "(2)" is left alone, it may be part of the question. */
+/** A line of its own: "5 marks". */
+const BARE_MARKS_LINE = new RegExp(`^[-–—]?\\s*(${AMOUNT})\\s*${UNIT}\\s*\\.?$`, "iu");
+/** "[2]", "[2+3]", "[2 marks]", "(2 marks)": plain "(2)" is left alone, it may be part of the question. */
 const MARKS_TAG = new RegExp(
-  `(?:^|\\s)(?:\\[\\s*(?:${UNIT}\\s*${COLON}?\\s*)?(\\d+(?:\\.\\d+)?)\\s*${UNIT}?\\s*\\]|\\(\\s*(?:${UNIT}\\s*${COLON}?\\s*(\\d+(?:\\.\\d+)?)|(\\d+(?:\\.\\d+)?)\\s*${UNIT})\\s*\\))\\s*$`,
+  `(?:^|\\s)(?:\\[\\s*(?:${UNIT}\\s*${COLON}?\\s*)?(${AMOUNT})\\s*${UNIT}?\\s*\\]|\\(\\s*(?:${UNIT}\\s*${COLON}?\\s*(${AMOUNT})|(${AMOUNT})\\s*${UNIT})\\s*\\))\\s*$`,
+  "iu",
+);
+/**
+ * Marks without brackets at the end of a line. "Marks: 5" says what it is, unless it is the total of
+ * the paper; "5 marks" counts only after a finished sentence or a dash, because "… if he got
+ * 5 marks" is part of the question.
+ */
+const MARKS_IN_WORDS = new RegExp(
+  `(?:(?<!\\b(?:full|total|pass|maximum|obtained))\\s[-–—]?\\s*${UNIT}\\s*${COLON}\\s*(${AMOUNT})|(?:(?<=[?.!:;।)\\]])\\s+|(?<!\\d)\\s+[-–—]\\s*)(${AMOUNT})\\s*${UNIT})\\s*\\.?$`,
   "iu",
 );
 
@@ -106,7 +121,7 @@ type Label =
   | { kind: "question"; number: number; explicit: boolean; rest: string }
   | { kind: "option"; index: number; rest: string }
   | { kind: "answer" | "modelAnswer"; rest: string }
-  | { kind: "marks"; value: string }
+  | { kind: "marks"; value: string; bare: boolean }
   | { kind: "section"; each: string }
   | { kind: "text" };
 
@@ -124,7 +139,9 @@ function label(text: string): Label {
   m = ANSWER.exec(plain);
   if (m) return { kind: "answer", rest: rest(m[1]!) };
   m = MARKS_LINE.exec(plain);
-  if (m) return { kind: "marks", value: m[1]! };
+  if (m) return { kind: "marks", value: m[1]!, bare: false };
+  m = BARE_MARKS_LINE.exec(plain);
+  if (m) return { kind: "marks", value: m[1]!, bare: true };
   if (SECTION.test(plain) || INSTRUCTION.test(plain)) {
     return { kind: "section", each: EACH_MARKS.exec(plain)?.[1] ?? "" };
   }
@@ -185,11 +202,30 @@ type Draft = {
   each: string;
 };
 
-function takeMarks(text: string): { text: string; marks: string } | null {
-  const m = MARKS_TAG.exec(asciiDigits(text));
-  if (!m) return null;
-  return { text: text.slice(0, m.index).trim(), marks: (m[1] ?? m[2] ?? m[3])! };
+const addMarks = (list: readonly string[]) =>
+  String(Math.round(list.reduce((sum, m) => sum + Number(m) * 100, 0)) / 100);
+
+/** "2+3" is 5. Null when a written total ("2+3=6") does not agree: the teacher decides. */
+function amount(written: string): string | null {
+  const [sum, total] = written.split("=").map((side) => side.trim());
+  if (!sum!.includes("+") && total === undefined) return sum!;
+  const added = addMarks(sum!.split("+"));
+  return total === undefined || Number(total) === Number(added) ? added : null;
 }
+
+type Tag = { text: string; marks: string };
+
+function cutMarks(pattern: RegExp, text: string): Tag | null {
+  const m = pattern.exec(asciiDigits(text));
+  const marks = m && amount((m[1] ?? m[2] ?? m[3])!);
+  return m && marks !== null ? { text: text.slice(0, m.index).trim(), marks } : null;
+}
+
+/** Marks in brackets at the end of a line. */
+const takeMarks = (text: string) => cutMarks(MARKS_TAG, text);
+
+/** The same, or in words. Not used to decide where a question starts: model answers have such lines. */
+const takeAnyMarks = (text: string) => takeMarks(text) ?? cutMarks(MARKS_IN_WORDS, text);
 
 export type FileReading = {
   questions: FileQuestion[];
@@ -212,6 +248,8 @@ export function readQuestionLines(input: readonly FileLine[]): FileReading {
     for (let i = from + 1; i < lines.length; i++) {
       const kind = labels[i]!.kind;
       if (kind === "question" || kind === "section") break;
+      const l = labels[i]!;
+      if (l.kind === "marks" && l.bare) continue;
       if (kind === "option" || kind === "answer" || kind === "modelAnswer" || kind === "marks") {
         return { tag, any: true };
       }
@@ -234,14 +272,14 @@ export function readQuestionLines(input: readonly FileLine[]): FileReading {
   const append = (before: string, line: FileLine) =>
     before === ""
       ? line.text
-      : before + (line.wrapped && !takeMarks(before) ? " " : "\n") + line.text;
+      : before + (line.wrapped && !takeAnyMarks(before) ? " " : "\n") + line.text;
 
   const startsQuestion = (i: number, l: Extract<Label, { kind: "question" }>): boolean => {
     if (!current || l.explicit || restart) return true;
     const e = evidence(i);
     // Inside a numbered list, the next number is a question only with marks of its own.
     if (inner > 0 && l.number === inner + 1 && !(e.tag && l.number === last + 1)) {
-      return e.any && takeMarks(current.stem) === null && l.number === last + 1;
+      return e.any && takeAnyMarks(current.stem) === null && l.number === last + 1;
     }
     if (l.number === last + 1) return e.any || current.modelAnswer === null;
     return e.any && (l.number === 1 || l.number > last);
@@ -292,8 +330,10 @@ export function readQuestionLines(input: readonly FileLine[]): FileReading {
     }
     const q = current;
     const writing = q.modelAnswer !== null;
-    if (l.kind === "marks" && q.marks === "") {
-      q.marks = l.value;
+    // "2 marks" inside a model answer says what a point of it is worth.
+    const lineMarks = l.kind === "marks" && !(l.bare && writing) ? amount(l.value) : null;
+    if (lineMarks !== null && q.marks === "") {
+      q.marks = lineMarks;
     } else if (l.kind === "modelAnswer" && !writing) {
       q.modelAnswer = l.rest;
     } else if (l.kind === "answer" && !writing && q.answer === null) {
@@ -361,24 +401,24 @@ function finish(d: Draft): FileQuestion {
   let options = d.options;
 
   // Marks stand at the end of the question text (of any of its lines, if only one has them).
-  const tagged = stem.split("\n").map((text) => ({ text, tag: takeMarks(text) }));
+  const stemLines = stem.split("\n");
+  const take = stemLines.some((text) => takeMarks(text)) ? takeMarks : takeAnyMarks;
+  const tagged = stemLines.map((text) => ({ text, tag: take(text) }));
   if (tagged.filter((l) => l.tag).length === 1) {
     stem = tagged.map((l) => l.tag?.text ?? l.text).join("\n");
     if (marks === "") marks = tagged.find((l) => l.tag)!.tag!.marks;
   }
 
   // "a) What is …? b) Explain …" without a key are the parts of a written question.
-  const asking = options.filter((o) => ASKS.test(o.trim())).length;
+  const asking = options.filter((o) => ASKS.test(takeAnyMarks(o)?.text ?? o.trim())).length;
   const parts = !d.answer?.trim() && options.length > 0 && asking * 2 > options.length;
   const written = modelAnswer !== null || options.length === 0 || parts;
   if (written && options.length > 0) {
     // Parts (a), (b), … of a written question, not choices. Their marks stay in the text; when
     // the question has none of its own and every part does, it is worth their sum.
     stem = [stem, ...d.optionLines].join("\n");
-    const partMarks = d.optionLines.map((l) => takeMarks(l)?.marks);
-    if (marks === "" && partMarks.every((m) => m !== undefined)) {
-      marks = String(Math.round(partMarks.reduce((sum, m) => sum + Number(m) * 100, 0)) / 100);
-    }
+    const partMarks = d.optionLines.map((l) => takeAnyMarks(l)?.marks);
+    if (marks === "" && partMarks.every((m) => m !== undefined)) marks = addMarks(partMarks);
     options = [];
   }
   if (marks === "" && d.each !== "") {

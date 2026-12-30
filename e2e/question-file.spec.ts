@@ -110,6 +110,39 @@ test("the teacher fixes what is missing, then adds all questions at once", async
   await expect(card(page, 1).getByText("This question is already in the exam")).toBeVisible();
 });
 
+test("marks are read however the paper writes them", async ({ page }) => {
+  await openUpload(page, /Written \+ MCQ/);
+  await fileInput(page).setInputFiles(
+    await word([
+      `1. ${P} what is a process? 5 marks`,
+      "Model answer: A running program.",
+      `2. ${P} what is a thread? Marks: 4`,
+      "Model answer: A part of a process.",
+      `3. ${P} what is a deadlock, with an example? [2+3]`,
+      "Model answer: Both wait for each other.",
+      `4. ${P} grade a student who got 5 marks`,
+      "Model answer: F",
+    ]),
+  );
+  for (const [n, marks] of [
+    [1, "5"],
+    [2, "4"],
+    [3, "5"],
+    [4, ""],
+  ] as const) {
+    await expect(card(page, n).getByLabel("Marks")).toHaveValue(marks);
+  }
+  await expect(card(page, 4).getByText("Marks must be greater than 0")).toBeVisible();
+  await card(page, 4).getByLabel("Marks").fill("1");
+  await expect(page.getByText("4 questions ready, 15 marks.")).toBeVisible();
+  await checkPhone(page, "marks in words");
+  await page.getByRole("button", { name: "Add all to exam" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  const added = page.getByRole("listitem").filter({ hasText: "what is a process?" });
+  await expect(added).toBeVisible();
+  await expect(added).not.toContainText("5 marks");
+});
+
 test("a file that cannot be read says why, and written questions stay out of an MCQ exam", async ({
   page,
 }) => {
