@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { closesExam, leaveFor, leftThePage, type PageLeft } from "./leave";
+import { closesExam, failsForLeaving, leaveFor, leftThePage, type PageLeft } from "./leave";
+
+describe("failsForLeaving", () => {
+  it("only when the teacher chose it and the exam was closed for leaving", () => {
+    expect(failsForLeaving("VIOLATION", true)).toBe(true);
+    expect(failsForLeaving("VIOLATION", false)).toBe(false);
+    for (const reason of ["STUDENT", "TIMEOUT", "SYSTEM", null])
+      expect(failsForLeaving(reason, true)).toBe(false);
+  });
+});
 
 describe("closesExam", () => {
   it("warns once, then closes", () => {

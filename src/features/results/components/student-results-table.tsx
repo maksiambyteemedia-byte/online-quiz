@@ -92,6 +92,7 @@ export function StudentResultsTable({ rows }: { rows: StudentResultRow[] }) {
                 <PassBadge
                   passed={row.result.passed}
                   provisional={row.result.status === "PROVISIONAL"}
+                  leftExam={row.result.leftExam}
                 />
               ) : (
                 <Badge variant="outline" className="text-muted-foreground">

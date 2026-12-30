@@ -10,6 +10,14 @@ export function closesExam(leaveCount: number): boolean {
 }
 
 /**
+ * Whether a finished attempt is a fail whatever its marks: closed for leaving, in an exam whose
+ * teacher chose that. The marks themselves stay as they are.
+ */
+export function failsForLeaving(submitReason: string | null, failOnLeave: boolean): boolean {
+  return failOnLeave && submitReason === "VIOLATION";
+}
+
+/**
  * One departure gives several signals: a phone that switches app also leaves fullscreen, a covered
  * window first loses the focus. Signals this close to the end of a leave belong to it.
  */

@@ -23,6 +23,15 @@ describe("resultOutcome", () => {
   });
 });
 
+describe("an exam closed for leaving, in an exam that fails such students", () => {
+  it("reads as a fail for leaving, also with enough marks or while marking goes on", () => {
+    for (const passed of [true, false])
+      for (const status of ["FINAL", "PROVISIONAL"] as const)
+        expect(resultOutcome({ passed, status, leftExam: true })).toBe("LEFT_EXAM");
+    expect(OUTCOME_LABEL.LEFT_EXAM).toBe("Fail: left the exam");
+  });
+});
+
 describe("countOutcomes and breakdownText", () => {
   it("counts every question once, including partly correct and waiting ones", () => {
     const counts = countOutcomes([

@@ -258,6 +258,7 @@ export type AttemptView = {
   examTitle: string;
   requireFullscreen: boolean;
   closeOnLeave: boolean;
+  failOnLeave: boolean;
   leaveCount: number;
   /** Reopened by the teacher: the clock starts when the student continues from the exam page. */
   waiting: boolean;
@@ -293,7 +294,15 @@ export async function getAttemptForStudent(
       flagCount: true,
       leaveCount: true,
       resumeMs: true,
-      exam: { select: { id: true, title: true, requireFullscreen: true, closeOnLeave: true } },
+      exam: {
+        select: {
+          id: true,
+          title: true,
+          requireFullscreen: true,
+          closeOnLeave: true,
+          failOnLeave: true,
+        },
+      },
       answers: {
         orderBy: { position: "asc" },
         select: {
@@ -321,6 +330,7 @@ export async function getAttemptForStudent(
     examTitle: attempt.exam.title,
     requireFullscreen: attempt.exam.requireFullscreen,
     closeOnLeave: attempt.exam.closeOnLeave,
+    failOnLeave: attempt.exam.failOnLeave,
     leaveCount: attempt.leaveCount,
     waiting: attempt.status === "IN_PROGRESS" && attempt.resumeMs !== null,
     startedAt: attempt.startedAt,

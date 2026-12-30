@@ -47,6 +47,8 @@ const settingsShape = {
   shuffleOptions: z.boolean(),
   requireFullscreen: z.boolean(),
   closeOnLeave: z.boolean(),
+  /** Only has an effect together with `closeOnLeave`. */
+  failOnLeave: z.boolean(),
   maxAttempts: z.coerce
     .number()
     .int()

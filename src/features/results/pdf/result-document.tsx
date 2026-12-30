@@ -38,6 +38,7 @@ export type ResultSlip = {
   percentage: string;
   passMarks: string;
   passed: boolean;
+  leftExam?: boolean;
   provisional: boolean;
   counts: OutcomeCounts;
   /** null when the exam does not allow reviewing answers. */
@@ -235,7 +236,11 @@ function Field({ label, value }: { label: string; value: string }) {
 function ResultDocument({ slip }: { slip: ResultSlip }) {
   const outcome =
     OUTCOME_LABEL[
-      resultOutcome({ passed: slip.passed, status: slip.provisional ? "PROVISIONAL" : "FINAL" })
+      resultOutcome({
+        passed: slip.passed,
+        status: slip.provisional ? "PROVISIONAL" : "FINAL",
+        leftExam: slip.leftExam,
+      })
     ];
   return (
     <Document title={`${slip.examTitle} — ${slip.studentName}`} author={APP_NAME}>

@@ -60,6 +60,7 @@ export type SettingsValues = {
   shuffleOptions: boolean;
   requireFullscreen: boolean;
   closeOnLeave: boolean;
+  failOnLeave: boolean;
   maxAttempts: string;
   resultsVisibility: (typeof RESULTS_VISIBILITIES)[number];
   reviewMode: (typeof REVIEW_MODES)[number];
@@ -86,6 +87,7 @@ export function defaultSettings(now: Date): SettingsValues {
     shuffleOptions: true,
     requireFullscreen: true,
     closeOnLeave: true,
+    failOnLeave: false,
     maxAttempts: "1",
     resultsVisibility: "IMMEDIATE",
     reviewMode: "RESPONSES",
@@ -118,6 +120,7 @@ const ADVANCED_FIELDS = [
   "shuffleOptions",
   "requireFullscreen",
   "closeOnLeave",
+  "failOnLeave",
   "resultsVisibility",
   "reviewMode",
 ] as const;
@@ -216,6 +219,7 @@ function SettingsFormInner({
   const { errors } = formState;
   const durationMinutes = useWatch({ control: form.control, name: "durationMinutes" });
   const groupId = useWatch({ control: form.control, name: "groupId" });
+  const closeOnLeave = useWatch({ control: form.control, name: "closeOnLeave" });
   const courses = coursesOf(choices, groupId);
   const [moreOpen, setMoreOpen] = useState(false);
   const advancedError = ADVANCED_FIELDS.some((name) => errors[name]);
@@ -532,6 +536,18 @@ function SettingsFormInner({
                     {lockIcon(name)}
                   </label>
                 ))}
+                {closeOnLeave ? (
+                  <label className="ml-6 flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0 accent-primary"
+                      disabled={isLocked("failOnLeave")}
+                      {...register("failOnLeave")}
+                    />
+                    Fail a student whose exam is closed for leaving (the marks still show)
+                    {lockIcon("failOnLeave")}
+                  </label>
+                ) : null}
               </div>
             </FieldSet>
 

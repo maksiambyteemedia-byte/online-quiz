@@ -177,6 +177,9 @@ the ERD source is `docs/erd.mmd`.
   (`src/lib/domain/leave.ts`). `recordProctorEvents` counts under the attempt lock and closes with
   `submitReason` VIOLATION at the second. `attemptRelease` hides that result until the window ends: use
   it, not `isResultReleased`, for anything one student sees. Test: `e2e/exam-security.spec.ts`.
+- Fail for leaving (Phase 42): `Exam.failOnLeave` (form default off, only with `closeOnLeave`). Grading then stores
+  `Result.passed` false for a VIOLATION attempt whatever its marks (`failsForLeaving` in `leave.ts`), and it reads
+  "Fail: left the exam". Reopening removes the result, so the fail goes too. Test: `e2e/fail-on-leaving.spec.ts`.
 - Reopening (Phase 31): `reopenAttempt` puts a VIOLATION attempt back IN_PROGRESS with its clock stopped
   (`Attempt.resumeMs`); `startClock` (`locks.ts`) starts it at the student's first action, so call it after
   `lockAttempt` wherever a student writes. Time used = finished - started - `pausedMs`. The teacher's

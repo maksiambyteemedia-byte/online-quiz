@@ -84,6 +84,9 @@ export type E2EFixture = {
   secureExamId: string;
   /** The same, in fullscreen. */
   fullscreenExamId: string;
+  /** The same, and the student fails: one still open, one over with an attempt closed for leaving. */
+  failExamId: string;
+  failedAttemptId: string;
   /** The same rule, with a written second question: for the camera. */
   cameraExamId: string;
   /** A batch the student is waiting to join, and an exam that batch is invited to. */

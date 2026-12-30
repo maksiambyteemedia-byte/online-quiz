@@ -223,9 +223,11 @@ export function AttemptReviewView({
                 </h2>
               </CardTitle>
               <CardDescription>
-                {data.exam.closeOnLeave
-                  ? "The first time is a warning, the second time closes the exam. They never change the grade."
-                  : "Recorded for the teacher's judgement. They never change the grade automatically."}
+                {data.exam.failOnLeave
+                  ? "The first time is a warning, the second time closes the exam and the student fails it. The marks stay as they are."
+                  : data.exam.closeOnLeave
+                    ? "The first time is a warning, the second time closes the exam. They never change the grade."
+                    : "Recorded for the teacher's judgement. They never change the grade automatically."}
               </CardDescription>
             </CardHeader>
             <CardContent>

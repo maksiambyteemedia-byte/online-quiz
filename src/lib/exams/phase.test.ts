@@ -73,6 +73,7 @@ describe("limitedLockViolations", () => {
     shuffleOptions: true,
     requireFullscreen: false,
     closeOnLeave: false,
+    failOnLeave: false,
     maxAttempts: 1,
     resultsVisibility: "AFTER_CLOSE",
     reviewMode: "RESPONSES",

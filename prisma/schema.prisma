@@ -419,6 +419,8 @@ model Exam {
   requireFullscreen   Boolean           @default(false)
   /// Leaving the exam: a warning the first time, the second time the server closes the attempt.
   closeOnLeave        Boolean           @default(false)
+  /// With closeOnLeave: an attempt closed for leaving is a fail, whatever its marks.
+  failOnLeave         Boolean           @default(false)
   maxAttempts         Int               @default(1)
   resultsVisibility   ResultsVisibility @default(AFTER_CLOSE)
   reviewMode          ReviewMode        @default(RESPONSES)

@@ -237,6 +237,7 @@ export function ExamResultsView({
                       <PassBadge
                         passed={row.result.passed}
                         provisional={row.result.status === "PROVISIONAL"}
+                        leftExam={row.result.leftExam}
                       />
                       {row.pendingAnswers > 0 ? (
                         <span className="text-xs text-muted-foreground">

@@ -6,18 +6,22 @@
 
 import type { GradeOutcome } from "@/lib/domain/grading";
 
-export type ResultOutcome = "PASSED" | "NOT_PASSED" | "WAITING";
+export type ResultOutcome = "PASSED" | "NOT_PASSED" | "WAITING" | "LEFT_EXAM";
 
 export const OUTCOME_LABEL: Record<ResultOutcome, string> = {
   PASSED: "Passed",
   NOT_PASSED: "Not passed",
   WAITING: "Waiting for marking",
+  LEFT_EXAM: "Fail: left the exam",
 };
 
 export function resultOutcome(result: {
   passed: boolean;
   status: "PROVISIONAL" | "FINAL";
+  /** Failed for leaving (`failsForLeaving`): no mark can change that. */
+  leftExam?: boolean;
 }): ResultOutcome {
+  if (result.leftExam) return "LEFT_EXAM";
   if (result.passed) return "PASSED";
   return result.status === "PROVISIONAL" ? "WAITING" : "NOT_PASSED";
 }

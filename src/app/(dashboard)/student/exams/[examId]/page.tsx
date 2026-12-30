@@ -124,7 +124,7 @@ export default async function StudentExamPage({
             </p>
             <p className="text-muted-foreground">
               {justSubmitted.submitReason === "VIOLATION"
-                ? "Your saved answers are kept. If this was a mistake, talk to your teacher."
+                ? `${exam.failOnLeave ? "This exam counts as failed. " : ""}Your saved answers are kept. If this was a mistake, talk to your teacher.`
                 : "Every answer saved before the deadline counts."}{" "}
               {justReleased || justSubmitted.submitReason === "VIOLATION"
                 ? null
@@ -273,6 +273,7 @@ export default async function StudentExamPage({
                   attemptNo={active.attemptNo}
                   requireFullscreen={exam.requireFullscreen}
                   closeOnLeave={exam.closeOnLeave}
+                  failOnLeave={exam.failOnLeave}
                   timeLeft={formatDuration(active.resumeMs)}
                 />
               </>
@@ -290,7 +291,7 @@ export default async function StudentExamPage({
                 <p className="flex items-start gap-2 text-muted-foreground">
                   <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
                   {exam.closeOnLeave
-                    ? "Answers save automatically. Stay in the exam until you submit: if you leave it a second time, it is submitted and closed."
+                    ? `Answers save automatically. Stay in the exam until you submit: if you leave it a second time, it is submitted and closed${exam.failOnLeave ? " and you fail it" : ""}.`
                     : `Answers save automatically. Leaving the exam tab${exam.requireFullscreen ? " or exiting fullscreen" : ""} is recorded for your teacher (it never fails you automatically).`}
                 </p>
                 <StartAttemptButton
@@ -300,6 +301,7 @@ export default async function StudentExamPage({
                   attemptNo={exam.attempts.length + 1}
                   requireFullscreen={exam.requireFullscreen}
                   closeOnLeave={exam.closeOnLeave}
+                  failOnLeave={exam.failOnLeave}
                 />
               </>
             ) : (

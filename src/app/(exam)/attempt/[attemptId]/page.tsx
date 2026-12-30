@@ -27,6 +27,7 @@ export default async function AttemptPage({ params }: PageProps<"/attempt/[attem
       serverNow={now.toISOString()}
       requireFullscreen={view.requireFullscreen}
       closeOnLeave={view.closeOnLeave}
+      failOnLeave={view.failOnLeave}
       leaveCount={view.leaveCount}
       questions={view.questions}
     />
